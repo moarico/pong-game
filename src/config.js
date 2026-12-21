@@ -27,6 +27,9 @@ export const BALL = {
   drag: 0.0305,
   restitution: 0.6,
   friction: 0.285,
+  // Snow Day puck: radius and half thickness
+  puckR: 112,
+  puckH: 38,
 };
 
 export const CAR = {
