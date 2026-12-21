@@ -7,12 +7,16 @@
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/game.js",
     "dev": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=dist/game.js --sourcemap --watch --serve=8080 --servedir=.",
+    "fonts": "node scripts/fonts.mjs",
+    "bake": "node scripts/bake-cars.mjs",
     "start": "npx --yes http-server -p 8080 -c-1 .",
-    "test": "node tests/physics.test.mjs && node tests/modes.test.mjs && node tests/ai.sim.mjs pro 1 60",
+    "test": "node tests/physics.test.mjs && node tests/modes.test.mjs && node tests/rules.test.mjs && node tests/ai.sim.mjs pro 1 60",
     "test:browser": "node tests/browser/twoplayer.cjs && node tests/browser/mixed.cjs && node tests/browser/rumble.cjs && node tests/browser/flow.cjs && node tests/browser/settings.cjs",
     "screenshots": "node tests/browser/screenshots.cjs"
   },
   "devDependencies": {
+    "@fontsource/oxanium": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
     "esbuild": "^0.28.2",
     "meshoptimizer": "^0.22.0",
     "three": "^0.186.1"

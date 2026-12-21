@@ -1,7 +1,8 @@
 // Visuals for Heatseeker / Rumble: hook cables, tornado funnels, spikes,
 // power-hitter glow, frozen ball, curveball and heatseeker trails.
 import * as THREE from 'three';
-import { S, BALL, TEAM_COLORS } from '../config.js';
+import { S, BALL_R, TEAM_COLORS } from '../config.js';
+import { U } from './env.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3();
@@ -47,7 +48,7 @@ export class ModeFx {
     this.cableGeo.translate(0, 0.5, 0);
     this.cableMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.5, 1.7) });
     this.clawGeo = new THREE.ConeGeometry(0.22, 0.5, 8);
-    this.clawMat = new THREE.MeshStandardMaterial({ color: 0xcfd6e0, metalness: 1, roughness: 0.25, emissive: 0x3a4a60 });
+    this.clawMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.56, 0.66) });
     this.cables = new Map();
 
     // tornado funnel parts shared by every tornado
@@ -58,14 +59,6 @@ export class ModeFx {
       new THREE.CylinderGeometry(4.5, 0.7, 17, 32, 1, true),
     ].map((g) => { g.translate(0, g.parameters.height / 2, 0); return g; });
     this.tornados = new Map();
-
-    // frozen ball shell
-    this.ice = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(BALL.radius * S * 1.15, 1),
-      new THREE.MeshStandardMaterial({ color: 0xcdeeff, emissive: 0x4a9fd8, emissiveIntensity: 0.6, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.55, flatShading: true, depthWrite: false }),
-    );
-    this.ice.visible = false;
-    group.add(this.ice);
   }
 
   cableFor(car) {
@@ -95,7 +88,7 @@ export class ModeFx {
         }));
         m.renderOrder = 6;
         g.add(m);
-        return { m, tex, speed: [2.2, -3.1, 4.5][i] };
+        return { m, tex, base: m.material.color.clone(), speed: [2.2, -3.1, 4.5][i] };
       });
       this.group.add(g);
       t = { g, parts, grow: 0 };
@@ -105,7 +98,8 @@ export class ModeFx {
   }
 
   // players: [{car, model, ipos, iquat}], ballPos in uu (interpolated)
-  update(dt, players, ballMesh, ballPos) {
+  update(dt, players, ballModel, ballPos) {
+    const ballMesh = ballModel.mesh;
     this.time += dt;
     const mode = this.mode;
     const ball = mode.world.ball;
@@ -122,20 +116,19 @@ export class ModeFx {
         fx.glow.emit(ballPos.x * S + rand(-0.4, 0.4), ballPos.y * S + rand(-0.4, 0.4), ballPos.z * S + rand(-0.4, 0.4), 0, rand(0, 0.5), 0,
           rand(0.3, 0.55), rand(0.7, 1.1), 0.15, [tc.flame[0] * 1.6, tc.flame[1] * 1.6, tc.flame[2] * 1.6, 0.6], [tc.flameEnd[0], tc.flameEnd[1], tc.flameEnd[2], 0], 1.5, 0);
       }
-      ballMesh.material.emissiveIntensity = 3.2 + Math.sin(this.time * 12) * 0.6;
-    } else {
-      ballMesh.material.emissiveIntensity = 2.4;
     }
 
     // frozen ball
     const iced = ball.iceTimer > 0;
-    this.ice.visible = iced && ballMesh.visible;
-    if (iced) {
-      this.ice.position.copy(ballMesh.position);
-      this.ice.rotation.y += dt * 0.4;
+    if (iced && ballMesh.visible) {
       if (Math.random() < dt * 20) fx.glow.emit(ballMesh.position.x + rand(-1, 1), ballMesh.position.y + rand(-1, 1), ballMesh.position.z + rand(-1, 1), 0, -0.3, 0, 0.6, 0.12, 0.02, [1.6, 2, 2.4, 0.8], [0.6, 0.9, 1.4, 0], 0, 0);
     }
 
+    if (mode.name === 'spikerush') {
+      ballModel.setSpikes(mode.armed || ball.attachedTo ? 1 : 0, dt);
+      const c = ball.attachedTo, tc = c && TEAM_COLORS[c.team];
+      if (c && Math.random() < dt * 60 * fx.mult) fx.glow.emit(ballMesh.position.x + rand(-1, 1), ballMesh.position.y + rand(-1, 1), ballMesh.position.z + rand(-1, 1), 0, rand(0.5, 2), 0, rand(0.3, 0.6), 0.14, 0.02, [tc.flame[0] * 2.5, tc.flame[1] * 2.5, tc.flame[2] * 2.5, 1], [tc.flameEnd[0], tc.flameEnd[1], tc.flameEnd[2], 0], 0.5, 0);
+    }
     if (mode.name !== 'rumble') return;
     const seenCables = new Set();
     const seenTornados = new Set();
@@ -155,7 +148,7 @@ export class ModeFx {
         _a.copy(p.ipos).addScaledVector(_f, 55).addScaledVector(_u, 28).multiplyScalar(S);
         const hook = a.phase === 'pull' ? ballPos : a.hook;
         _b.copy(hook).multiplyScalar(S);
-        if (a.phase === 'pull') _b.addScaledVector(_a.clone().sub(_b).normalize(), BALL.radius * S * 0.9);
+        if (a.phase === 'pull') _b.addScaledVector(_a.clone().sub(_b).normalize(), BALL_R * S * 0.9);
         const d = _a.distanceTo(_b);
         c.cable.position.copy(_a);
         c.cable.quaternion.setFromUnitVectors(Y, _b.clone().sub(_a).normalize());
@@ -169,6 +162,9 @@ export class ModeFx {
         seenTornados.add(car);
         const life = Math.min(1, a.t / 0.5) * Math.min(1, (a.dur - a.t) / 0.6);
         t.grow = life;
+        // lit by the sky, so it does not glow at night
+        const l = 0.35 + 0.9 * (U.uAmbUp.value.g + U.uSun.value.g * 0.18);
+        for (const part of t.parts) part.m.material.color.copy(part.base).multiplyScalar(l);
         t.g.visible = true;
         t.g.position.set(p.ipos.x * S, 0, p.ipos.z * S);
         t.g.scale.set(0.3 + 0.7 * life, life, 0.3 + 0.7 * life);
@@ -188,5 +184,11 @@ export class ModeFx {
     }
     for (const [car, c] of this.cables) if (!seenCables.has(car)) c.cable.visible = c.claw.visible = false;
     for (const [car, t] of this.tornados) if (!seenTornados.has(car)) t.g.visible = false;
+  }
+
+  dispose() {
+    for (const g of [this.cableGeo, this.clawGeo, ...this.funnelGeos]) g.dispose();
+    this.cableMat.dispose(); this.clawMat.dispose(); this.swirl.dispose();
+    for (const t of this.tornados.values()) for (const p of t.parts) { p.tex.dispose(); p.m.material.dispose(); }
   }
 }

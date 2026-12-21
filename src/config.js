@@ -4,7 +4,46 @@ export const S = 0.01;
 
 export const PHYSICS_HZ = 120;
 export const DT = 1 / PHYSICS_HZ;
-export const GRAVITY = 650;
+// Live values: mutators change them for a match, and every module that imports them follows.
+export let GRAVITY = 650;
+export let BALL_R = 93; // collision radius of the ball in play
+
+// Match rules that mutators and game modes can change.
+export const RULES = { puck: false, ballMax: 6000, bounce: 0.6, boost: 'default', boostPower: 1, demolish: 'default', respawn: 3, speed: 1 };
+
+export const MUTATORS = {
+  boost: { label: 'Boost amount', options: [['default', 'Default'], ['unlimited', 'Unlimited'], ['fast', 'Recharge fast'], ['slow', 'Recharge slow'], ['none', 'No boost']] },
+  boostPower: { label: 'Boost strength', options: [[1, '1x'], [1.5, '1.5x'], [2, '2x'], [10, '10x']] },
+  gravity: { label: 'Gravity', options: [[1, 'Default'], [0.5, 'Low'], [1.7, 'High'], [2.6, 'Super high']] },
+  ballSpeed: { label: 'Ball max speed', options: [[6000, 'Default'], [3200, 'Slow'], [9000, 'Fast'], [13000, 'Super fast']] },
+  ballSize: { label: 'Ball size', options: [[1, 'Default'], [0.6, 'Small'], [1.4, 'Large'], [1.9, 'Gigantic']] },
+  bounce: { label: 'Ball bounciness', options: [[0.6, 'Default'], [0.25, 'Low'], [0.82, 'High'], [0.97, 'Super high']] },
+  speed: { label: 'Game speed', options: [[1, 'Default'], [0.7, 'Slo-mo'], [1.3, 'Time warp']] },
+  demolish: { label: 'Demolish', options: [['default', 'Default'], ['contact', 'On any contact'], ['off', 'Disabled']] },
+  respawn: { label: 'Respawn time', options: [[3, '3 seconds'], [2, '2 seconds'], [1, '1 second']] },
+};
+export const DEFAULT_MUTATORS = Object.fromEntries(Object.entries(MUTATORS).map(([k, m]) => [k, m.options[0][0]]));
+
+// Settings saved by an older version may hold values that no longer exist.
+export function cleanMutators(m) {
+  const out = { ...DEFAULT_MUTATORS };
+  for (const k of Object.keys(MUTATORS)) if (m && MUTATORS[k].options.some(([v]) => v === m[k])) out[k] = m[k];
+  return out;
+}
+
+export function setRules(mutators = {}, gameMode = 'soccar') {
+  const m = cleanMutators(mutators);
+  GRAVITY = 650 * m.gravity;
+  RULES.puck = gameMode === 'snowday';
+  BALL_R = RULES.puck ? BALL.puckR : BALL.radius * m.ballSize;
+  RULES.ballMax = m.ballSpeed;
+  RULES.bounce = m.bounce;
+  RULES.boost = m.boost;
+  RULES.boostPower = m.boostPower;
+  RULES.demolish = m.demolish;
+  RULES.respawn = m.respawn;
+  RULES.speed = m.speed;
+}
 
 // Standard soccar arena. Y is up, goals sit on the ±Z ends, blue defends -Z.
 export const ARENA = {

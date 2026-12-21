@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARENA, BALL, CAR, GRAVITY } from './config.js';
+import { ARENA, BALL_R as R, CAR, GRAVITY } from './config.js';
 import { wallDist2D } from './arena.js';
 
 const DIFFICULTY = {
@@ -15,10 +15,8 @@ const _r = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _t = new THREE.Vector3();
-const _g = new THREE.Vector3(0, -GRAVITY, 0);
 const _aim = new THREE.Vector3();
 
-const R = BALL.radius;
 const HZ = ARENA.halfZ;
 const GW = ARENA.goalHalfW;
 
@@ -554,7 +552,8 @@ export class Bot {
     }
     const t = Math.max(0.1, s.t);
     // required average acceleration (beyond gravity)
-    _a.copy(s.pos).sub(car.pos).addScaledVector(car.vel, -t).multiplyScalar(2 / (t * t)).sub(_g);
+    _a.copy(s.pos).sub(car.pos).addScaledVector(car.vel, -t).multiplyScalar(2 / (t * t));
+    _a.y += GRAVITY;
     const need = _a.length();
     if (need > 1500 || car.boost <= 0 || car.pos.distanceTo(ball.pos) < R + 60) {
       if (need > 1500 && !this.seq) this.aerialing = false;

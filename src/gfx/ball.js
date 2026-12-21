@@ -1,7 +1,7 @@
 // The ball: 32 machined panels with glowing seams that take on the colour of whoever hit it
 // last. Also the hockey puck for Snow Day, and the marker on the ground below the ball.
 import * as THREE from 'three';
-import { S, BALL } from '../config.js';
+import { S, BALL, BALL_R } from '../config.js';
 import { NOISE, ATMOS, LIGHT_UNIFORMS } from './glsl.js';
 import { SHADOW_UNIFORMS, LAYER } from './renderer.js';
 import { FIELD_UNIFORMS, FIELD_GLSL } from './pitch.js';
@@ -104,6 +104,12 @@ void main() {
   gl_FragColor = vec4(shade(N, alb, metal, rough, 0.7, 1.0, em), 1.0);
 }`;
 
+const SPIKE_FRAG = HEAD + `
+void main() {
+  float k = clamp((length(vP) - 0.9) / 0.42, 0.0, 1.0);
+  gl_FragColor = vec4(shade(normalize(vN), vec3(0.62, 0.64, 0.68), 1.0, 0.24, 0.3, 0.5 + 0.5 * k, uGlowC * (1.0 - k) * (1.0 - k) * 0.8), 1.0);
+}`;
+
 const MARK_FRAG = 'precision highp float; varying vec2 vQ; uniform vec3 uCol; uniform float uA; void main() { float r = length(vQ); if (r > 1.0) discard; float w = fwidth(r); float a = smoothstep(0.86 - w, 0.88, r) * smoothstep(1.0, 0.97, r) + 0.7 * smoothstep(0.09 + w, 0.08, r) + 0.1; gl_FragColor = vec4(uCol, a * uA); }';
 
 export class BallModel {
@@ -132,7 +138,35 @@ export class BallModel {
     }));
     this.marker.renderOrder = 3;
     this.pulse = 0;
+    this.size = puck ? 1.1 : BALL_R / BALL.radius;
+    if (!puck) m.scale.setScalar(this.size);
     this.glow = new THREE.Color(0.55, 0.75, 1.0);
+  }
+
+  // Spike Rush: a stud grows out of every panel
+  setSpikes(k, dt) {
+    if (!this.spikes) {
+      if (!k) return;
+      const cone = new THREE.ConeGeometry(0.105, 0.46, 9, 1).translate(0, 0.23, 0).toNonIndexed(), n = cone.attributes.position.count;
+      const pos = [], nor = [], v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      for (const c of this.mat.uniforms.uC.value) {
+        q.setFromUnitVectors(up, c);
+        for (let i = 0; i < n; i++) {
+          v.fromBufferAttribute(cone.attributes.position, i).applyQuaternion(q).addScaledVector(c, 0.86); pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(cone.attributes.normal, i).applyQuaternion(q); nor.push(v.x, v.y, v.z);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      cone.dispose();
+      this.spikes = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: SPIKE_FRAG, uniforms: this.mat.uniforms }));
+      this.spikes.layers.enable(LAYER.SHADOW); this.spikes.layers.enable(LAYER.REFLECT);
+      this.mesh.add(this.spikes);
+      this.spikeK = 0;
+    }
+    this.spikeK += (k - this.spikeK) * Math.min(1, dt * 11);
+    this.spikes.visible = this.spikeK > 0.03;
+    this.spikes.scale.setScalar(0.66 + 0.34 * this.spikeK);
   }
 
   hit(k) { this.pulse = Math.max(this.pulse, Math.min(1, k)); }
@@ -146,14 +180,14 @@ export class BallModel {
     u.uIced.value += ((iced ? 1 : 0) - u.uIced.value) * Math.min(1, dt * 8);
     this.glow.setRGB(col[0], col[1], col[2]);
     u.uGlowC.value.lerp(this.glow, Math.min(1, dt * 7));
-    const h = (pos.y - BALL.radius) * S, a = Math.min(1, Math.max(0, (h - 0.7) / 2));
+    const h = (pos.y - (this.puck ? BALL.puckH : BALL_R)) * S, a = Math.min(1, Math.max(0, (h - 0.7) / 2));
     this.marker.visible = this.mesh.visible && a > 0.01;
     this.marker.position.set(pos.x * S, 0.09, pos.z * S);
-    this.marker.scale.setScalar(0.95 + Math.min(1.1, h * 0.05));
+    this.marker.scale.setScalar((0.95 + Math.min(1.1, h * 0.05)) * this.size);
     this.marker.material.uniforms.uA.value = a * 0.75;
     this.marker.material.uniforms.uCol.value.copy(u.uGlowC.value).lerp(_w, 0.55).multiplyScalar(1.5);
   }
 
-  dispose() { this.mesh.geometry.dispose(); this.mat.dispose(); this.marker.geometry.dispose(); this.marker.material.dispose(); }
+  dispose() { if (this.spikes) { this.spikes.geometry.dispose(); this.spikes.material.dispose(); } this.mesh.geometry.dispose(); this.mat.dispose(); this.marker.geometry.dispose(); this.marker.material.dispose(); }
 }
 const _w = new THREE.Color(1, 1, 1);

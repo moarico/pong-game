@@ -9,21 +9,21 @@ const KEY_LAYOUTS = {
     up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
     jump: ['Space', 'KeyK'], boost: ['ShiftLeft', 'ShiftRight', 'KeyL'], slide: ['ControlLeft', 'KeyC', 'KeyJ'],
     rollL: ['KeyQ', 'KeyU'], rollR: ['KeyE', 'KeyO'], cam: ['KeyR', 'KeyI'], pause: ['Escape', 'KeyP'],
-    item: ['KeyF', 'KeyH'],
+    item: ['KeyF', 'KeyH'], chat: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
     mouse: { boost: 0, jump: 2, cam: 1 },
   },
   p1: {
     up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
     jump: ['Space'], boost: ['ShiftLeft'], slide: ['ControlLeft', 'KeyC'],
     rollL: ['KeyQ'], rollR: ['KeyE'], cam: ['KeyR'], pause: ['Escape'],
-    item: ['KeyF'],
+    item: ['KeyF'], chat: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
     mouse: { boost: 0, jump: 2, cam: 1 },
   },
   p2: {
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
     jump: ['KeyK', 'Numpad0'], boost: ['KeyL', 'NumpadDecimal'], slide: ['KeyJ', 'Numpad1'],
     rollL: ['KeyU'], rollR: ['KeyO'], cam: ['KeyI', 'Numpad2'], pause: ['KeyP'],
-    item: ['KeyH', 'Numpad3'],
+    item: ['KeyH', 'Numpad3'], chat: ['Digit7', 'Digit8', 'Digit9', 'Digit0'],
   },
 };
 
@@ -48,6 +48,7 @@ class PadState {
     this.triggerSeenNeg = [false, false];
     this.navRepeat = { dir: '', t: 0 };
     this.raw = null;
+    this.chatT = 0; this.chatHold = false;
   }
   pressed(k) { return this.b[k] > 0.5 && this.prev[k] <= 0.5; }
   down(k) { return this.b[k] > 0.5; }
@@ -192,12 +193,22 @@ export class Input {
       skip: this.anyKeyPressed(L.jump) || mPressed('jump'),
       itemDown: this.anyKey(L.item),
       digitalSteer: true,
+      chat: L.chat.findIndex((k) => this.keysPressed.has(k)),
+      chatOpen: false,
     };
   }
 
   padControls(st) {
-    const dpadX = st.b.right - st.b.left;
-    const dpadY = st.b.down - st.b.up;
+    // quick chat: tap View, then a direction on the d-pad
+    if (st.pressed('view')) st.chatT = st.chatT > 0 ? 0 : 3;
+    else if (st.chatT > 0) st.chatT -= this.dt || 0.016;
+    const chatting = st.chatT > 0;
+    const chat = chatting ? ['up', 'left', 'right', 'down'].findIndex((k) => st.pressed(k)) : -1;
+    if (chat >= 0) { st.chatT = 0; st.chatHold = true; }
+    if (!(st.b.up + st.b.down + st.b.left + st.b.right)) st.chatHold = false;
+    const pad = chatting || st.chatHold ? 0 : 1;
+    const dpadX = (st.b.right - st.b.left) * pad;
+    const dpadY = (st.b.down - st.b.up) * pad;
     const steer = Math.abs(st.lx) > Math.abs(dpadX) ? st.lx : dpadX;
     const pitch = Math.abs(st.ly) > Math.abs(dpadY) ? st.ly : dpadY;
     return {
@@ -217,6 +228,8 @@ export class Input {
       lookY: st.ry,
       skip: st.pressed('a'),
       digitalSteer: Math.abs(st.lx) < 0.01 && Math.abs(dpadX) > 0, // d-pad steering is on/off like keys
+      chat,
+      chatOpen: st.chatT > 0,
     };
   }
 
@@ -234,6 +247,7 @@ export class Input {
       const c = this.padControls(st);
       for (const k in c) {
         if (k === 'digitalSteer') continue;
+        if (k === 'chat') { if (c.chat >= 0) out.chat = c.chat; continue; }
         if (typeof c[k] === 'boolean') out[k] = out[k] || c[k];
         else if (Math.abs(c[k]) > Math.abs(out[k])) {
           out[k] = c[k];
@@ -246,7 +260,7 @@ export class Input {
 
   // Menu navigation edges from every device, with stick auto-repeat.
   menu() {
-    const out = { up: false, down: false, left: false, right: false, confirm: false, back: false, start: false, source: null };
+    const out = { up: false, down: false, left: false, right: false, confirm: false, back: false, start: false, tabL: false, tabR: false, alt: false, source: null };
     const kp = (codes) => this.anyKeyPressed(codes);
     if (kp(['ArrowUp', 'KeyW'])) out.up = true;
     if (kp(['ArrowDown', 'KeyS'])) out.down = true;
@@ -254,6 +268,9 @@ export class Input {
     if (kp(['ArrowRight', 'KeyD'])) out.right = true;
     if (kp(['Enter', 'NumpadEnter', 'Space'])) { out.confirm = true; out.source = { type: 'kb' }; }
     if (kp(['Escape', 'Backspace'])) out.back = true;
+    if (kp(['KeyQ', 'PageUp'])) out.tabL = true;
+    if (kp(['KeyE', 'PageDown'])) out.tabR = true;
+    if (kp(['KeyX'])) out.alt = true;
     for (const st of this.connectedPads()) {
       if (st.pressed('up')) out.up = true;
       if (st.pressed('down')) out.down = true;
@@ -262,6 +279,9 @@ export class Input {
       if (st.pressed('a')) { out.confirm = true; out.source = { type: 'pad', index: st.index }; }
       if (st.pressed('b')) out.back = true;
       if (st.pressed('menu')) out.start = true;
+      if (st.pressed('lb')) out.tabL = true;
+      if (st.pressed('rb')) out.tabR = true;
+      if (st.pressed('x')) out.alt = true;
       // left stick with repeat
       let dir = '';
       if (st.ly < -0.6) dir = 'up';
@@ -293,7 +313,7 @@ export class Input {
 }
 
 export function emptyControls() {
-  return { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, powerslide: false, ballCam: false, pause: false, lookX: 0, lookY: 0, skip: false, itemDown: false };
+  return { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, powerslide: false, ballCam: false, pause: false, lookX: 0, lookY: 0, skip: false, itemDown: false, chat: -1, chatOpen: false };
 }
 
 export function padLabel(id) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAR, GRAVITY, BOOST_START } from '../config.js';
+import { CAR, GRAVITY, RULES, BOOST_START } from '../config.js';
 import { arenaDist, arenaNormal, arenaRay } from '../arena.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -146,7 +146,7 @@ export class Car {
 
   demolish() {
     this.demolished = true;
-    this.respawnTimer = 3;
+    this.respawnTimer = RULES.respawn;
     this.vel.set(0, 0, 0);
     this.angVel.set(0, 0, 0);
     this.boosting = false;
@@ -305,7 +305,7 @@ export class Car {
     }
     this.vel.addScaledVector(_fwd, accel * dt);
     if (boosting) {
-      this.vel.addScaledVector(_fwd, CAR.boostAccelGround * dt);
+      this.vel.addScaledVector(_fwd, CAR.boostAccelGround * RULES.boostPower * dt);
       this.boost = Math.max(0, this.boost - CAR.boostUsePerSec * dt);
     }
     this.boosting = boosting;
@@ -441,7 +441,7 @@ export class Car {
     // boost / air throttle
     const boosting = inp.boost && this.boost > 0;
     if (boosting) {
-      this.vel.addScaledVector(_fwd, CAR.boostAccelAir * dt);
+      this.vel.addScaledVector(_fwd, CAR.boostAccelAir * RULES.boostPower * dt);
       this.boost = Math.max(0, this.boost - CAR.boostUsePerSec * dt);
     } else if (inp.throttle !== 0) {
       this.vel.addScaledVector(_fwd, CAR.airThrottleAccel * inp.throttle * dt);

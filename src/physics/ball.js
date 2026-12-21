@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BALL, GRAVITY, ARENA } from '../config.js';
+import { BALL, BALL_R, GRAVITY, RULES, ARENA } from '../config.js';
+import { stepPuck } from './puck.js';
 import { arenaDist, arenaNormal } from '../arena.js';
 
 const _n = new THREE.Vector3();
@@ -18,12 +19,13 @@ const SPIN_A = 0.0003;
 // Advances a plain ball state {pos, vel, angVel} by dt. Returns the impact
 // speed of the strongest bounce this step (0 when nothing was hit).
 export function stepBallState(st, dt, force) {
-  const R = BALL.radius;
+  if (RULES.puck) return stepPuck(st, dt, force);
+  const R = BALL_R;
   st.vel.y -= GRAVITY * dt;
   if (force) force(st, dt); // game-mode forces (Heatseeker homing)
   st.vel.multiplyScalar(1 - BALL.drag * dt);
   const sp = st.vel.length();
-  if (sp > BALL.maxSpeed) st.vel.multiplyScalar(BALL.maxSpeed / sp);
+  if (sp > RULES.ballMax) st.vel.multiplyScalar(RULES.ballMax / sp);
   st.pos.addScaledVector(st.vel, dt);
 
   let impact = 0;
@@ -40,7 +42,7 @@ export function stepBallState(st, dt, force) {
       _s.copy(_vPara).add(_spin);
       const sLen = Math.max(_s.length(), 1e-4);
       const ratio = -vn / sLen;
-      const restitution = -vn < 40 ? 0 : BALL.restitution;
+      const restitution = -vn < 40 ? 0 : RULES.bounce;
       const dvPara = _tmp.copy(_s).multiplyScalar(-Math.min(1, Y_RATIO * ratio) * MU);
       st.vel.addScaledVector(_vPerp, -(1 + restitution));
       st.vel.add(dvPara);
@@ -55,9 +57,12 @@ export function stepBallState(st, dt, force) {
   return impact;
 }
 
+// height of the ball's centre when it lies on the floor
+export const restY = () => (RULES.puck ? BALL.puckH : BALL_R);
+
 export class Ball {
   constructor() {
-    this.pos = new THREE.Vector3(0, BALL.radius, 0);
+    this.pos = new THREE.Vector3(0, restY(), 0);
     this.vel = new THREE.Vector3();
     this.angVel = new THREE.Vector3();
     this.quat = new THREE.Quaternion();
@@ -73,10 +78,12 @@ export class Ball {
   }
 
   reset() {
-    this.pos.set(0, BALL.radius, 0);
+    this.pos.set(0, restY(), 0);
+    if (RULES.puck) this.quat.identity();
     this.vel.set(0, 0, 0);
     this.angVel.set(0, 0, 0);
     this.prevPos.copy(this.pos);
+    this.prevQuat.copy(this.quat);
     this.lastTouch = null;
     this.prevTouch = null;
     this.frozen = true;
@@ -97,6 +104,7 @@ export class Ball {
       return 0;
     }
     const impact = stepBallState(this, dt, this.force);
+    if (RULES.puck) return impact; // the puck turns as part of its physics
     // visual spin
     const w = this.angVel.length();
     if (w > 1e-4) {
@@ -109,7 +117,7 @@ export class Ball {
 
   // Which goal the ball is fully inside: 0 = blue's goal, 1 = orange's goal, -1 none.
   goalState() {
-    const R = BALL.radius;
+    const R = BALL_R;
     if (Math.abs(this.pos.x) < ARENA.goalHalfW && this.pos.y < ARENA.goalH) {
       if (this.pos.z > ARENA.halfZ + R) return 1;
       if (this.pos.z < -ARENA.halfZ - R) return 0;
@@ -126,10 +134,22 @@ export function predictBall(ball, seconds, dt, out) {
     pos: ball.pos.clone(),
     vel: ball.vel.clone(),
     angVel: ball.angVel.clone(),
+    quat: ball.quat.clone(),
   };
   const n = Math.round(seconds / dt);
   out.length = 0;
-  if (ball.frozen || ball.attachedTo || ball.iceTimer > 0) {
+  if (ball.attachedTo) {
+    // carried: assume the carrier keeps going for a moment
+    for (let i = 0; i <= n; i++) {
+      const t = Math.min(0.9, i * dt), p = st.pos.clone().addScaledVector(st.vel, t);
+      p.x = Math.max(-ARENA.halfX + 150, Math.min(ARENA.halfX - 150, p.x));
+      p.z = Math.max(-ARENA.halfZ - 400, Math.min(ARENA.halfZ + 400, p.z));
+      p.y = Math.max(BALL_R, p.y);
+      out.push({ t: i * dt, pos: p, vel: st.vel.clone() });
+    }
+    return out;
+  }
+  if (ball.frozen || ball.iceTimer > 0) {
     for (let i = 0; i <= n; i++) out.push({ t: i * dt, pos: st.pos.clone(), vel: ball.frozen ? new THREE.Vector3() : st.vel.clone() });
     return out;
   }

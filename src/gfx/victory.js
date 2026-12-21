@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { S, ARENA, TEAM_COLORS } from '../config.js';
 import { BlackHole } from './blackHole.js';
 import { SpaceScene } from './space.js';
+import { NOISE, ATMOS, LIGHT_UNIFORMS } from './glsl.js';
 
 const { halfZ: HZ, goalDepth: GD, goalH: GH, goalHalfW: GW } = ARENA;
 
@@ -78,21 +79,64 @@ function roadTextures(team) {
     t.anisotropy = 4;
     return t;
   });
-  out[0].colorSpace = THREE.SRGBColorSpace;
   return out;
 }
 
-// discard everything past the reveal distance and light up the building edge
-function revealPatch(mat, reveal, glowCol) {
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uReveal = reveal;
-    sh.uniforms.uRevealCol = glowCol;
-    sh.vertexShader = 'attribute float aS;\nvarying float vS;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS;');
-    sh.fragmentShader = 'uniform float uReveal;\nuniform vec3 uRevealCol;\nvarying float vS;\n' + sh.fragmentShader
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vS > uReveal) discard;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRevealCol * (1.0 - smoothstep(0.0, 1400.0, uReveal - vS)) * 3.0;');
+// Sunlit surface for the road and the debris. Road pieces only exist up to the reveal
+// distance, and glow where they are being built.
+function litMaterial({ map = null, glow = null, color = 0xffffff, emit = 0, reveal = null, revealCol = null, gloss = 0 }) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    defines: { ...(map ? { MAP: '' } : {}), ...(reveal ? { REVEAL: '' } : {}) },
+    uniforms: { ...LIGHT_UNIFORMS, tMap: { value: map }, tGlow: { value: glow }, uCol: { value: new THREE.Color(color) }, uEmit: { value: new THREE.Color(emit) }, uReveal: reveal || { value: 0 }, uRevealCol: revealCol || { value: new THREE.Color() }, uGloss: { value: gloss } },
+    vertexShader: `attribute float aS; varying vec3 vW, vN, vC; varying vec2 vUv; varying float vS;
+      void main() {
+        vUv = uv; vS = aS; vC = vec3(1.0); vec4 p = vec4(position, 1.0); vec3 n = normal;
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #endif
+        vec4 w = modelMatrix * p; vW = w.xyz; vN = normalize(mat3(modelMatrix) * n);
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `precision highp float; varying vec3 vW, vN, vC; varying vec2 vUv; varying float vS;
+      uniform sampler2D tMap, tGlow; uniform vec3 uCol, uEmit, uRevealCol; uniform float uReveal, uGloss;
+      ${NOISE}
+      ${ATMOS}
+      void main() {
+        vec3 N = normalize(vN), V = normalize(vW - cameraPosition), c = uCol * vC, e = uEmit;
+        if (!gl_FrontFacing) N = -N;
+        #ifdef MAP
+          c *= pow(texture2D(tMap, vUv).rgb, vec3(2.2)); e *= texture2D(tGlow, vUv).rgb;
+        #endif
+        #ifdef REVEAL
+          if (vS > uReveal) discard;
+          e += uRevealCol * (1.0 - smoothstep(0.0, 1400.0, uReveal - vS)) * 3.0;
+        #endif
+        vec3 o = c * (ambient(N) + uSun * max(dot(N, uLightDir), 0.0));
+        o += uGloss * (ambient(reflect(V, N)) * (0.06 + 0.9 * pow(1.0 - abs(dot(N, V)), 5.0)) + uSun * pow(max(dot(reflect(V, N), uLightDir), 0.0), 60.0) * 0.6);
+        gl_FragColor = vec4(applyHaze(o + e, vW - cameraPosition), 1.0);
+      }`,
+  });
+}
+
+// the parts of the arena the cinematic moves
+function arenaRig(arena) {
+  const { goals, gates } = arena.stadium, drop = 8.5;
+  return {
+    arena: arena.root,
+    towers: arena.city.towers,
+    setGoalFlap(team, a) { goals[team].hinge.rotation.x = goals[team].s * a; },
+    openGate(team, u) { gates[team].position.y = -drop * u; gates[team].visible = u < 0.995; },
+    reset() {
+      for (const g of goals) g.hinge.rotation.x = 0;
+      for (const g of gates) { g.position.y = 0; g.visible = true; }
+      arena.root.position.set(0, 0, 0); arena.root.quaternion.identity(); arena.root.scale.setScalar(1); arena.root.visible = true;
+      if (arena.pitch.shell) arena.pitch.shell.visible = !arena.ice;
+    },
   };
-  return mat;
 }
 
 export class VictoryCinematic {
@@ -108,14 +152,13 @@ export class VictoryCinematic {
     this.done = false;
     this.events = new Set();
     const app = this.app;
-    const stadium = app.stadium;
-    this.cine = stadium.cine;
+    this.cine = arenaRig(app.arena);
     this.quality = app.settings.quality;
     this.group = new THREE.Group();
     match.group.add(this.group);
 
     // camera + single full-screen view
-    this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4500);
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 7000);
     this.view = { camera: this.camera, rect: [0, 0, 1, 1], hfov: 82 };
     app.gfx.setViews([this.view]);
     app.hud.show(false);
@@ -123,18 +166,16 @@ export class VictoryCinematic {
     const bloom = app.gfx.bloom;
     if (bloom) {
       this.bloomWas = { strength: bloom.strength, radius: bloom.radius };
-      bloom.strength = 0.38;
-      bloom.radius = 0.12;
+      bloom.strength = 0.6;
+      bloom.radius = 0.7;
     }
     for (const e of match.engines) app.audio.updateEngine(e, 0, 0, false, false, false);
     this.engine = app.audio.createEngine(0);
 
-    this.cine.screenFor(this.target).visible = false; // the big screen would hide the road
     this.buildOverlay();
     this.buildRoad();
     this.buildBlackHole();
     this.stageCars();
-    this.buildCutEdges();
     this.buildDebris();
     this.shake = 0;
     this.camPos = new THREE.Vector3();
@@ -244,11 +285,11 @@ export class VictoryCinematic {
     const glowCol = { value: new THREE.Color(tc.light).multiplyScalar(1.5) };
     const [map, emap] = roadTextures(this.team);
     const W = ROAD_W;
-    const deckMat = revealPatch(new THREE.MeshStandardMaterial({
-      map, emissiveMap: emap, emissive: new THREE.Color(tc.main), emissiveIntensity: 0.9, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide,
-    }), this.reveal, glowCol);
-    const frameMat = revealPatch(new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.35, metalness: 0.85, side: THREE.DoubleSide }), this.reveal, glowCol);
-    const ledMat = revealPatch(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(tc.light), emissiveIntensity: 2.2, side: THREE.DoubleSide }), this.reveal, glowCol);
+    const emit = (k) => new THREE.Color(tc.main).multiplyScalar(k);
+    const deckMat = litMaterial({ map, glow: emap, emit: emit(1.6), reveal: this.reveal, revealCol: glowCol, gloss: 0.5 });
+    const frameMat = litMaterial({ color: 0x23272e, reveal: this.reveal, revealCol: glowCol, gloss: 1 });
+    const ledMat = litMaterial({ color: 0, emit: new THREE.Color(tc.light).multiplyScalar(2.6), reveal: this.reveal, revealCol: glowCol });
+    this.roadTex = [map, emap];
     this.roadMats = [deckMat, frameMat, ledMat];
     this.road = new THREE.Group();
     this.road.add(
@@ -259,7 +300,7 @@ export class VictoryCinematic {
       new THREE.Mesh(this.sweep([[-W - 5, 8], [-W - 5, 24]], 900), ledMat),
       new THREE.Mesh(this.sweep([[W + 5, 24], [W + 5, 8]], 900), ledMat),
     );
-    for (const m of this.road.children) { m.frustumCulled = false; m.castShadow = false; }
+    for (const m of this.road.children) { m.frustumCulled = false; }
     this.group.add(this.road);
   }
 
@@ -362,29 +403,9 @@ export class VictoryCinematic {
     this.tBoom = this.tEnd + this.fallDur;
     this.tSuck = this.tBoom + 0.55;
     this.tSpace = this.tSuck + 5.6;
-    // clear buildings out of the road's way
-    const b = this.cine.buildings;
+    // the city's towers, one entry each, for when the hole pulls them in
     this.bMats = [];
-    this.roadBlocked = new Set();
-    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
-    for (let i = 0; i < b.count; i++) {
-      b.getMatrixAt(i, _m);
-      this.bMats.push(_m.clone());
-      _m.decompose(pos, quat, scl);
-      let blocked = false;
-      for (let k = 0; k < this.samples.length; k += 4) {
-        const sm = this.samples[k];
-        const dx = sm.p.x * S - pos.x, dz = sm.p.z * S - pos.z;
-        const r = Math.max(scl.x, scl.z) * 0.75 + 12;
-        if (dx * dx + dz * dz < r * r && pos.y + scl.y + 8 > sm.p.y * S) { blocked = true; break; }
-      }
-      if (blocked) {
-        this.roadBlocked.add(i);
-        _m.compose(pos, quat, _s.set(0, 0, 0));
-        b.setMatrixAt(i, _m);
-      }
-    }
-    b.instanceMatrix.needsUpdate = true;
+    for (const mesh of this.cine.towers) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, _m); this.bMats.push({ mesh, i, m: _m.clone() }); }
   }
 
   stageCars() {
@@ -400,18 +421,20 @@ export class VictoryCinematic {
       const z = s * (2300 + row * 1300 + (i % 2) * 400);
       p.model.root.position.set(x * S, 17 * S, z * S);
       p.model.root.quaternion.setFromAxisAngle(UP, Math.atan2(-x, 0));
-      p.model.root.scale.setScalar(1);
-      p.model.flame.visible = false;
+      p.model.root.scale.setScalar(S);
+      p.model.jet.visible = false;
       p.model.root.visible = true;
     });
-    for (const p of m.players) if (p.model.blob) p.model.blob.visible = false;
-    if (m.ballBlob) m.ballBlob.visible = false;
+    m.ballModel.marker.visible = false;
+    this.app.arena.clearGround();
+    m.players.forEach((p, i) => { if (p !== this.champ) this.app.arena.ground(i, _v.copy(p.model.root.position).divideScalar(S), 1, 0, 0.42, 0.6, 17); });
+    this.champSlot = m.players.indexOf(this.champ);
     // ball sits off to the side
     this.ballWasVisible = m.ball.visible;
     m.ball.visible = true;
     m.ball.position.set(-1900 * S, 93 * S, s * 3200 * S);
     this.champ.model.root.visible = true;
-    this.champ.model.root.scale.setScalar(1);
+    this.champ.model.root.scale.setScalar(S);
     this.frame = { p: new THREE.Vector3(), T: new THREE.Vector3(), U: new THREE.Vector3(), R: new THREE.Vector3() };
     this.camFrame = { p: new THREE.Vector3(), T: new THREE.Vector3(), U: new THREE.Vector3(), R: new THREE.Vector3() };
     this.carPos = new THREE.Vector3();
@@ -419,37 +442,14 @@ export class VictoryCinematic {
     this.placeChamp(0, 0);
   }
 
-  // glowing seams where the slot is cut through the stands
-  buildCutEdges() {
-    const tc = TEAM_COLORS[this.team];
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(tc.light).multiplyScalar(3), fog: false });
-    this.edgeMat = mat;
-    this.edges = [];
-    const mk = (prof) => {
-      const path = new THREE.CurvePath();
-      for (let i = 0; i < prof.length - 1; i++) {
-        const a = prof[i], b = prof[i + 1];
-        path.add(new THREE.LineCurve3(new THREE.Vector3(0, a[1] * S, this.s * (HZ + a[0]) * S), new THREE.Vector3(0, b[1] * S, this.s * (HZ + b[0]) * S)));
-      }
-      return new THREE.TubeGeometry(path, prof.length * 8, 0.22, 6, false);
-    };
-    for (const side of [-1, 1]) {
-      const g = new THREE.Group();
-      g.add(new THREE.Mesh(mk(this.cine.standEdge), mat), new THREE.Mesh(mk(this.cine.roofEdge), mat));
-      g.userData.side = side;
-      g.visible = false;
-      this.cine.arena.parent.add(g); // with the stadium so it leaves with it
-      this.edges.push(g);
-    }
-  }
-
   buildDebris() {
     const low = this.quality === 'low';
     const n = low ? 180 : 420;
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.1 });
+    const mat = litMaterial({});
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
     mesh.frustumCulled = false;
     const col = new THREE.Color();
     const s = this.s;
@@ -521,7 +521,8 @@ export class VictoryCinematic {
     c.wheelSpin += (sp / 17) * dt;
     const model = this.champ.model;
     model.update(c, this.carPos, this.carQuat, dt);
-    this.match.effects.carTrail(c, this.carPos, this.carQuat, dt);
+    this.app.arena.ground(this.champSlot, this.carPos, 0, this.s, 0.42, 0.6, 17, this.carPos.y < 300);
+    this.match.effects.carTrail(c, this.carPos, this.carQuat, dt, model.look);
   }
 
   update(dt, skip) {
@@ -549,14 +550,9 @@ export class VictoryCinematic {
     // goal back flaps down, the stands open up
     const flapU = clamp01((t - 0.6) / 1.1);
     cine.setGoalFlap(this.target, (Math.PI / 2) * easeOutBounce(flapU));
-    if (t > 0.6 && this.once('flap')) { app.audio.cine('flap'); app.stadium.goalFlash(this.target); }
+    if (t > 0.6 && this.once('flap')) { app.audio.cine('flap'); app.arena.goalFlash(this.target); }
     if (t > 1.2 && this.once('flapLand')) app.audio.cine('clunk');
-    const cutW = GW * easeInOut(clamp01((t - 0.5) / 1.1));
-    cine.setCut(this.target, t < this.tSuck + 2.3 ? cutW : 0); // closed again before the stands fly away
-    for (const e of this.edges) {
-      e.visible = cutW > 1 && t < this.tSuck + 2.2;
-      e.position.x = e.userData.side * cutW * S;
-    }
+    this.cine.openGate(this.target, easeInOut(clamp01((t - 0.5) / 1.1)));
     // the road builds itself into the sky
     const buildU = easeInOut(clamp01((t - 1.1) / 2.5));
     if (t > 1.1 && this.once('build')) app.audio.cine('build');
@@ -595,8 +591,8 @@ export class VictoryCinematic {
       model.update(c2, this.carPos, this.carQuat, dt);
       const d = this.carPos.distanceTo(this.bhPos);
       const stretch = clamp01(1 - (d - this.bhR) / (this.bhR * 3));
-      model.root.scale.set(1 - stretch * 0.7, 1 - stretch * 0.7, 1 + stretch * 5);
-      if (c2.boosting) match.effects.carTrail(c2, this.carPos, this.carQuat, dt);
+      model.root.scale.set(1 - stretch * 0.7, 1 - stretch * 0.7, 1 + stretch * 5).multiplyScalar(S);
+      if (c2.boosting) match.effects.carTrail(c2, this.carPos, this.carQuat, dt, model.look);
       app.audio.updateEngine(this.engine, 2300, 0, false, false, u < 0.6);
     } else if (this.once('boom')) {
       // the car explodes inside the hole, and the hole swells
@@ -647,8 +643,8 @@ export class VictoryCinematic {
 
     this.updateCamera(t, dt);
     this.bh.update(dt, this.camera);
-    match.effects.update(dt);
-    app.stadium.update(dt);
+    match.effects.update(dt, this.camera);
+    app.arena.update(dt);
 
     // hand over to space
     if (t > this.tSpace - 0.45 && this.once('toSpace')) {
@@ -668,21 +664,23 @@ export class VictoryCinematic {
       this.loose = [];
       for (const p of match.players) {
         if (p === this.champ) continue;
-        this.loose.push({ obj: p.model.root, p0: p.model.root.position.clone(), q0: p.model.root.quaternion.clone(), t0: 0.2 + Math.random() * 1.2, dur: 2.4 + Math.random(), axis: new THREE.Vector3(Math.random() - 0.5, 1, Math.random() - 0.5).normalize(), spin: 3 + Math.random() * 4, swirl: 2 + Math.random() * 2, lift: 15 });
+        this.loose.push({ s: S, obj: p.model.root, p0: p.model.root.position.clone(), q0: p.model.root.quaternion.clone(), t0: 0.2 + Math.random() * 1.2, dur: 2.4 + Math.random(), axis: new THREE.Vector3(Math.random() - 0.5, 1, Math.random() - 0.5).normalize(), spin: 3 + Math.random() * 4, swirl: 2 + Math.random() * 2, lift: 15 });
       }
-      this.loose.push({ obj: match.ball, p0: match.ball.position.clone(), q0: match.ball.quaternion.clone(), t0: 0.1, dur: 2.6, axis: new THREE.Vector3(1, 0, 0), spin: 6, swirl: 2.5, lift: 20 });
+      this.loose.push({ s: match.ballModel.size, obj: match.ball, p0: match.ball.position.clone(), q0: match.ball.quaternion.clone(), t0: 0.1, dur: 2.6, axis: new THREE.Vector3(1, 0, 0), spin: 6, swirl: 2.5, lift: 20 });
       const B = _v.copy(this.bhPos).multiplyScalar(S);
-      this.bStart = this.bMats.map((m, i) => {
+      this.bStart = this.bMats.map(({ mesh, i, m }) => {
         const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
         m.decompose(pos, quat, scl);
         const d = pos.distanceTo(B);
         return {
-          pos, quat, scl, t0: 0.6 + (d / 900) * 2.6 + Math.random() * 0.5, dur: 2.4 + Math.random() * 1.2,
+          mesh, i, pos, quat, scl, t0: 0.6 + (d / 900) * 2.6 + Math.random() * 0.5, dur: 2.4 + Math.random() * 1.2,
           axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
-          spin: 0.6 + Math.random() * 1.6, swirl: 1 + Math.random() * 2, hidden: this.roadBlocked.has(i),
+          spin: 0.6 + Math.random() * 1.6, swirl: 1 + Math.random() * 2,
         };
       });
     }
+    this.app.arena.clearGround();
+    if (this.app.arena.pitch.shell) this.app.arena.pitch.shell.visible = false;
     // debris chunks
     const mesh = this.debrisMesh;
     const tmp = this._tmp || (this._tmp = new THREE.Vector3());
@@ -704,22 +702,19 @@ export class VictoryCinematic {
       l.obj.position.copy(tmp);
       _q.setFromAxisAngle(l.axis, l.spin * (ts - l.t0) * u);
       l.obj.quaternion.copy(l.q0).premultiply(_q);
-      l.obj.scale.setScalar(Math.max(0.001, k));
+      l.obj.scale.setScalar(Math.max(0.001, k) * l.s);
       l.obj.visible = u < 1;
     }
     // the city
-    const bld = this.cine.buildings;
-    for (let i = 0; i < this.bStart.length; i++) {
-      const b = this.bStart[i];
-      if (b.hidden) continue;
+    for (const b of this.bStart) {
       const u = clamp01((ts - b.t0) / b.dur);
       if (u <= 0) continue;
       const k = this.suckPos(b.pos, u, b.swirl, 0, tmp);
       _q.setFromAxisAngle(b.axis, b.spin * (ts - b.t0)).multiply(b.quat);
       _s.copy(b.scl).multiplyScalar(k);
-      bld.setMatrixAt(i, _m.compose(tmp, _q, _s));
+      b.mesh.setMatrixAt(b.i, _m.compose(tmp, _q, _s));
     }
-    bld.instanceMatrix.needsUpdate = true;
+    for (const m of this.cine.towers) m.instanceMatrix.needsUpdate = true;
     // finally the stadium itself rips off the ground
     const ua = clamp01((ts - 2.4) / 2.9);
     if (ua > 0) {
@@ -727,9 +722,8 @@ export class VictoryCinematic {
       const k = this.suckPos(_s.set(0, 0, 0), ua, 1.2, 30, tmp);
       arena.position.copy(tmp);
       arena.quaternion.setFromAxisAngle(_v.set(1, 0, 0.4).normalize(), -this.s * 1.4 * ua * ua);
-      arena.scale.setScalar(S * Math.max(0.001, k));
+      arena.scale.setScalar(Math.max(0.001, k));
       arena.visible = k > 0.002;
-      for (const e of this.edges) e.visible = false;
       if (this.once('arenaGo')) app.audio.cine('tear');
     }
   }
@@ -835,7 +829,6 @@ export class VictoryCinematic {
   hideStadiumBits() {
     // nothing from the stadium shows in space
     this.debrisMesh.visible = false;
-    for (const e of this.edges) e.visible = false;
   }
 
   // ------------------------------------------------------------------ end
@@ -862,13 +855,11 @@ export class VictoryCinematic {
     app.gfx.overrideScene = null;
     if (this.space) { this.space.dispose(); this.space = null; }
     this.cine.reset();
-    const b = this.cine.buildings;
-    this.bMats.forEach((m, i) => b.setMatrixAt(i, m));
-    b.instanceMatrix.needsUpdate = true;
-    for (const e of this.edges) { e.parent.remove(e); e.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
-    this.edgeMat.dispose();
-    for (const p of match.players) { p.model.root.scale.setScalar(1); p.model.root.visible = true; }
-    match.ball.scale.setScalar(1);
+    for (const { mesh, i, m } of this.bMats) mesh.setMatrixAt(i, m);
+    for (const m of this.cine.towers) m.instanceMatrix.needsUpdate = true;
+    for (const p of match.players) { p.model.root.scale.setScalar(S); p.model.root.visible = true; }
+    match.ball.scale.setScalar(match.ballModel.size);
+    match.ball.quaternion.identity();
     match.ball.visible = this.ballWasVisible;
     match.effects.clear();
     this.group.parent.remove(this.group);
@@ -879,6 +870,7 @@ export class VictoryCinematic {
         for (const mm of mats) { if (mm.map) mm.map.dispose(); if (mm.emissiveMap) mm.emissiveMap.dispose(); mm.dispose(); }
       }
     });
+    for (const x of this.roadTex) x.dispose();
     this.bh.dispose();
     app.audio.stopEngine(this.engine);
   }

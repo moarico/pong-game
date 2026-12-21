@@ -438,7 +438,7 @@ export class Effects {
     const sp = ball.vel.length(), t = ball.lastTouch ? ball.lastTouch.team : -1;
     _e.copy(pos).multiplyScalar(S);
     const c = t < 0 ? [0.8, 0.85, 1] : TEAM_COLORS[t].flame, k = Math.min(1, Math.max(0, (sp - 1700) / 2400));
-    this.ribbons.add(this.ribbons.count - 1, _e, visible && k > 0, mul(c, 0.28 * k + 0.05), 0.62, 0.16 + 0.24 * k);
+    this.ribbons.add(this.ribbons.count - 1, _e, visible && k > 0, mul(c, 0.28 * k + 0.05), 0.62 * (this.ballSize || 1), 0.16 + 0.24 * k);
     if (visible && Math.random() < k * this.mult) {
       dir3(_v).multiplyScalar(0.8);
       this.glow.emit(_e.x + _v.x, _e.y + _v.y, _e.z + _v.z, ball.vel.x * S * 0.15, ball.vel.y * S * 0.15, ball.vel.z * S * 0.15, rand(0.2, 0.45), rand(0.05, 0.1), 0.02, mul(c, 2.2), mul(c, 0.8, 0), 1, 0, 0, SHAPE.STREAK);

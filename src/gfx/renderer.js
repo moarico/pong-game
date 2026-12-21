@@ -341,6 +341,7 @@ export class GameRenderer {
     for (const o of hide) o.visible = false;
     uniforms.uEnv.value = null;
     this.scene.updateMatrixWorld();
+    this.renderShadow();
     this.envCam.update(this.renderer, this.scene);
     this.renderer.setRenderTarget(null);
     hide.forEach((o, i) => { o.visible = was[i]; });

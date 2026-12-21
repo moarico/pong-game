@@ -267,7 +267,7 @@ void main() {
   vShade = 0.75 + cos(t - k * 4.0 + uv.y * 2.0) * 0.3 * k;
   vUv = vec2((uv.x + aFlag.w) * 0.5, uv.y);
   vW = w;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(w, 1.0));
 }`;
 const FLAG_FRAG = /* glsl */ `
 precision highp float;
@@ -296,7 +296,7 @@ void main() {
   p.y += sin(uTime * 2.1 + aPad.x * 3.0 + aPad.y) * uBob * aPad.z;
   vec3 w = p + vec3(aPad.x, 0.0, aPad.y);
   vW = w; vN = n; vL = position; vOn = aOn; vBig = step(1.2, aPad.z); vUv = uv;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(w, 1.0));
 }`;
 const PAD_BASE_FRAG = /* glsl */ `
 precision highp float;
@@ -814,9 +814,9 @@ export class Stadium {
     this.cheerLevel = Math.max(0.12, this.cheerLevel - dt * 0.2);
     SCENERY_UNIFORMS.uCheer.value = this.cheerLevel;
     this.crowd.update(this.cheerLevel, this.goalMix, this.goalTeam);
-    if (this.pads) for (const { a, idx } of this.padAttrs) {
+    for (const { a, idx } of this.padAttrs) {
       let ch = false;
-      idx.forEach((p, i) => { const v = this.pads[p] && !this.pads[p].active ? 0 : 1; if (a.array[i] !== v) { a.array[i] = v; ch = true; } });
+      idx.forEach((p, i) => { const v = this.pads && this.pads[p] && !this.pads[p].active ? 0 : 1; if (a.array[i] !== v) { a.array[i] = v; ch = true; } });
       if (ch) a.needsUpdate = true;
     }
   }

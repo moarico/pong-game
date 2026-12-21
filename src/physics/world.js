@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { BALL, CAR, BIG_PADS, SMALL_PADS, RESPAWN_SPOTS } from '../config.js';
+import { BALL, BALL_R, RULES, CAR, BIG_PADS, SMALL_PADS, RESPAWN_SPOTS } from '../config.js';
 import { Ball } from './ball.js';
+import { closestOnPuck, puckInvInertia } from './puck.js';
 
 const _c = new THREE.Vector3();
 const _l = new THREE.Vector3();
@@ -30,10 +31,21 @@ function hitScale(dv) {
 
 export function collideCarBall(car, ball, time, events) {
   if (car.demolished || ball.frozen) return false;
-  const R = BALL.radius;
+  const R = RULES.puck ? 24 : BALL_R; // the puck is a thin core with a rounded skin
   car.hitboxCenter(_c);
   _qi.copy(car.quat).invert();
-  _l.copy(ball.pos).sub(_c).applyQuaternion(_qi);
+  _l.copy(ball.pos);
+  if (RULES.puck) {
+    if (_l.distanceToSquared(_c) > 210 * 210) return false;
+    // walk between the two shapes until the closest pair settles
+    for (let i = 0; i < 5; i++) {
+      _cp.copy(_l).sub(_c).applyQuaternion(_qi);
+      _cp.set(Math.max(-HB.x, Math.min(HB.x, _cp.x)), Math.max(-HB.y, Math.min(HB.y, _cp.y)), Math.max(-HB.z, Math.min(HB.z, _cp.z))).applyQuaternion(car.quat).add(_c);
+      closestOnPuck(ball.pos, ball.quat, 24, _cp, _l);
+    }
+    if (_l.distanceToSquared(_cp) < 0.25) _l.copy(ball.pos).lerp(_cp, 0.5);
+  }
+  _l.sub(_c).applyQuaternion(_qi);
   const cx = Math.max(-HB.x, Math.min(HB.x, _l.x));
   const cy = Math.max(-HB.y, Math.min(HB.y, _l.y));
   const cz = Math.max(-HB.z, Math.min(HB.z, _l.z));
@@ -79,17 +91,22 @@ export function collideCarBall(car, ball, time, events) {
     car.angVel.add(car.applyInvInertia(_t));
   }
 
+  if (RULES.puck) {
+    // the blow turns the puck about its own centre
+    _t.set(0, 1, 0).applyQuaternion(ball.quat);
+    ball.angVel.addScaledVector(puckInvInertia(_t, _f.copy(_cp).sub(ball.pos).cross(_n)), (j / mb) * 0.6);
+  }
   // spin from the tangential slide of the car across the ball
   _t.copy(_v).sub(ball.vel);
   _t.addScaledVector(_n, -_t.dot(_n));
-  ball.angVel.addScaledVector(_dir.crossVectors(_n, _t), -0.6 / R);
+  if (!RULES.puck) ball.angVel.addScaledVector(_dir.crossVectors(_n, _t), -0.6 / R);
 
   // extra Psyonix impulse (what makes shots fly)
   let strength = -relN;
   if (time - car.lastBallHit > 0.1) {
     car.forward(_f);
     _dir.copy(ball.pos).sub(_c);
-    _dir.y *= 0.35;
+    _dir.y *= RULES.puck ? 0.2 : 0.35;
     _dir.addScaledVector(_f, -0.35 * _dir.dot(_f));
     _dir.normalize();
     ball.vel.addScaledVector(_dir, dvHit * hitScale(dvHit) * (car.hitPower || 1));
@@ -97,7 +114,7 @@ export function collideCarBall(car, ball, time, events) {
   }
   car.lastBallHit = time;
   const sp = ball.vel.length();
-  if (sp > BALL.maxSpeed) ball.vel.multiplyScalar(BALL.maxSpeed / sp);
+  if (sp > RULES.ballMax) ball.vel.multiplyScalar(RULES.ballMax / sp);
 
   if (events) events.push({ type: 'ballHit', car, strength, point: _cp.clone() });
   return true;
@@ -130,33 +147,34 @@ const _fd = new THREE.Vector3();
 
 // Can `atk` demolish `vic`? dir is the unit vector from atk toward vic.
 export function canDemolish(atk, vic, dir) {
-  if (atk.team === vic.team || atk.demolished) return false;
+  if (atk.team === vic.team || atk.demolished || RULES.demolish === 'off') return false;
   atk.forward(_fd);
   const closing = atk.vel.dot(dir) - vic.vel.dot(dir);
   if (atk.hitPower > 1) return _fd.dot(dir) > 0.25 && closing > 150; // Rumble power hitter
+  if (RULES.demolish === 'contact') return _fd.dot(dir) > 0.5 && closing > 250;
   if (_fd.dot(dir) < 0.5) return false; // must hit with the front of the car
   if (atk.supersonic) return closing > 300;
   return atk.boosting && atk.vel.length() > DEMO_BOOST_SPEED && closing > 700;
 }
 
 export function collideCars(a, b, time, events, bumpTimes) {
-  if (a.demolished || b.demolished) return;
+  if (a.demolished || b.demolished) return false;
   a.hitboxCenter(_ca);
   b.hitboxCenter(_cb);
-  if (_ca.distanceToSquared(_cb) > 250 * 250) return;
+  if (_ca.distanceToSquared(_cb) > 250 * 250) return false;
   a.forward(_fa);
   b.forward(_fb);
   const rad = 36;
   closestSegSeg(_ca, _fa, _cb, _fb, HB.z - rad * 0.6, _pa, _pb);
   _n.copy(_pb).sub(_pa);
   let dist = _n.length();
-  if (dist >= rad * 2) return;
+  if (dist >= rad * 2) return false;
   if (dist < 1e-3) { _n.set(1, 0, 0); dist = 0; } else _n.divideScalar(dist);
   const pen = rad * 2 - dist;
   a.pos.addScaledVector(_n, -pen / 2);
   b.pos.addScaledVector(_n, pen / 2);
   const vrel = _t.copy(b.vel).sub(a.vel).dot(_n);
-  if (vrel >= 0) return;
+  if (vrel >= 0) return true;
 
   // demolitions: ramming an opponent nose-first while boosting (or supersonic) blows it up;
   // two boosting cars meeting head-on both explode
@@ -171,7 +189,7 @@ export function collideCars(a, b, time, events, bumpTimes) {
       atk.stats.demos++;
       if (events) events.push({ type: 'demo', car: vic, by: atk, point });
     }
-    return;
+    return true;
   }
 
   const key = a.id < b.id ? a.id * 1000 + b.id : b.id * 1000 + a.id;
@@ -197,6 +215,7 @@ export function collideCars(a, b, time, events, bumpTimes) {
     bumpTimes.set(key, time);
     if (events) events.push({ type: 'bump', car: victim, by: attacker, strength: approach, point: _pb.clone() });
   }
+  return true;
 }
 
 export class World {
@@ -260,10 +279,17 @@ export class World {
       }
     }
     for (let i = 0; i < cars.length; i++) {
-      for (let j = i + 1; j < cars.length; j++) collideCars(cars[i], cars[j], this.time, this.events, this.bumpTimes);
+      for (let j = i + 1; j < cars.length; j++) {
+        if (collideCars(cars[i], cars[j], this.time, this.events, this.bumpTimes) && mode && mode.onCars) mode.onCars(cars[i], cars[j]);
+      }
     }
 
+    const refill = RULES.boost === 'unlimited' ? 1e5 : RULES.boost === 'fast' ? 20 : RULES.boost === 'slow' ? 7 : 0;
+    if (refill) for (const car of cars) if (!car.demolished && (refill > 1e3 || !car.boosting)) car.boost = Math.min(100, car.boost + refill * dt);
+    if (RULES.boost === 'none') for (const car of cars) car.boost = 0;
+    const padsOn = RULES.boost === 'default';
     for (const pad of this.pads) {
+      if (!padsOn) { pad.active = false; continue; }
       if (!pad.active) {
         pad.timer -= dt;
         if (pad.timer <= 0) pad.active = true;
@@ -271,7 +297,7 @@ export class World {
       }
       const r = pad.big ? 208 : 144;
       for (const car of cars) {
-        if (car.demolished || car.boost >= 100 || car.pos.y > 180) continue;
+        if (car.demolished || car.boost >= 100 || car.pos.y > 180 || (mode && mode.noPads && mode.noPads(car))) continue;
         const dx = car.pos.x - pad.x, dz = car.pos.z - pad.z;
         if (dx * dx + dz * dz < r * r) {
           car.boost = pad.big ? 100 : Math.min(100, car.boost + 12);

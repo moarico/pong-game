@@ -30,7 +30,7 @@ void main() {
   float lean = sin(uTime * 0.9 + ph) * 0.03 + wave * 0.05 * ex;
   vec3 w = c + r * (vQ.x + lean * vQ.y) * s + vec3(0.0, vQ.y * s + hop, 0.0) + f * 0.1;
   vW = w;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(w, 1.0));
 }`;
 
 const FRAG = /* glsl */ `

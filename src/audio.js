@@ -265,6 +265,8 @@ export class AudioEngine {
     for (const f of [220, 277, 330]) this.tone({ freq: f, dur: 1.4, gain: 0.12, type: 'sawtooth', attack: 0.04 });
   }
 
+  point() { this.tone({ freq: 880, endFreq: 1320, dur: 0.1, gain: 0.07, type: 'triangle' }); this.tone({ freq: 1760, dur: 0.12, gain: 0.03, type: 'sine', delay: 0.05 }); }
+
   itemGet() {
     this.tone({ freq: 660, endFreq: 990, dur: 0.12, gain: 0.08, type: 'triangle' });
     this.tone({ freq: 990, endFreq: 1320, dur: 0.14, gain: 0.07, type: 'triangle', delay: 0.08 });

@@ -3,9 +3,11 @@ import { AudioEngine } from './audio.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { Match } from './game.js';
-import { GameRenderer } from './render/renderer.js';
-import { buildStadium } from './render/stadium.js';
-import { BIG_PADS, SMALL_PADS } from './config.js';
+import { GameRenderer } from './gfx/renderer.js';
+import { Arena } from './gfx/arena.js';
+import { Showroom } from './gfx/showroom.js';
+import { cleanLook } from './gfx/car/looks.js';
+import { cleanMutators } from './config.js';
 
 const SETTINGS_KEY = 'rocketArena.settings.v1';
 
@@ -19,21 +21,28 @@ function defaultQuality() {
 function loadSettings() {
   const d = {
     quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 100, replays: true, showFps: false,
-    timeOfDay: 'sunset', world: 'blocky', weather: 'clear', split: 'horizontal', duration: 300, difficulty: 'pro',
-    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, handling: 'easy', gameMode: 'soccar', items: 'all', victoryFx: true,
+    timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'pro',
+    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, handling: 'easy', gameMode: 'soccar', items: 'all', victoryFx: true, mutators: {}, looks: [],
   };
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-    // older saves open once on the new block world at sunset (the look of the reference photos)
-    if (s.worldVersion !== 3) {
-      s.world = 'blocky';
-      s.timeOfDay = 'sunset';
-      s.worldVersion = 3;
+    // older saves open once on the new look: a clear sunset
+    if (s.worldVersion !== 4) {
+      delete s.world;
+      s.timeOfDay = 'sunset'; s.weather = 'clear';
+      s.worldVersion = 4;
     }
-    return { ...d, ...s };
+    return tidy({ ...d, ...s });
   } catch (e) {
-    return d;
+    return tidy(d);
   }
+}
+
+function tidy(s) {
+  const L = Array.isArray(s.looks) ? s.looks : [];
+  s.looks = [cleanLook(L[0]), cleanLook(L[1] || { body: 'stiletto', decal: 'shards', accent: 1, wheel: 'turbine' })];
+  s.mutators = cleanMutators(s.mutators);
+  return s;
 }
 
 class App {
@@ -47,7 +56,7 @@ class App {
     this.input.onActivity = () => this.audio.resume();
     const rumble = this.input.rumble.bind(this.input);
     this.input.rumble = (...a) => { if (this.settings.rumble) rumble(...a); };
-    this.input.onPadConnect = (gp, connected) => this.toast(connected ? '🎮 Controller connected' : 'Controller disconnected');
+    this.input.onPadConnect = (gp, connected) => this.toast(connected ? 'Controller connected' : 'Controller disconnected');
     this.hud = new Hud(document.getElementById('hud'));
     this.hud.show(false);
     this.menu = new Menu(this, document.getElementById('menu'));
@@ -64,24 +73,26 @@ class App {
   }
 
   buildGraphics() {
-    // the stadium's render targets belong to the old renderer, so free them first
-    if (this.stadium) { this.stadium.dispose(); this.stadium = null; }
+    if (this.arena) { this.arena.dispose(); this.arena = null; }
     if (this.gfx) this.gfx.dispose();
-    this.gfx = new GameRenderer(this.container, this.settings.quality);
-    this.builtQuality = this.settings.quality;
-    this.buildStadium();
+    const st = this.settings;
+    this.gfx = new GameRenderer(this.container, st.quality);
+    this.builtQuality = st.quality;
+    this.arena = new Arena(this.gfx, st);
+    this.afterLook();
   }
 
-  buildStadium() {
-    if (this.stadium) this.stadium.dispose();
-    const pads = BIG_PADS.map(([x, z]) => ({ x, z, big: true, active: true })).concat(SMALL_PADS.map(([x, z]) => ({ x, z, big: false, active: true })));
-    const st = this.settings;
-    this.stadium = buildStadium(this.gfx.renderer, this.gfx.scene, { quality: st.quality, theme: st.world, timeOfDay: st.timeOfDay, weather: st.weather, pads });
-    this.gfx.setExposure(this.stadium.exposure);
-    this.builtTime = this.worldKey();
-    const weather = this.stadium.world && this.stadium.world.weather;
-    if (weather) weather.onThunder = (k, delay) => this.audio.thunder(k, delay);
-    this.audio.setRain(weather ? Math.min(1, weather.cfg.rain) : 0);
+  // new time of day or weather: relight the arena
+  relight(hide) {
+    this.arena.setLook(this.settings.timeOfDay, this.settings.weather, hide);
+    this.afterLook();
+  }
+
+  afterLook() {
+    this.builtLook = this.lookKey();
+    const env = this.arena.env;
+    env.onThunder = (k, delay) => this.audio.thunder(k, delay);
+    this.audio.setRain(Math.min(1, env.weather.rain));
   }
 
   saveSettings() {
@@ -95,19 +106,10 @@ class App {
       this.disposeMatch();
       this.buildGraphics();
       this.startAttract(false);
-    } else if (this.worldKey() !== this.builtTime) {
-      // new world, time of day or weather: rebuild the stadium behind the menu
-      this.disposeMatch();
-      this.buildStadium();
-      this.startAttract(false);
-    }
+    } else if (this.lookKey() !== this.builtLook) this.relight(this.match ? this.match.moving() : []);
   }
 
-  worldKey() { const st = this.settings; return `${st.world}|${st.timeOfDay}|${st.weather}`; }
-
-  ensureStadium() {
-    if (this.worldKey() !== this.builtTime) this.buildStadium();
-  }
+  lookKey() { const st = this.settings; return `${st.timeOfDay}|${st.weather}`; }
 
   disposeMatch() {
     if (this.match) this.match.dispose();
@@ -118,11 +120,8 @@ class App {
     this.disposeMatch();
     this.paused = false;
     this.hud.show(false);
-    // the menu background alternates between a normal match and a Rumble match
-    this.attractCount = (this.attractCount || 0) + 1;
-    const gameMode = this.attractCount % 2 === 0 ? 'rumble' : 'soccar';
-    this.match = new Match(this, { mode: 'attract', gameMode, items: 'all', teamSize: 2, duration: 0, difficulty: 'pro', humans: [] });
-    this.stadium.bindPads(this.match.world.pads);
+    this.match = new Showroom(this);
+    this.arena.bindPads(null);
     if (showMenu) this.menu.show('main');
   }
 
@@ -130,11 +129,11 @@ class App {
     this.audio.resume();
     this.lastCfg = cfg;
     this.disposeMatch();
-    this.ensureStadium();
+    if (this.lookKey() !== this.builtLook) this.relight([]);
     this.menu.hide();
     this.paused = false;
     this.match = new Match(this, cfg);
-    this.stadium.bindPads(this.match.world.pads);
+    this.arena.bindPads(this.match.world.pads);
   }
 
   restartMatch() {
@@ -205,6 +204,8 @@ class App {
       }
       this.fpsT = 0; this.fpsN = 0;
     }
+    if (!this.paused) this.gfx.adapt((t - this.lastT || 0) / 1000);
+    this.lastT = t;
     this.input.endFrame();
     this.frames = (this.frames || 0) + 1;
   }
@@ -225,10 +226,12 @@ export function toggleFullscreen() {
   } catch (e) { /* not supported */ }
 }
 
-function boot() {
+async function boot() {
   trapBackButton();
   window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && window.__app && window.__app.menu.visible) toggleFullscreen(); });
   try {
+    // the boards and screens are painted with these faces, so have them ready first
+    if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['800 40px Oxanium', '600 40px Oxanium', '700 20px Rajdhani', '500 20px Rajdhani'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2500))]);
     new App();
   } catch (e) {
     console.error(e);

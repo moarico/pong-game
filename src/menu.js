@@ -1,6 +1,7 @@
-import { TEAM_COLORS } from './config.js';
+import { TEAM_COLORS, MUTATORS, DEFAULT_MUTATORS } from './config.js';
 import { padLabel } from './input.js';
 import { ITEMS, ITEM_KEYS } from './physics/modes.js';
+import { BODIES, WHEELS, FINISHES, PAINTS, ACCENTS, BOOSTS, EXPLOSIONS, TOPPERS, DECALS, randomLook, cleanLook } from './gfx/car/looks.js';
 
 function el(tag, cls, parent, html) {
   const e = document.createElement(tag);
@@ -11,15 +12,38 @@ function el(tag, cls, parent, html) {
 }
 
 const MODES = {
-  solo: { title: 'PLAY vs CPU', humans: 1 },
-  versus: { title: '2 PLAYERS — VERSUS', humans: 2 },
-  coop: { title: '2 PLAYERS — CO-OP vs CPU', humans: 2 },
+  solo: { title: 'PLAY VS CPU', humans: 1 },
+  versus: { title: '2 PLAYERS: VERSUS', humans: 2 },
+  coop: { title: '2 PLAYERS: CO-OP', humans: 2 },
 };
+
+const GAME_MODES = [
+  { label: 'Soccar', value: 'soccar', blurb: 'Classic car soccer. Hit the ball into the other goal.' },
+  { label: 'Snow Day', value: 'snowday', blurb: 'Ice hockey with cars: a flat puck on a frozen rink.' },
+  { label: 'Rumble', value: 'rumble', blurb: 'Grappling hooks, tornadoes, haymakers and more power-ups.' },
+  { label: 'Spike Rush', value: 'spikerush', blurb: 'Touch the ball and it sticks to you. Carry it in, but carriers can be blown up.' },
+  { label: 'Heatseeker', value: 'heatseeker', blurb: 'The ball curves toward the goal and gets faster with every hit.' },
+];
+
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+const list = (o) => Object.entries(o).map(([value, v]) => ({ value, label: v.label, blurb: v.blurb || '' }));
+const ramp = (b) => (b.style === 3 ? 'linear-gradient(90deg,#ff3b3b,#ffd23b,#3bff7a,#3bc8ff,#a03bff)' : b.core ? `linear-gradient(90deg,${[b.core, b.mid, b.end].map((c) => `rgb(${c.map((x) => Math.round(255 * Math.pow(Math.min(1, x), 0.45))).join(',')})`).join(',')})` : 'linear-gradient(90deg,#fff,#2f7bff 45%,#ff7a1a)');
+const GARAGE = [
+  { key: 'body', label: 'Body', items: list(BODIES) },
+  { key: 'paint', label: 'Paint', items: PAINTS.map((p, value) => ({ value, label: p[0], blurb: 'Blue side / orange side', chip: `linear-gradient(110deg,${hex(p[1])} 50%,${hex(p[2])} 50%)` })) },
+  { key: 'accent', label: 'Accent', items: ACCENTS.map((p, value) => ({ value, label: p[0], blurb: 'Colour of the decal, roof and trim', chip: hex(p[1]) })) },
+  { key: 'finish', label: 'Finish', items: FINISHES.map((f, value) => ({ value, label: f.label, blurb: '' })) },
+  { key: 'decal', label: 'Decal', items: list(DECALS) },
+  { key: 'wheel', label: 'Wheels', items: list(WHEELS) },
+  { key: 'boost', label: 'Boost', items: list(BOOSTS).map((b) => ({ ...b, chip: ramp(BOOSTS[b.value]) })) },
+  { key: 'explosion', label: 'Goal FX', items: list(EXPLOSIONS) },
+  { key: 'topper', label: 'Topper', items: list(TOPPERS) },
+];
 
 const CONTROLS_HTML = `
 <div class="controls-grid">
   <div class="ctrl-col">
-    <h3><span class="pad-icon">🎮</span> Xbox Controller</h3>
+    <h3>Xbox controller</h3>
     <table>
       <tr><td><span class="btn rt">RT</span></td><td>Accelerate</td></tr>
       <tr><td><span class="btn lt">LT</span></td><td>Brake / Reverse</td></tr>
@@ -30,12 +54,13 @@ const CONTROLS_HTML = `
       <tr><td><span class="btn y">Y</span></td><td>Ball cam on/off</td></tr>
       <tr><td><span class="btn lb">LB</span> <span class="btn lb">RB</span></td><td>Air roll left / right</td></tr>
       <tr><td><span class="btn lb">RB</span></td><td>Use power-up (Rumble mode)</td></tr>
+      <tr><td><span class="btn lb">View</span></td><td>Quick chat, then pick with the d-pad</td></tr>
       <tr><td><span class="btn stick">R-Stick</span></td><td>Look around</td></tr>
-      <tr><td><span class="btn menu">☰</span></td><td>Pause</td></tr>
+      <tr><td><span class="btn">☰</span></td><td>Pause</td></tr>
     </table>
   </div>
   <div class="ctrl-col">
-    <h3>⌨️🖱️ Keyboard &amp; Mouse</h3>
+    <h3>Keyboard and mouse</h3>
     <table>
       <tr><th></th><th>Player 1</th><th>Player 2</th></tr>
       <tr><td>Drive / steer</td><td>W A S D</td><td>Arrow keys</td></tr>
@@ -45,6 +70,7 @@ const CONTROLS_HTML = `
       <tr><td>Air roll L / R</td><td>Q / E</td><td>U / O</td></tr>
       <tr><td>Ball cam</td><td>R or Middle mouse</td><td>I</td></tr>
       <tr><td>Use power-up (Rumble)</td><td>F</td><td>H</td></tr>
+      <tr><td>Quick chat</td><td>1 2 3 4</td><td>7 8 9 0</td></tr>
       <tr><td>Pause</td><td>Esc</td><td>P</td></tr>
     </table>
     <p class="hint">In single player both key sets work. Flip = jump, then jump again while holding a direction.</p>
@@ -81,6 +107,8 @@ export class Menu {
     this.focus = 0;
     this.onBack = null;
     this.custom = null;
+    this.onFocus = null;
+    this.onOptionChange = null;
     const fn = this['screen_' + name];
     fn.call(this, data);
     this.refreshFocus();
@@ -136,6 +164,9 @@ export class Menu {
 
   refreshFocus() {
     this.items.forEach((it, i) => it.el.classList.toggle('focused', i === this.focus));
+    const it = this.items[this.focus];
+    if (it) it.el.scrollIntoView({ block: 'nearest' });
+    if (this.onFocus) this.onFocus(it);
   }
 
   activate() {
@@ -163,16 +194,18 @@ export class Menu {
 
   // ------------------------------------------------------------ screens
   screen_main() {
+    if (this.app.match && this.app.match.attract) this.app.match.show(0, 0);
     const logo = el('div', 'logo', this.root);
-    logo.innerHTML = '<div class="logo-top">ROCKET</div><div class="logo-bottom">ARENA</div><div class="logo-tag">supersonic car soccer</div>';
+    logo.innerHTML = '<div class="logo-top">ROCKET</div><div class="logo-bottom">ARENA</div>';
     const p = this.panel();
     p.classList.add('main-panel');
-    this.button(p, '▶  PLAY vs CPU', () => this.show('setup', 'solo'), 'primary');
-    this.button(p, '👥  2 PLAYERS — VERSUS', () => this.show('setup', 'versus'));
-    this.button(p, '🤝  2 PLAYERS — CO-OP vs CPU', () => this.show('setup', 'coop'));
-    this.button(p, '⚙  SETTINGS', () => this.show('settings'));
-    this.button(p, '🎮  CONTROLS', () => this.show('controls'));
-    this.button(p, '⛶  FULLSCREEN', () => this.app.toggleFullscreen());
+    this.button(p, 'PLAY VS CPU', () => this.show('setup', 'solo'), 'primary');
+    this.button(p, '2 PLAYERS: VERSUS', () => this.show('setup', 'versus'));
+    this.button(p, '2 PLAYERS: CO-OP', () => this.show('setup', 'coop'));
+    this.button(p, 'GARAGE', () => this.show('garage'));
+    this.button(p, 'SETTINGS', () => this.show('settings'));
+    this.button(p, 'CONTROLS', () => this.show('controls'));
+    this.button(p, 'FULLSCREEN', () => this.app.toggleFullscreen());
     const foot = el('div', 'footer', this.root);
     this.padStatus(foot);
   }
@@ -181,11 +214,11 @@ export class Menu {
     const update = () => {
       const pads = this.app.input.connectedPads();
       if (this.app.input.gamepadBlocked) {
-        foot.innerHTML = '<span class="footer-hint warn">⚠️ Controllers are blocked on this page. Keyboard &amp; mouse work. For controllers, open the game from its own web address.</span>';
+        foot.innerHTML = '<span class="footer-hint warn">Controllers are blocked on this page. Keyboard &amp; mouse work. For controllers, open the game from its own web address.</span>';
         return;
       }
       foot.innerHTML = pads.length
-        ? pads.map((p, i) => `<span class="pad-chip">🎮 ${padLabel(p.id)} ${i + 1}</span>`).join('') + '<span class="footer-hint">Ⓐ select · Ⓑ back</span>'
+        ? pads.map((p, i) => `<span class="pad-chip">${padLabel(p.id)} ${i + 1}</span>`).join('') + '<span class="footer-hint">A select · B back</span>'
         : '<span class="footer-hint">Connect an Xbox controller and press any button · or use mouse / keyboard (Enter to select)</span>';
     };
     update();
@@ -199,51 +232,126 @@ export class Menu {
     const teamSizes = mode === 'coop' ? [{ label: '2 vs 2', value: 2 }, { label: '3 vs 3', value: 3 }] : [{ label: '1 vs 1', value: 1 }, { label: '2 vs 2', value: 2 }, { label: '3 vs 3', value: 3 }];
     const key = 'teamSize_' + mode;
     if (!teamSizes.some((t) => t.value === s[key])) s[key] = teamSizes[0].value;
-    this.option(p, 'Game mode', [
-      { label: 'Soccar', value: 'soccar' },
-      { label: 'Heatseeker (ball homes in)', value: 'heatseeker' },
-      { label: 'Rumble (power-ups)', value: 'rumble' },
-    ], () => s.gameMode, (v) => { s.gameMode = v; });
-    this.option(p, 'Power-ups (Rumble)', [{ label: 'All, random', value: 'all' }].concat(ITEM_KEYS.map((k) => ({ label: `${ITEMS[k].name} only`, value: k }))), () => s.items, (v) => { s.items = v; });
+    this.option(p, 'Game mode', GAME_MODES, () => s.gameMode, (v) => { s.gameMode = v; sync(); });
+    const blurb = el('div', 'mode-blurb', p);
+    const power = this.option(p, 'Power-ups', [{ label: 'All, random', value: 'all' }].concat(ITEM_KEYS.map((k) => ({ label: `${ITEMS[k].name} only`, value: k }))), () => s.items, (v) => { s.items = v; });
+    const sync = () => {
+      blurb.textContent = (GAME_MODES.find((g) => g.value === s.gameMode) || GAME_MODES[0]).blurb;
+      const on = s.gameMode === 'rumble', at = this.items.indexOf(power);
+      power.el.classList.toggle('hidden', !on);
+      if (on && at < 0) this.items.splice(1, 0, power);
+      else if (!on && at >= 0) this.items.splice(at, 1);
+    };
+    sync();
     this.option(p, 'Team size', teamSizes, () => s[key], (v) => { s[key] = v; });
     this.option(p, 'Match length', [{ label: '3 minutes', value: 180 }, { label: '5 minutes', value: 300 }, { label: '7 minutes', value: 420 }, { label: '1 minute', value: 60 }, { label: 'Unlimited', value: 0 }], () => s.duration, (v) => { s.duration = v; });
     this.option(p, 'CPU skill', [{ label: 'Rookie', value: 'rookie' }, { label: 'Pro', value: 'pro' }, { label: 'All-Star', value: 'allstar' }], () => s.difficulty, (v) => { s.difficulty = v; });
     this.worldOptions(p);
     if (mode !== 'solo') this.option(p, 'Split screen', [{ label: 'Top / Bottom', value: 'horizontal' }, { label: 'Side by side', value: 'vertical' }], () => s.split, (v) => { s.split = v; });
+    const changed = Object.keys(MUTATORS).filter((k) => s.mutators[k] !== DEFAULT_MUTATORS[k]).length;
+    this.button(p, `MUTATORS<em>${changed ? changed + ' on' : 'Default'}</em>`, () => this.show('mutators', mode));
     const go = () => {
       this.app.saveSettings();
-      if (mode === 'solo') this.app.startMatch({ mode, gameMode: s.gameMode, items: s.items, teamSize: s[key], duration: s.duration, difficulty: s.difficulty, split: s.split, humans: [{ device: { type: 'any' }, team: 0, name: 'You' }] });
+      if (mode === 'solo') this.app.startMatch({ mode, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: s[key], duration: s.duration, difficulty: s.difficulty, split: s.split, humans: [{ device: { type: 'any' }, team: 0, name: 'You', look: { ...s.looks[0] } }] });
       else this.show('join', mode);
     };
-    this.button(p, mode === 'solo' ? '▶  KICK OFF' : '▶  CONTINUE', go, 'primary');
-    this.button(p, '◀  BACK', () => this.show('main'));
+    this.button(p, mode === 'solo' ? 'KICK OFF' : 'CONTINUE', go, 'primary');
+    this.button(p, 'BACK', () => this.show('main'));
     this.onBack = () => this.show('main');
     this.focus = this.items.length - 2;
+  }
+
+  screen_mutators(mode) {
+    const m = this.app.settings.mutators;
+    const p = this.panel('MUTATORS', 'Bend the rules. These apply to every mode; Snow Day keeps its own puck size.');
+    for (const [k, d] of Object.entries(MUTATORS)) this.option(p, d.label, d.options.map(([value, label]) => ({ value, label })), () => m[k], (v) => { m[k] = v; });
+    const back = () => { this.app.saveSettings(); this.show('setup', mode); };
+    this.button(p, 'RESET ALL', () => { Object.assign(m, DEFAULT_MUTATORS); for (const it of this.items) if (it.render) it.render(); });
+    this.button(p, 'DONE', back, 'primary');
+    this.onBack = back;
+  }
+
+  // Dress up the car: LB/RB change the category, the stick or d-pad picks, everything is worn at once
+  screen_garage() {
+    const s = this.app.settings, room = this.app.match;
+    let player = 0, side = 0, tab = this.garageTab || 0;
+    const p = this.panel();
+    p.classList.add('garage');
+    const head = el('div', 'g-head', p);
+    el('div', 'panel-title', head, 'GARAGE');
+    const who = [0, 1].map((i) => { const b = el('div', 'g-chip', head, `Player ${i + 1}`); b.addEventListener('click', () => { player = i; side = i; dress(); render(); }); return b; });
+    const sideBtn = el('div', 'g-chip side', head); sideBtn.addEventListener('click', () => { side = 1 - side; dress(); render(); });
+    const tabs = el('div', 'g-tabs', p);
+    const tabEls = GARAGE.map((t, i) => { const b = el('div', 'g-tab', tabs, t.label); b.addEventListener('click', () => { tab = i; render(); }); return b; });
+    const grid = el('div', 'g-grid', p), info = el('div', 'g-info', p);
+    const foot = el('div', 'g-foot', p);
+    const chip = (label, fn) => { const b = el('div', 'g-chip', foot, label); b.addEventListener('click', () => { this.app.audio.select(); fn(); }); return b; };
+    const dress = () => { if (room.attract) room.show(player, side); this.app.saveSettings(); };
+    const show = () => { if (!room.attract) return; if (GARAGE[tab].key === 'explosion') room.tryExplosion(); else room.tryBoost(); };
+    const shuffle = () => { s.looks[player] = cleanLook(randomLook()); dress(); render(); };
+    const leave = () => { this.garageTab = tab; this.app.saveSettings(); this.show('main'); };
+    chip('<b>A</b> Preview FX', show); chip('<b>X</b> Shuffle', shuffle); chip('<b>☰</b> Player', () => { player = 1 - player; side = player; dress(); render(); }); chip('<b>B</b> Done', leave);
+    const wear = (v) => {
+      const t = GARAGE[tab]; s.looks[player][t.key] = v; dress(); render();
+      if (t.key === 'boost') room.tryBoost(); else if (t.key === 'explosion') room.tryExplosion();
+    };
+    let cells = [];
+    const render = () => {
+      const t = GARAGE[tab], look = s.looks[player];
+      who.forEach((b, i) => b.classList.toggle('on', i === player));
+      sideBtn.textContent = side ? 'Orange side' : 'Blue side';
+      sideBtn.className = 'g-chip side t' + side;
+      tabEls.forEach((b, i) => b.classList.toggle('on', i === tab));
+      tabEls[tab].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      grid.innerHTML = '';
+      cells = t.items.map((it) => {
+        const c = el('div', 'g-cell' + (look[t.key] === it.value ? ' on' : ''), grid, `${it.chip ? `<i style="background:${it.chip}"></i>` : ''}<span>${it.label}</span>`);
+        c.addEventListener('click', () => { this.app.audio.click(); wear(it.value); });
+        return c;
+      });
+      const cur = t.items.find((it) => it.value === look[t.key]);
+      info.textContent = cur ? cur.blurb || cur.label : '';
+      const on = cells.find((c) => c.classList.contains('on'));
+      if (on) on.scrollIntoView({ block: 'nearest' });
+    };
+    this.custom = (nav) => {
+      const t = GARAGE[tab], n = t.items.length;
+      if (nav.tabL || nav.tabR) { tab = (tab + (nav.tabR ? 1 : -1) + GARAGE.length) % GARAGE.length; this.app.audio.click(); render(); return true; }
+      if (nav.back) { this.app.audio.click(); leave(); return true; }
+      if (nav.alt) { this.app.audio.select(); shuffle(); return true; }
+      if (nav.start) { player = 1 - player; side = player; dress(); render(); return true; }
+      if (nav.confirm) { show(); return true; }
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      let i = t.items.findIndex((it) => it.value === s.looks[player][t.key]);
+      const j = i + (nav.right ? 1 : 0) - (nav.left ? 1 : 0) + (nav.down ? cols : 0) - (nav.up ? cols : 0);
+      if (j !== i) { i = j < 0 ? (nav.left ? n - 1 : i) : j >= n ? (nav.right ? 0 : i) : j; this.app.audio.click(); if (t.items[i].value !== s.looks[player][t.key]) wear(t.items[i].value); }
+      return true;
+    };
+    dress(); render();
   }
 
   // world look: shared by match setup and settings
   worldOptions(p) {
     const s = this.app.settings;
-    this.option(p, 'World', [{ label: 'Block world', value: 'blocky' }, { label: 'Realistic', value: 'realistic' }, { label: 'Classic night city', value: 'classic' }], () => s.world, (v) => { s.world = v; });
     this.option(p, 'Time of day', [
       { label: 'Sunset', value: 'sunset' }, { label: 'Day', value: 'day' }, { label: 'Night', value: 'night' }, { label: 'Day–night cycle', value: 'cycle' },
     ], () => s.timeOfDay, (v) => { s.timeOfDay = v; });
     this.option(p, 'Weather', [
-      { label: 'Clear', value: 'clear' }, { label: 'Cloudy', value: 'cloudy' }, { label: 'Rain', value: 'rain' }, { label: 'Thunderstorm', value: 'storm' }, { label: 'Fog', value: 'fog' },
+      { label: 'Clear', value: 'clear' }, { label: 'Cloudy', value: 'cloudy' }, { label: 'Rain', value: 'rain' }, { label: 'Thunderstorm', value: 'storm' }, { label: 'Fog', value: 'fog' }, { label: 'Snow', value: 'snow' },
     ], () => s.weather, (v) => { s.weather = v; });
   }
 
   screen_join(mode) {
     const s = this.app.settings;
     const input = this.app.input;
-    const p = this.panel('PRESS TO JOIN', 'Controller players press <b>Ⓐ</b>. The keyboard &amp; mouse player clicks a slot or presses <b>Space</b>.');
+    const p = this.panel('PRESS TO JOIN', 'Controller players press <b>A</b>. The keyboard &amp; mouse player clicks a slot or presses <b>Space</b>.');
     const blocked = el('div', 'join-blocked', p);
     const slotsEl = el('div', 'join-slots', p);
     this.joinSlots = [null, null];
     const sameDev = (a, b) => a && b && a.type === b.type && (a.type === 'pad' ? a.index === b.index : a.layout === b.layout);
     const devName = (d) => (d.type === 'pad'
-      ? '🎮 ' + padLabel(input.pads[d.index]?.id)
-      : d.layout === 'p1' ? '⌨️🖱️ Keyboard &amp; Mouse' : '⌨️ Keyboard (arrow keys)');
+      ? '' + padLabel(input.pads[d.index]?.id)
+      : d.layout === 'p1' ? 'Keyboard &amp; Mouse' : 'Keyboard (arrow keys)');
     const ready = () => !!(this.joinSlots[0] && this.joinSlots[1]);
     let render = () => {};
     const join = (dev, pref) => {
@@ -271,29 +379,29 @@ export class Menu {
     const status = el('div', 'join-status', p);
     const start = () => {
       if (!ready()) return;
-      const humans = this.joinSlots.map((d, i) => ({ device: d, team: mode === 'versus' ? i : 0, name: `Player ${i + 1}` }));
+      const humans = this.joinSlots.map((d, i) => ({ device: d, team: mode === 'versus' ? i : 0, name: `Player ${i + 1}`, look: { ...s.looks[i] } }));
       const ts = s['teamSize_' + mode];
-      this.app.startMatch({ mode, gameMode: s.gameMode, items: s.items, teamSize: ts, duration: s.duration, difficulty: s.difficulty, split: s.split, humans });
+      this.app.startMatch({ mode, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: ts, duration: s.duration, difficulty: s.difficulty, split: s.split, humans });
     };
-    const startBtn = this.button(p, '▶  START MATCH', start, 'primary');
-    this.button(p, '◀  BACK', () => this.show('setup', mode));
+    const startBtn = this.button(p, 'START MATCH', start, 'primary');
+    this.button(p, 'BACK', () => this.show('setup', mode));
     render = () => {
       slotEls.forEach((se, i) => {
         const d = this.joinSlots[i];
         se.box.classList.toggle('joined', !!d);
         se.box.classList.toggle('clickable', !d);
         if (d) {
-          const leave = d.type === 'pad' ? 'Press Ⓑ to leave' : 'Press Backspace to leave';
+          const leave = d.type === 'pad' ? 'Press B to leave' : 'Press Backspace to leave';
           se.body.innerHTML = `<div class="join-device">${devName(d)}</div><div class="join-team" style="color:${TEAM_COLORS[se.team].css}">${se.team === 0 ? 'BLUE' : 'ORANGE'} TEAM</div><div class="join-leave">${leave}</div>`;
         } else {
-          se.body.innerHTML = '<div class="join-wait">Press <b>Ⓐ</b> on a controller<br><span><b>Click here</b> or press <b>Space</b> for keyboard &amp; mouse</span></div>';
+          se.body.innerHTML = '<div class="join-wait">Press <b>A</b> on a controller<br><span><b>Click here</b> or press <b>Space</b> for keyboard &amp; mouse</span></div>';
         }
       });
-      status.innerHTML = ready() ? '<b>Ready!</b> Press <b>Ⓐ</b>, <b>Start</b>, <b>Enter</b> or click <b>Start match</b>' : 'Waiting for players…';
+      status.innerHTML = ready() ? '<b>Ready!</b> Press <b>A</b>, <b>Start</b>, <b>Enter</b> or click <b>Start match</b>' : 'Waiting for players…';
       status.classList.toggle('ready', ready());
       startBtn.el.classList.toggle('hidden', !ready());
       blocked.innerHTML = input.gamepadBlocked
-        ? '⚠️ This page is not allowed to read game controllers, so only keyboard &amp; mouse work here. To play with a controller, open the game from its own web address (GitHub Pages) or from the downloaded <b>index.html</b>.'
+        ? 'This page is not allowed to read game controllers, so only keyboard &amp; mouse work here. To play with a controller, open the game from its own web address (GitHub Pages) or from the downloaded <b>index.html</b>.'
         : '';
       blocked.classList.toggle('hidden', !input.gamepadBlocked);
     };
@@ -337,9 +445,10 @@ export class Menu {
     this.option(p, 'Victory cinematic', [{ label: 'On', value: true }, { label: 'Off', value: false }], () => s.victoryFx !== false, (v) => { s.victoryFx = v; });
     this.option(p, 'Controller rumble', [{ label: 'On', value: true }, { label: 'Off', value: false }], () => s.rumble, (v) => { s.rumble = v; });
     this.option(p, 'Volume', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => ({ label: v === 0 ? 'Off' : String(v), value: v / 10 })), () => Math.round(s.volume * 10) / 10, (v) => { s.volume = v; this.app.audio.setVolume(v); });
+    this.option(p, 'Minimap', [{ label: 'Off', value: false }, { label: 'On', value: true }], () => s.minimap, (v) => { s.minimap = v; });
     this.option(p, 'Show FPS', [{ label: 'Off', value: false }, { label: 'On', value: true }], () => s.showFps, (v) => { s.showFps = v; });
     const done = () => { this.app.applySettings(); this.show('main'); };
-    this.button(p, '◀  BACK', done, 'primary');
+    this.button(p, 'BACK', done, 'primary');
     this.onBack = done;
   }
 
@@ -347,16 +456,16 @@ export class Menu {
     const p = this.panel('CONTROLS');
     p.classList.add('wide');
     el('div', 'controls', p, CONTROLS_HTML);
-    this.button(p, '◀  BACK', () => this.show('main'), 'primary');
+    this.button(p, 'BACK', () => this.show('main'), 'primary');
     this.onBack = () => this.show('main');
   }
 
   screen_pause() {
     const p = this.panel('PAUSED');
-    this.button(p, '▶  RESUME', () => this.app.resume(), 'primary');
-    this.button(p, '↻  RESTART MATCH', () => this.app.restartMatch());
-    this.button(p, '🎮  CONTROLS', () => this.show('pauseControls'));
-    this.button(p, '⏏  QUIT TO MENU', () => this.app.quitToMenu());
+    this.button(p, 'RESUME', () => this.app.resume(), 'primary');
+    this.button(p, 'RESTART MATCH', () => this.app.restartMatch());
+    this.button(p, 'CONTROLS', () => this.show('pauseControls'));
+    this.button(p, 'QUIT TO MENU', () => this.app.quitToMenu());
     this.onBack = () => this.app.resume();
     this.onStart = () => this.app.resume();
   }
@@ -365,7 +474,7 @@ export class Menu {
     const p = this.panel('CONTROLS');
     p.classList.add('wide');
     el('div', 'controls', p, CONTROLS_HTML);
-    this.button(p, '◀  BACK', () => this.show('pause'), 'primary');
+    this.button(p, 'BACK', () => this.show('pause'), 'primary');
     this.onBack = () => this.show('pause');
   }
 
@@ -375,8 +484,8 @@ export class Menu {
     el('div', 'final-score', p, `<span class="b">${r.scores[0]}</span><span class="dash">–</span><span class="o">${r.scores[1]}</span>`);
     const rows = r.rows.map((x) => `<tr class="team${x.team}"><td class="nm">${x.name === r.mvp ? '<span class="mvp">MVP</span> ' : ''}${x.name}${x.human ? '' : ' <span class="cpu">CPU</span>'}</td><td>${x.score}</td><td>${x.goals}</td><td>${x.assists}</td><td>${x.saves}</td><td>${x.shots}</td><td>${x.demos}</td></tr>`).join('');
     el('table', 'stats', p, `<tr><th>Player</th><th>Score</th><th>Goals</th><th>Assists</th><th>Saves</th><th>Shots</th><th>Demos</th></tr>${rows}`);
-    this.button(p, '↻  REMATCH', () => this.app.restartMatch(), 'primary');
-    this.button(p, '⏏  MAIN MENU', () => this.app.quitToMenu());
+    this.button(p, 'REMATCH', () => this.app.restartMatch(), 'primary');
+    this.button(p, 'MAIN MENU', () => this.app.quitToMenu());
     this.onBack = () => this.app.quitToMenu();
   }
 }

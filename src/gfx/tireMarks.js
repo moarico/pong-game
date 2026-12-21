@@ -8,7 +8,8 @@ const _u = new THREE.Vector3();
 const _r = new THREE.Vector3();
 
 export class TireMarks {
-  constructor(group, max = 2400, height = 0.02) {
+  constructor(group, max = 2400, height = 0.02, ice = false) {
+    this.tint = ice ? [0.8, 0.88, 0.95, 0.55] : [0.03, 0.03, 0.012, 1];
     this.max = max;
     this.height = height; // sits on top of the grass blades on high quality
     this.head = 0;
@@ -32,6 +33,7 @@ export class TireMarks {
     }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
+    this.mesh.layers.set(0);
     group.add(this.mesh);
     this.prev = new Map();
     this.used = 0;
@@ -96,11 +98,13 @@ export class TireMarks {
     P[o + 6] = x1 + nx; P[o + 7] = y; P[o + 8] = z1 + nz;
     P[o + 9] = x1 - nx; P[o + 10] = y; P[o + 11] = z1 - nz;
     const c = i * 16;
-    for (let v = 0; v < 4; v++) this.col.set([0.045, 0.035, 0.018, a], c + v * 4);
+    for (let v = 0; v < 4; v++) this.col.set([this.tint[0], this.tint[1], this.tint[2], a * this.tint[3]], c + v * 4);
     this.head = (this.head + 1) % this.max;
     this.used = Math.min(this.max, this.used + 1);
     this.dirty = true;
   }
+
+  dispose() { this.geo.dispose(); this.mesh.material.dispose(); }
 
   flush() {
     if (!this.dirty) return;
@@ -110,3 +114,4 @@ export class TireMarks {
     this.geo.setDrawRange(0, this.used * 6);
   }
 }
+

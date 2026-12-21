@@ -4,11 +4,12 @@ import { Car } from '../src/physics/car.js';
 import { Bot } from '../src/ai.js';
 import { predictBall } from '../src/physics/ball.js';
 import { createMode } from '../src/physics/modes.js';
-import { DT, KICKOFF_SPOTS } from '../src/config.js';
+import { DT, KICKOFF_SPOTS, setRules } from '../src/config.js';
 
 const diff = process.argv[2] || 'pro';
 const size = +(process.argv[3] || 1);
 const seconds = +(process.argv[4] || 180);
+setRules({}, process.env.MODE);
 const w = new World();
 const cars = [], bots = [];
 for (const team of [0, 1]) for (let i = 0; i < size; i++) {
