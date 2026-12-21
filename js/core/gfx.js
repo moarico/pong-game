@@ -11,7 +11,7 @@ export const G = {
   uGndC: { value: new V3(0.42, 0.34, 0.25) },
   uHazeC: { value: new V3(0.46, 0.80, 1.22) },
   uZenC: { value: new V3(0.05, 0.27, 0.95) },
-  uFog: { value: new THREE.Vector4(0.00125, 0.016, 25, 0.92) }, uSky: { value: null }, uNoise: { value: null },
+  uFog: { value: new THREE.Vector4(0.00085, 0.014, 25, 0.88) }, uSky: { value: null }, uNoise: { value: null },
   uMN: { value: new THREE.Matrix4() }, uMS: { value: new THREE.Matrix4() },
   uSN: { value: null }, uSS: { value: null },
   uShP: { value: new THREE.Vector4(1 / 2048, 1 / 4096, 1, 1) },
@@ -46,7 +46,7 @@ float sunShadow(vec3 w, vec3 n) {
 vec3 haze(vec3 c, vec3 w) {
   vec3 v = w - cameraPosition; float d = length(v); vec3 dir = v / max(d, .001); float hf = exp(-max(w.y, 0.) * uFog.y) * .8 + .2;
   float f = uFog.w * (1. - exp(-max(d - uFog.z, 0.) * uFog.x * hf)); float s = pow(max(dot(dir, uSun), 0.), 5.);
-  vec3 hz = skyTex(normalize(vec3(dir.x, max(dir.y, 0.) + .035, dir.z)), 5.5); c = mix(c, hz * .92 + uSunC * .07 * s, f);
+  vec3 hz = skyTex(normalize(vec3(dir.x, max(dir.y, 0.) + .035, dir.z)), 5.5); c = mix(c, hz * .90 + uSunC * .04 * s, f);
   if (uStorm.w > 0.) { float sd = length(w.xz - uStorm.xy) - uStorm.z; float in_ = smoothstep(0., 24., sd) * uStorm.w; float cam = smoothstep(-6., 6., length(cameraPosition.xz - uStorm.xy) - uStorm.z) * uStorm.w; c = mix(c, vec3(.34, .10, .62) * (.45 + .55 * dot(c, vec3(.33))), in_ * .62); c = mix(c, vec3(.30, .12, .58), cam * (1. - exp(-d * .012)) * .85); }
   return c;
 }
@@ -472,7 +472,7 @@ export class Gfx {
     B.t.value = this.ao[0].texture;
     r.setRenderTarget(this.ao[1]); r.render(this.soft.s, this.ortho);
     this.post.u.tO.value = this.ao[1].texture;
-    this.post.u.uRay.value.copy(G.uSunC.value).multiplyScalar(0.085);
+    this.post.u.uRay.value.copy(G.uSunC.value).multiplyScalar(0.07);
   }
 
   // Keeps the frame rate up by trading resolution, never detail. Called once a frame with the real frame time.
