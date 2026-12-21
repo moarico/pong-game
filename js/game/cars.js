@@ -1,17 +1,26 @@
-// Pickup trucks: seats inside the cab, wheels that roll and steer, suspension that follows the ground.
+// Cars: six models, each with its own seat and wheelbase; the driver sits inside the cabin, wheels that roll and steer, suspension that follows the ground.
 import * as THREE from 'three';
 import { CAR } from '../config.js';
+import { A } from '../core/assets.js';
+import { Pool, material, depthMaterial } from '../core/gfx.js';
 import { clamp, wrapAngle } from '../core/util.js';
 
-const FA = -1.40, RA = 1.50, TW = 0.92, WR = 0.43;
+// driver's hip point in each car (left seat; cars face -z), and how often each turns up
+const SEAT = { muscle: [-0.37, -0.02, 0.42], police: [-0.37, 0.08, 0.02], taxi: [-0.37, 0.14, 0.02], pickup: [-0.38, 0.30, 0.02], wagon: [-0.37, 0.05, 0.02], van: [-0.45, 0.42, -0.95] };
+const KINDS = ['wagon', 'pickup', 'muscle', 'taxi', 'van', 'wagon', 'police', 'pickup', 'muscle', 'van'];
+const PAINTS = [[0.30, 0.018, 0.015], [0.018, 0.05, 0.16], [0.55, 0.54, 0.50], [0.022, 0.024, 0.028], [0.03, 0.10, 0.07], [0.24, 0.25, 0.26], [0.42, 0.20, 0.03], [0.10, 0.16, 0.20], [0.36, 0.30, 0.20]];
 export class Cars {
-  constructor(M) { this.M = M; this.list = []; }
+  constructor(M) {
+    this.M = M; this.list = []; this.pools = {};
+    const g = M.gfx, U = { uCT: { value: A.tex.ct }, uCM: { value: A.tex.cmr } }, D = { side: THREE.DoubleSide }, mat = material('car', {}, U, D), dep = depthMaterial('car', {}, {}, D), gl = material('glass', {}, {}, { ...D, transparent: true, premultipliedAlpha: true, depthWrite: false }), P = (k, m, d, o) => new Pool(g, A.geo[`car_${k}`], m, d, 8, o);
+    for (const k in A.cars) this.pools[k] = [P(`${k}_0`, mat, null, { tint: true }), P(`${k}_1`, mat, null, { tint: true }), P(`${k}_2`, mat, null, { tint: true }), P(`${k}_1`, null, dep, {}), P(`${k}_glass`, gl, null, { scene: g.over }), P(`${k}_wheel_0`, mat, null, { tint: true }), P(`${k}_wheel_1`, mat, dep, { tint: true })];
+  }
 
-  seed(spots) { for (const s of spots) this.add(s.x, s.z, s.yaw); }
+  seed(spots) { for (const s of spots) this.add(s.x, s.z, s.yaw, s.kind); }
 
-  add(x, z, yaw) {
-    const M = this.M, C = [[0.72, 0.08, 0.07], [0.08, 0.30, 0.72], [0.92, 0.60, 0.06], [0.10, 0.48, 0.30], [0.85, 0.36, 0.08]];
-    const c = { type: 'car', pos: { x, y: M.land.heightAt(x, z), z }, vel: { x: 0, y: 0, z: 0 }, yaw, sp: 0, steer: 0, roll: 0, hp: CAR.hp, driver: null, radius: 1.15, height: 1.6, step: 0.75, n: { x: 0, y: 1, z: 0 }, paint: C[this.list.length % C.length], m: new THREE.Matrix4(), side: 0 };
+  add(x, z, yaw, kind) {
+    const M = this.M, n = this.list.length, k = kind || KINDS[(n * 7 + 3) % KINDS.length], D = A.cars[k];
+    const c = { type: 'car', pos: { x, y: M.land.heightAt(x, z), z }, vel: { x: 0, y: 0, z: 0 }, yaw, sp: 0, steer: 0, roll: 0, hp: CAR.hp, driver: null, radius: 1.15, height: 1.6, step: 0.75, n: { x: 0, y: 1, z: 0 }, paint: PAINTS[(n * 5 + 2) % PAINTS.length], kind: k, d: D, seat: SEAT[k], m: new THREE.Matrix4(), side: 0 };
     c.col = M.world.box(x - 1.1, c.pos.y, z - 1.1, x + 1.1, c.pos.y + 1.9, z + 1.1, c);
     this.place(c);
     this.list.push(c);
@@ -19,8 +28,8 @@ export class Cars {
   }
 
   place(c) {
-    const s = Math.abs(Math.sin(c.yaw)), k = Math.abs(Math.cos(c.yaw)), hx = 1.05 * k + 2.3 * s, hz = 1.05 * s + 2.3 * k, o = c.col, p = c.pos;
-    o.minx = p.x - hx; o.maxx = p.x + hx; o.minz = p.z - hz; o.maxz = p.z + hz; o.miny = p.y; o.maxy = p.y + 1.55;
+    const s = Math.abs(Math.sin(c.yaw)), k = Math.abs(Math.cos(c.yaw)), w = c.d.hx - 0.06, l = (c.d.z1 - c.d.z0) / 2 - 0.1, hx = w * k + l * s, hz = w * s + l * k, o = c.col, p = c.pos;
+    o.minx = p.x - hx; o.maxx = p.x + hx; o.minz = p.z - hz; o.maxz = p.z + hz; o.miny = p.y; o.maxy = p.y + c.d.H - 0.06;
     this.M.world.update(o);
   }
 
@@ -43,7 +52,7 @@ export class Cars {
 
   ride(a) { // the driver sits still relative to the cab
     const c = a.car, m = c.m;
-    const v = (this._v ||= new THREE.Vector3()).set(-0.36, 0.30, -0.02).applyMatrix4(m);
+    const v = (this._v ||= new THREE.Vector3()).set(c.seat[0], c.seat[1], c.seat[2]).applyMatrix4(m);
     a.pos.x = v.x; a.pos.y = v.y; a.pos.z = v.z; a.vel.x = a.vel.y = a.vel.z = 0;
   }
 
@@ -72,9 +81,9 @@ export class Cars {
       const real = Math.hypot(c.pos.x - o.x, c.pos.z - o.z) / Math.max(dt, 1e-4);
       if (hits.hitWall && before > 7 && real < before * 0.6) { M.app.audio.play('crash', c.pos, Math.min(1, before / 20)); this.hurt(c, before * 2.4, null); c.sp *= 0.25; if (a === M.me) M.shake(0.5); } else if (hits.hitWall) c.sp *= 1 - dt * 3;
       if (before > 7) for (const q of M.actors) { if (!q.alive || q === a || q.mode !== 'ground') continue; const dx = q.pos.x - c.pos.x, dz = q.pos.z - c.pos.z, u = dx * f[0] + dz * f[1], s = dx * f[1] - dz * f[0]; if (Math.abs(u) < 2.7 && Math.abs(s) < 1.35 && Math.abs(q.pos.y - c.pos.y) < 1.8 && M.time - (q.ran || -9) > 1) { q.ran = M.time; M.hurt(q, Math.round(before * 2.6), { by: a, how: 'truck' }); q.vel.x = c.vel.x * 0.9; q.vel.z = c.vel.z * 0.9; q.vel.y = 6; q.ground = false; M.app.audio.play('crash', c.pos, 0.5); } }
-      c.roll += (c.sp * dt) / WR;
+      c.roll += (c.sp * dt) / c.d.WR;
       this.place(c);
-      const h = (fz, sx) => M.world.groundAt(c.pos.x + f[0] * -fz + f[1] * -sx, c.pos.z + f[1] * -fz + f[0] * sx, c.pos.y + 0.8, 0.1, c.col), hf = (h(FA, -TW) + h(FA, TW)) / 2, hr = (h(RA, -TW) + h(RA, TW)) / 2, hl = (h(FA, -TW) + h(RA, -TW)) / 2, hR = (h(FA, TW) + h(RA, TW)) / 2;
+      const { FA, RA, TW } = c.d, h = (fz, sx) => M.world.groundAt(c.pos.x + f[0] * -fz + f[1] * -sx, c.pos.z + f[1] * -fz + f[0] * sx, c.pos.y + 0.8, 0.1, c.col), hf = (h(FA, -TW) + h(FA, TW)) / 2, hr = (h(RA, -TW) + h(RA, TW)) / 2, hl = (h(FA, -TW) + h(RA, -TW)) / 2, hR = (h(FA, TW) + h(RA, TW)) / 2;
       const k2 = 1 - Math.exp(-dt * 10);
       c.pt = (c.pt || 0) + ((c.ground ? clamp(Math.atan2(hf - hr, RA - FA), -0.7, 0.7) : clamp(c.vel.y * 0.02, -0.4, 0.4)) + clamp(th * 0.02, -0.03, 0.03) - (c.pt || 0)) * k2; c.rl = (c.rl || 0) + ((c.ground ? clamp(Math.atan2(hR - hl, TW * 2), -0.5, 0.5) : 0) + c.steer * clamp(c.sp / 25, -1, 1) * 0.07 - (c.rl || 0)) * k2;
       if (Math.abs(c.sp) > 9 && c.ground && Math.random() < dt * 24) M.fx.add({ x: c.pos.x - f[0] * 1.9, y: c.pos.y + 0.15, z: c.pos.z - f[1] * 1.9, vx: 0, vy: 0.7, vz: 0, g: 0, drag: 1, life: 0.8, size: 0.3, grow: 1, sh: 2, c: [0.62, 0.52, 0.38], a: 0.35 });
@@ -100,20 +109,28 @@ export class Cars {
 
   draw(md) {
     const M = this.M, s = (this._sp ||= new THREE.Sphere()), w = (this._w ||= new THREE.Matrix4()), r = (this._r ||= new THREE.Matrix4());
+    void md;
+    for (const k in this.pools) for (const q of this.pools[k]) q.begin();
     for (const c of this.list) {
       if (c.dead) continue;
       if (!c.still || !c.drawn) { this.matrix(c); c.drawn = true; }
       const d = Math.hypot(c.pos.x - M.cam.position.x, c.pos.z - M.cam.position.z);
       s.center.set(c.pos.x, c.pos.y + 1, c.pos.z); s.radius = 3;
       if (d > 420 || !M.gfx.frustum.intersectsSphere(s)) continue;
-      const p = [...c.paint, 1];
-      md.add('truck', c.m, p, p, d);
+      const p = [...c.paint, clamp(1 - c.hp / (CAR.hp * 0.6), 0, 1)], on = [c.driver ? 1 : 0, 0, 0, 0], P = this.pools[c.kind], { FA, RA, TW, WY } = c.d;
+      P[d < 24 ? 0 : d < 90 ? 1 : 2].add(c.m, p, on);
+      if (d < 110) P[3].add(c.m);
+      P[4].add(c.m);
+      if (d > 180) continue;
       for (const [x, z] of [[-TW, FA], [TW, FA], [-TW, RA], [TW, RA]]) {
-        w.makeTranslation(x, WR, z);
+        w.makeTranslation(x, WY, z);
         w.multiply(r.makeRotationY((z < 0 ? -c.steer * 0.5 : 0) + (x > 0 ? 0 : Math.PI)));
         w.multiply(r.makeRotationX(x > 0 ? -c.roll : c.roll));
-        md.add('wheel', w.premultiply(c.m), null, null, d * 0.6);
+        P[d < 16 ? 5 : 6].add(w.premultiply(c.m), p, null);
       }
     }
+    for (const k in this.pools) for (const q of this.pools[k]) q.end();
   }
+
+  dispose() { for (const k in this.pools) for (const q of this.pools[k]) { q.mesh?.parent?.remove(q.mesh); q.twin?.parent?.remove(q.twin); q.geo.dispose(); } }
 }

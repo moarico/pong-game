@@ -79,6 +79,7 @@ export class Towns {
     }
     for (const [p, l] of this.layouts) {
       for (const r of l.walk || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [168, 162, 154], soft: 3, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y - 0.045, kind: 'walk' }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
+      if (l.pumps) { const [px, pz] = l.pumps, r = [px - 5, pz - 4, px + 25, pz + 17]; this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [120, 116, 110], soft: 2, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y - 0.045, kind: 'walk', c: [0.42, 0.41, 0.39] }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
       for (const r of l.roads || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [168, 140, 100], soft: 1.5, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y, kind: 'road', dir: r[4] }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
       for (const r of l.dirt || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [178, 138, 88], soft: 1.6, rough: 0.8, grass: 0, dirt: 1, a: 0.9 }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
       for (const r of l.fields || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [222, 178, 74], soft: 1, rows: 'z', den: 1 }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
@@ -271,10 +272,10 @@ export class Towns {
       const cross = (x, z) => l.roads.some((q) => q !== r && x > q[0] - 1 && x < q[2] + 1 && z > q[1] - 1 && z < q[3] + 1);
       for (let f = 8; f < len; f += 22) { const s = (f / 22) & 1 ? 1 : -1, [x, z] = at(f, s); if (!cross(x, z)) put('lightpole', x, z, ax ? (s < 0 ? Math.PI : 0) : s < 0 ? -Q : Q); }
       for (let f = 5; f < len; f += 9) { const s = rng() < 0.5 ? 1 : -1, [x, z] = at(f, s); if (cross(x, z)) continue; if (rng() < 0.5) put(rng.pick(l.walk ? ['trash', 'hydrant', 'bench', 'mailbox', 'dumpster', 'plant'] : ['mailbox', 'trash', 'hydrant', 'bench']), x + (ax ? 0 : s * 0.5), z + (ax ? s * 0.5 : 0), ax ? (s < 0 ? 0 : Math.PI) : s < 0 ? -Q : Q); }
-      for (let f = 14; f < len - 6; f += 17) { // parked cars; some can be driven
+      for (let f = 14; f < len - 6; f += 17) { // parked cars; every one can be driven
         const s = rng() < 0.5 ? 1 : -1, w = (ax ? r[3] - r[1] : r[2] - r[0]) / 2 - 1.6, x = ax ? r[0] + f : (r[0] + r[2]) / 2 + s * w, z = ax ? (r[1] + r[3]) / 2 + s * w : r[1] + f, rot = (ax ? Q : 0) + (s > 0 ? Math.PI : 0);
         if (cross(x, z) || rng() < 0.3) continue;
-        if (rng() < 0.22) this.carSpots.push({ x, z, yaw: rot }); else { const c = rng.pick(PAINT); put(rng.pick(['sedan', 'hatch', 'sedan', 'van']), x, z, rot, { a: c, b: c }); }
+        this.carSpots.push({ x, z, yaw: rot });
       }
       if (l.walk && ax) for (const q of l.roads) if (q !== r) put('traffic', q[0] - 1, r[3] + 1, 0);
     }
@@ -300,7 +301,7 @@ export class Towns {
     }
     for (const c of l.cargo || []) for (let x = c[0] + 3; x < c[2] - 3; x += 7.5) for (let z = c[1] + 4; z < c[3] - 3; z += 8.5) {
       const t = rng();
-      if (t < 0.55) { const r = rng() < 0.2 ? Q : 0, q = put('container', x, z, r); if (q && rng() < 0.4) { const u = this.prop(z40(x, z), 'container', x, q.y + 2.6, z, r, { a: rng.pick(TINTS), b: rng.pick(TINTS) }); if (rng() < 0.4) this.chests.push({ x, y: u.y + 2.62, z, rot: 0 }); } } else if (t < 0.85) { put(l.junk ? rng.pick(['sedan', 'hatch', 'van', 'tires', 'tires']) : 'crate', x, z, rng() * 6); put(rng.pick(['barrel', 'pallet', 'tires', 'cone', 'generator']), x + 2.4, z + 1.8, rng() * 6); } else if (rng() < 0.5) this.floorLoot.push({ x, y, z });
+      if (t < 0.55) { const r = rng() < 0.2 ? Q : 0, q = put('container', x, z, r); if (q && rng() < 0.4) { const u = this.prop(z40(x, z), 'container', x, q.y + 2.6, z, r, { a: rng.pick(TINTS), b: rng.pick(TINTS) }); if (rng() < 0.4) this.chests.push({ x, y: u.y + 2.62, z, rot: 0 }); } } else if (t < 0.85) { put(l.junk ? rng.pick(['tires', 'barrel', 'tires', 'generator', 'crate']) : 'crate', x, z, rng() * 6); put(rng.pick(['barrel', 'pallet', 'tires', 'cone', 'generator']), x + 2.4, z + 1.8, rng() * 6); } else if (rng() < 0.5) this.floorLoot.push({ x, y, z });
     }
     if (l.pumps) { // the filling station's canopy
       const [px, pz] = l.pumps, i0 = px / T, st = STYLES.shop, b = new Building(this.gfx, this.mats, 'Pit Stop'), k0 = Math.ceil(pz / T), parts = [];

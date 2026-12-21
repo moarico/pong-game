@@ -81,7 +81,7 @@ export class Match {
     yield 0.9;
     this.camera(0.016);
     this.draw(0.016);
-    for (const n of ['ar', 'chest', 'chest_lid', 'glider', 'pickaxe', 'supply', 'balloon', 'bus', 'busballoon', 'truck', 'wheel']) this.md.pool(n);
+    for (const n of ['ar', 'chest', 'chest_lid', 'glider', 'pickaxe', 'supply', 'balloon', 'bus', 'busballoon']) this.md.pool(n);
     g.warm();
     yield 1;
   }
@@ -614,7 +614,7 @@ export class Match {
       a.lod = (a.lod || 0) + dt;
       if (d > 90 && a.lod < 0.045 && a.drawn) { /* keep the last pose */ } else { a.look(a.lod); a.lod = 0; }
       const dive = a.body.w.dive;
-      if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(-0.36, 0.26, 0.0)).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); if (dive > 0.02) M4.multiply(R.makeTranslation(0, 0.9, 0)).multiply(R.makeRotationX(dive * 1.15)).multiply(R.makeTranslation(0, -0.9, 0)); M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); }
+      if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(a.car.seat[0], a.car.seat[1] - 0.04, a.car.seat[2] + 0.02)).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); if (dive > 0.02) M4.multiply(R.makeTranslation(0, 0.9, 0)).multiply(R.makeRotationX(dive * 1.15)).multiply(R.makeTranslation(0, -0.9, 0)); M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); }
       const mine = a === this.me && !this.over, hide = mine && (dist < 0.75 || this.camS.scope > 0.6);
       P.draw(a.body, a.outfit, M4, d * (this.camS.fov / 52), { flash: a.flash * 0.6, amb: this.indoor(a), visible: vis && !hide, shadow: shd });
       a.drawn = this.frame;

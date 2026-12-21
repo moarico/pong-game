@@ -6,7 +6,7 @@ import { TILE as T, LVL as L } from '../config.js';
 export const FLOOR = 0, WX = 1, WZ = 2, RAMP = 3, ROOF = 4;
 export const keyOf = (t, i, k, l) => (((i + 512) * 1024 + (k + 512)) * 32 + l + 4) * 5 + t;
 export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // north (-z), east, south, west
-const SCALE = [2.4, 2.4, 2.2, 2.4, 2.4, 2.6, 2.6, 3.2, 2.4, 2.5, 2, 2, 2, 2.2, 2.4, 3, 3, 3, 3, 4];
+const SCALE = [2.4, 2.4, 2.2, 2.4, 2.4, 2.6, 2.6, 3.2, 2.4, 2.5, 2, 2, 2, 2.2, 2.4, 3, 3, 3, 3, 4, 3, 2.6, 3];
 
 // ---------- geometry ----------
 export class Geo {
@@ -100,7 +100,7 @@ export function wallGeo(g, t, i, k, l, v, st, sideOut, o = {}) {
       for (let q = 1; q < n; q++) { const u = h[0] + (mw * q) / n; box(u - 0.03, u + 0.03, h[2], h[3], -0.03, 0.03, 4, trim, fa, 'tb'); }
       if (v !== 'shop' && v !== 'small') { const m = h[2] + (h[3] - h[2]) * 0.55; box(h[0], h[1], m - 0.03, m + 0.03, -0.03, 0.03, 4, trim, fa, 'we'); }
       if (v !== 'shop' && st.shut && mw < 2) for (const e of [h[0] - 0.62, h[1] + 0.1]) box(e, e + 0.52, h[2], h[3], sideOut > 0 ? th : -th - 0.05, sideOut > 0 ? th + 0.05 : -th, 4, st.shut, fa, 'b');
-      if (sideOut) { g.b = 0; box(h[0], h[1], h[2], h[3], -0.02, 0.02, 9, [0.12, 0.2, 0.3], 1, 'tbwe' + (t === WX ? 'ns'.replace(/n|s/g, '') : '')); g.b = 1; }
+      if (sideOut) { g.b = 0; box(h[0], h[1], h[2], h[3], -0.02, 0.02, 22, [0.30, 0.36, 0.42], 1, 'tbwe' + (t === WX ? 'ns'.replace(/n|s/g, '') : '')); g.b = 1; }
     }
     if (v === 'door') { // the door itself, standing open on the inside
       const s = sideOut ? -sideOut : 1, a = pt(h[0] + 0.02, 0.05, s * (th + 0.02)), b = pt(h[0] + 0.08, 2.4, s * (th + 1.08));

@@ -1,10 +1,11 @@
 // Loads every model, texture and animation once, behind the loading bar.
 import * as THREE from 'three';
 import { loadPack, geometry, imagePixels, arrayTexture, progress } from './pack.js';
+import { G } from './gfx.js';
 import { OUTFITS } from '../config.js';
 
 export const A = { geo: {}, guns: {}, chars: [], tex: {}, anims: null };
-const TOTAL = 21.5e6;
+const TOTAL = 34898414;
 
 async function layered(url, w, h) {
   const p = await imagePixels(url, w, h);
@@ -19,13 +20,23 @@ export async function loadAll(onProgress) {
   jobs.push((async () => { const p = await loadPack('guns'); A.gunInfo = p.meshes; for (const k in p.meshes) A.guns[k] = geometry(p, k); })());
   jobs.push((async () => { A.anims = await loadPack('anims'); })());
   jobs.push((async () => { A.sfx = await loadPack('sfx'); })());
-  jobs.push((async () => { A.tex.a = arrayTexture(await layered('assets/textures/tex_a.webp'), 512, 20, true); })());
-  jobs.push((async () => { A.tex.n = arrayTexture(await layered('assets/textures/tex_n.webp'), 512, 20, false); })());
+  const WL = 23, wa = new Uint8Array(1024 * 1024 * 4 * WL), wn = new Uint8Array(512 * 512 * 4 * WL);
+  for (let i = 0; i < WL; i++) for (const [k, to, z] of [['c', wa, 1024], ['n', wn, 512]]) jobs.push((async () => { to.set(await layered(`assets/textures/world/${String(i).padStart(2, '0')}_${k}.webp`, z, z), i * z * z * 4); })());
   jobs.push((async () => {
-    const p = await layered('assets/textures/tex_nature.webp'), n = 12, out = new Uint8Array(512 * 512 * 4 * n), src = new Uint32Array(p.buffer, p.byteOffset, p.length / 4), dst = new Uint32Array(out.buffer);
-    for (let y = 0; y < 512 * n; y++) for (let x = 0; x < 512; x++) dst[y * 512 + x] = (src[y * 1024 + x] & 0xffffff) | ((src[y * 1024 + x + 512] & 255) << 24);
-    A.tex.nature = arrayTexture(out, 512, n, true, { aniso: 4 });
+    const t = A.tex.sky = new THREE.DataTexture(await layered('assets/textures/sky.webp', 4096, 1024), 4096, 1024, THREE.RGBAFormat);
+    t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   })());
+  // bark, leaves, whole far-off trees, rocks and plants; cut-outs carry their mask in the right half
+  const NL = 17, na = new Uint8Array(1024 * 1024 * 4 * NL), solid = (i) => i < 7 || i === 15;
+  for (let i = 0; i < NL; i++) jobs.push((async () => {
+    const p = await layered(`assets/textures/nature/${String(i).padStart(2, '0')}.webp`), o = i * 1024 * 1024;
+    if (solid(i)) { na.set(p, o * 4); return; }
+    const src = new Uint32Array(p.buffer, p.byteOffset, p.length / 4), dst = new Uint32Array(na.buffer);
+    for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) dst[o + y * 1024 + x] = (src[y * 2048 + x] & 0xffffff) | ((src[y * 2048 + x + 1024] & 255) << 24);
+  })());
+  jobs.push((async () => { const p = await loadPack('cars'); A.cars = p.cars; for (const k in p.meshes) A.geo[`car_${k}`] = geometry(p, k); })());
+  const CL = 19, ca = new Uint8Array(1024 * 1024 * 4 * CL), cm = new Uint8Array(512 * 512 * 4 * CL);
+  for (let i = 0; i < CL; i++) for (const [k, to, z] of [['c', ca, 1024], ['n', cm, 512]]) jobs.push((async () => { to.set(await layered(`assets/textures/cars/${String(i).padStart(2, '0')}_${k}.webp`, z, z), i * z * z * 4); })());
   // people
   const n = OUTFITS.length, col = new Uint8Array(1024 * 1024 * 4 * n), nor = new Uint8Array(512 * 512 * 4 * n);
   OUTFITS.forEach((o, i) => {
@@ -36,7 +47,13 @@ export async function loadAll(onProgress) {
   await Promise.all(jobs);
   A.tex.cc = arrayTexture(col, 1024, n, true, { repeat: false, aniso: 4 });
   A.tex.cn = arrayTexture(nor, 512, n, false, { repeat: false, aniso: 2 });
-  A.tex.noise = noiseTexture();
+  A.tex.a = arrayTexture(wa, 1024, WL, true);
+  A.tex.n = arrayTexture(wn, 512, WL, false);
+  A.tex.ct = arrayTexture(ca, 1024, CL, true);
+  A.tex.cmr = arrayTexture(cm, 512, CL, false);
+  A.tex.nature = arrayTexture(na, 1024, NL, true, { repeat: false, aniso: 4 });
+  G.uSky.value = A.tex.sky;
+  G.uNoise.value = A.tex.noise = noiseTexture();
   onProgress(1);
   return A;
 }

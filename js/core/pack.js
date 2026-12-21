@@ -116,5 +116,6 @@ export function arrayTexture(data, size, layers, srgb, { aniso = 8, repeat = tru
   t.generateMipmaps = true;
   t.anisotropy = aniso;
   t.needsUpdate = true;
+  t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; // the graphics card has its own copy now
   return t;
 }

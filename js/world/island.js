@@ -119,7 +119,7 @@ export function paintGround(isl, size, marks) {
   const oct = (i, j, c) => { const u = i / c, v = j / c, a = u | 0, b = v | 0, w = T / c, f = u - a, g = v - b, p = f * f * (3 - 2 * f), q = g * g * (3 - 2 * g), L = (x, y) => lat[((y % w) * 61 + (x % w) * 7 + c * 131) & 4095]; return lerp(lerp(L(a, b), L(a + 1, b), p), lerp(L(a, b + 1), L(a + 1, b + 1), p), q); };
   for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { tn[j * T + i] = oct(i, j, 32) * 0.62 + oct(i, j, 16) * 0.4 + oct(i, j, 8) * 0.22; tm[j * T + i] = rnd() * 1.4 - 0.7; }
   const nz = (x, z, f) => tn[(((z * f) & 255) << 8) | ((x * f) & 255)], fine = (i, j) => tm[((j & 255) << 8) | (i & 255)];
-  const GA = [98, 156, 56], GB = [74, 136, 54], GC = [138, 166, 64], DI = [178, 138, 88], SA = [206, 180, 130], SN = [206, 220, 238], WT = [222, 184, 82], RO = [140, 134, 128];
+  const GA = [94, 98, 58], GB = [74, 84, 50], GC = [122, 114, 70], DI = [128, 104, 78], SA = [196, 176, 140], SN = [214, 222, 234], WT = [176, 146, 84], RO = [126, 116, 104];
   for (let j = 0; j < size; j++) {
     const z = (j + 0.5) * st - H, v = clamp((z + H) / S, 0, V - 1.001), jj = v | 0, g = v - jj;
     for (let i = 0; i < size; i++) {
