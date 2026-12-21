@@ -128,7 +128,7 @@ const vec4 vA = vec4(0.), vB = vec4(0.);
 #endif
 void main() { float fa = floor(vA.a + .002), amb = vA.a - fa; amb = amb < .01 ? 1. : amb; vec3 a = vC.rgb; float id = floor(vU.x * 8.), code = vC.a; float met = step(.495, code); float ro = met > .5 ? (code - .5) / .49 : code / .49; vec3 em = vec3(0.);
   float shade = clamp(dot(a, vec3(.3, .59, .11)) / (id > 1.5 ? .078 : .245), 0., 2.6);
-  if (id > .5 && id < 1.5 && fa > .5) { a = vA.rgb * shade; if (fa > 1.5) { met = 1.; ro = .24; } } else if (id > 1.5 && id < 2.5 && vB.a > 0.) { a = vB.rgb * shade; if (vB.a > 1.5) { met = 1.; ro = .24; } } else if (id > 3.5 && id < 4.5) { em = a * 2.6; }
+  if (id > .5 && id < 1.5 && fa > .5) { a = vA.rgb * shade; if (fa > 1.5) { met = 1.; ro = .24; } } else if (id > 1.5 && id < 2.5 && vB.a > 0.) { a = vB.rgb * shade; if (vB.a > 1.5) { met = 1.; ro = .24; } } else if (id > 3.5 && id < 4.5) { em = a * 5.; }
   vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.); vec3 c = lit(a, N, vW, clamp(ro, .06, 1.), met, clamp(vU.y * 1.15, .2, 1.) * amb, 0., PRIM) + em; gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
   // buildings: painted material layers in a texture array, tint and occlusion in the vertex colour
   build: /* glsl */`
@@ -165,7 +165,7 @@ void main() { float ly = floor(vC.a * 16.); vec4 t = texture(uTR, vec3(vU.xy, ly
   char: /* glsl */`
 uniform sampler2DArray uCC, uCN;
 void main() { vec3 a = texture(uCC, vU).rgb; vec3 nr = texture(uCN, vU).xyz; vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.); N = bump(N, vW, vU.xy * vec2(1., 1.), (nr.xy - .502) * vec2(1.5, -1.5)); float met = step(.51, nr.z), glow = step(nr.z, .03); float ro = met > .5 ? (nr.z - .60) / .40 : (nr.z - .08) / .34; 
-  vec3 c = lit(a * 1.06, N, vW, clamp(ro, .12, 1.), met, vC.y, 0., .85); c += a * glow * 2.4; c = mix(c, vec3(2.4, 2.4, 2.6), vC.x * .55); gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
+  vec3 c = lit(min(a, vec3(.80)), N, vW, clamp(ro, .12, 1.), met, vC.y, 0., .85); c += a * glow * 5.; c = mix(c, vec3(2.4, 2.4, 2.6), vC.x * .55); gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
   // ground
   terrain: /* glsl */`
 uniform sampler2DArray uTA, uTN; uniform sampler2D uGround, uSplat; uniform float uSize;
@@ -267,7 +267,7 @@ export class Gfx {
         if (uScope > 0.) { float q = length(d * uAsp); c *= 1. - smoothstep(.435, .445, q) * uScope; c *= mix(1., 1. - smoothstep(.30, .44, q) * .5, uScope); }
         c *= .60 * (1. - r * uVig); c = tone(c); c = mix(c, c * c * (3. - 2. * c), .22); c = mix(c, vec3(.75, .04, .03), uHurt * smoothstep(.10, .48, r)); c = mix(c, vec3(.36, .12, .62), uStormy * (.10 + .55 * smoothstep(.08, .5, r))); c += uFlash; gl_FragColor = vec4(c, 1.); }`,
     { tS: { value: null }, tB: { value: null }, uBloom: { value: 0.55 }, uVig: { value: 0.32 }, uHurt: { value: 0 }, uStormy: { value: 0 }, uFlash: { value: 0 }, uScope: { value: 0 }, uAsp: { value: new THREE.Vector2(1, 1) } });
-    this.down = pass(`uniform sampler2D t; uniform vec2 px; uniform float first; void main() { vec3 c = texture2D(t, vUv).rgb * 4.; c += texture2D(t, vUv + px * vec2(-1., -1.)).rgb + texture2D(t, vUv + px * vec2(1., -1.)).rgb + texture2D(t, vUv + px * vec2(-1., 1.)).rgb + texture2D(t, vUv + px).rgb; c *= .125; if (first > .5) { c = min(c, vec3(12.)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(1.35, 2.8, l); } gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
+    this.down = pass(`uniform sampler2D t; uniform vec2 px; uniform float first; void main() { vec3 c = texture2D(t, vUv).rgb * 4.; c += texture2D(t, vUv + px * vec2(-1., -1.)).rgb + texture2D(t, vUv + px * vec2(1., -1.)).rgb + texture2D(t, vUv + px * vec2(-1., 1.)).rgb + texture2D(t, vUv + px).rgb; c *= .125; if (first > .5) { c = min(c, vec3(12.)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(2.4, 5., l); } gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
     this.up = pass(`uniform sampler2D t; uniform vec2 px; void main() { vec3 c = texture2D(t, vUv + px * vec2(-1., 0.)).rgb + texture2D(t, vUv + px * vec2(1., 0.)).rgb + texture2D(t, vUv + px * vec2(0., -1.)).rgb + texture2D(t, vUv + px * vec2(0., 1.)).rgb; c += (texture2D(t, vUv + px * vec2(-.7, -.7)).rgb + texture2D(t, vUv + px * vec2(.7, -.7)).rgb + texture2D(t, vUv + px * vec2(-.7, .7)).rgb + texture2D(t, vUv + px * .7).rgb) * 2.; gl_FragColor = vec4(c / 12. * .8, 1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
     this.copy = pass(`uniform sampler2D tS; void main() { gl_FragColor = texture2D(tS, vUv); }`, { tS: { value: null } });
     this.frustum = new THREE.Frustum();

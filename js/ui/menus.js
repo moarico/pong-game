@@ -1,0 +1,122 @@
+// Title, lobby, locker, settings, pause, results, bag and big map. Works with mouse, keys and controller.
+import { OUTFITS, GLIDERS, PICKS, RARITY, TIPS, AMMO, MATS, WEAPONS } from '../config.js';
+import { itemIcon, propIcon } from './icons.js';
+import { itemName, itemTier } from '../game/loot.js';
+import { esc } from './hud.js';
+import * as THREE from 'three';
+
+const lin = (h) => new THREE.Color(h).toArray();
+const KEYS = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Jump, open or fold glider', 'Space', 'A'], ['Sprint', 'Shift', 'L3'], ['Crouch, slide while sprinting', 'Ctrl or C', 'R3'], ['Fire, place piece', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Use, open, drive', 'E', 'X'], ['Reload', 'R', 'X'], ['Pickaxe', 'F', 'Y'], ['Switch items', '1 to 5, wheel', 'LB and RB'], ['Bag', 'Tab', 'D-pad up'], ['Map', 'M', 'View'], ['Build on or off', 'B', 'B'], ['Wall, floor, ramp, roof', 'Q X V Z', 'RT RB LT LB'], ['Change material', 'Right click', 'X while building'], ['Edit a wall you built', 'G', 'D-pad right'], ['Drop item', 'T', 'X in the bag'], ['Dance', 'H', 'D-pad down'], ['Pause', 'Esc', 'Menu']];
+
+export class Menus {
+  constructor(app, root) {
+    this.app = app; this.root = root; this.stack = []; this.tab = 'outfit';
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; app.audio.wake(); app.audio.play('click', null, 0.5); this.act(b.dataset.do, b.dataset.v, b); });
+    root.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-do]'); if (b && b !== this.hov) { this.hov = b; app.audio.play('hover', null, 0.25); } });
+    root.addEventListener('input', (e) => this.change(e.target));
+  }
+
+  get top() { return this.stack[this.stack.length - 1]; }
+  // shows one screen; push keeps the one below for Back
+  show(n, push) { if (!push) this.stack = []; if (n) this.stack.push(n); this.draw(); }
+  back() { if (this.top === 'pause') { this.app.resume(); return; } if (this.stack.length > 1) { this.stack.pop(); this.app.save(); this.draw(); } }
+
+  draw() {
+    const n = this.top, r = this.root;
+    r.className = n ? `on ${n}` : '';
+    this.app.lobbyShift = n === 'locker' ? 1.25 : 0.0;
+    if (!n) { r.innerHTML = ''; return; }
+    const f = document.activeElement?.id;
+    r.innerHTML = this[n]();
+    if (n === 'map') this.drawBig();
+    if (this.app.input.device === 'pad') (document.getElementById(f) || r.querySelector('[data-first]') || r.querySelector('button'))?.focus();
+  }
+
+  bar(on) { const s = this.app.stats, l = Math.floor(s.xp / 500) + 1; return `<nav><h1>Stormdrop</h1>${[['lobby', 'Play'], ['locker', 'Locker'], ['controls', 'Controls'], ['settings', 'Settings']].map(([k, t]) => `<button id="n-${k}" class="tab${on === k ? ' on' : ''}" data-do="nav" data-v="${k}">${t}</button>`).join('')}<div class="lvl"><span>Level <b>${l}</b></span><div><i style="width:${((s.xp % 500) / 5).toFixed(0)}%"></i></div></div></nav>`; }
+
+  lobby() {
+    const s = this.app.settings, t = this.app.stats, o = OUTFITS.find((q) => q.id === s.outfit) || OUTFITS[0];
+    return `${this.bar('lobby')}<div class="who"><b>${esc(s.name || 'Player')}</b><span style="color:${RARITY[o.rarity].color}">${o.name}</span></div>
+      <aside class="left"><h2>Your record</h2><dl><div><dt>Wins</dt><dd>${t.wins}</dd></div><div><dt>Matches</dt><dd>${t.games}</dd></div><div><dt>Eliminations</dt><dd>${t.kills}</dd></div><div><dt>Best finish</dt><dd>${t.best ? `#${t.best}` : 'None yet'}</dd></div></dl></aside>
+      <div class="go"><div class="opt"><label>Players</label><div class="seg">${[20, 30, 50].map((n) => `<button id="p${n}" class="${s.players === n ? 'on' : ''}" data-do="players" data-v="${n}">${n}</button>`).join('')}</div></div><div class="opt"><label>Bots</label><div class="seg">${['Easy', 'Normal', 'Hard'].map((n, i) => `<button id="d${i}" class="${s.difficulty === i ? 'on' : ''}" data-do="diff" data-v="${i}">${n}</button>`).join('')}</div></div>
+      <button id="play" class="play" data-first data-do="play">Play</button></div>`;
+  }
+
+  locker() {
+    const s = this.app.settings, T = this.tab, L = T === 'outfit' ? OUTFITS.map((o) => [o.id, o.name, o.rarity, `assets/ui/${o.id}.webp`]) : T === 'pick' ? PICKS.map((o) => [o.id, o.name, o.rarity, propIcon('pickaxe', [...lin(o.a), 1], [...lin(o.b), 1])]) : GLIDERS.map((o) => [o.id, o.name, o.rarity, propIcon('glider', [...lin(o.a), 1], [...lin(o.b), 1])]);
+    return `${this.bar('locker')}<section class="lock"><div class="seg">${[['outfit', 'Outfits'], ['pick', 'Pickaxes'], ['glider', 'Gliders']].map(([k, t]) => `<button id="t-${k}" class="${T === k ? 'on' : ''}" data-do="tab" data-v="${k}">${t}</button>`).join('')}</div>
+      <div class="grid">${L.map(([id, n, r, im]) => `<button id="i-${id}" class="card${String(s[T]) === String(id) ? ' on' : ''}" style="--c:${RARITY[r].color}" data-do="wear" data-v="${id}"><img alt="" src="${im}"><span>${n}</span></button>`).join('')}</div></section>`;
+  }
+
+  controls() { return `${this.inGame() ? '' : this.bar('controls')}<section class="panel wide"><h2>Controls</h2><div class="keys">${KEYS.map(([a, b, c]) => `<div><span>${a}</span><b>${b}</b><em>${c}</em></div>`).join('')}</div>${this.inGame() ? '<button data-do="back" data-first>Back</button>' : ''}</section>`; }
+
+  settings() {
+    const s = this.app.settings, sl = (k, t, a, b, st) => `<label class="row"><span>${t}</span><input type="range" id="s-${k}" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"><output>${this.fmt(k, s[k])}</output></label>`, ck = (k, t) => `<label class="row"><span>${t}</span><input type="checkbox" id="s-${k}" data-k="${k}" ${s[k] ? 'checked' : ''}><i class="sw"></i></label>`;
+    return `${this.inGame() ? '' : this.bar('settings')}<section class="panel wide"><h2>Settings</h2><div class="cols"><div><h3>Aiming</h3>${sl('sens', 'Mouse speed', 0.2, 3, 0.05)}${sl('padSens', 'Stick speed', 0.3, 2.2, 0.05)}${sl('aimSens', 'Speed while aiming', 0.3, 1.5, 0.05)}${sl('assist', 'Controller aim assist', 0, 1, 0.1)}${sl('deadzone', 'Stick dead zone', 0.05, 0.3, 0.01)}${ck('invert', 'Invert up and down')}${ck('rumble', 'Controller vibration')}${ck('autoSprint', 'Always sprint')}${ck('toggleCrouch', 'Press once to crouch')}</div>
+      <div><h3>Picture and sound</h3><div class="row"><span>Graphics</span><div class="seg">${['Low', 'Medium', 'High'].map((n, i) => `<button id="q${i}" class="${s.quality === i ? 'on' : ''}" data-do="quality" data-v="${i}">${n}</button>`).join('')}</div></div>${sl('sfx', 'Sound effects', 0, 1, 0.05)}${sl('music', 'Music', 0, 1, 0.05)}${ck('fps', 'Show frame rate')}<label class="row"><span>Your name</span><input type="text" id="s-name" data-k="name" maxlength="16" value="${esc(s.name)}" autocomplete="off"></label></div></div>
+      ${this.inGame() ? '<button data-do="back" data-first>Back</button>' : ''}</section>`;
+  }
+
+  inGame() { return this.app.state === 'play'; }
+  pause() { return `<section class="panel"><h2>Paused</h2><button data-do="resume" data-first>Resume</button><button data-do="open" data-v="settings">Settings</button><button data-do="open" data-v="controls">Controls</button><button data-do="full">Full screen</button><button class="warn" data-do="quit">Leave match</button></section>`; }
+
+  loading() { return `<div class="load"><h1>Stormdrop</h1><p>${TIPS[(Math.random() * TIPS.length) | 0]}</p><div class="pb"><i id="pb"></i></div><small id="pt">Loading</small></div>`; }
+  progress(k, t) { const b = document.getElementById('pb'); if (b) { b.style.width = `${Math.round(k * 100)}%`; document.getElementById('pt').textContent = `${t} ${Math.round(k * 100)}%`; } }
+  fail(m) { this.root.className = 'on loading'; this.root.innerHTML = `<div class="load"><h1>Stormdrop</h1><p>The game could not start.</p><pre>${esc(m)}</pre><button data-do="reload">Try again</button></div>`; }
+
+  end() {
+    const M = this.app.match, o = M.over, m = M.me, s = M.stats, acc = s.shots ? Math.min(100, Math.round((s.hits / s.shots) * 100)) : 0;
+    return `<div class="result ${o.win ? 'win' : ''}"><p>${o.win ? 'Last one standing' : o.by ? `Eliminated by ${esc(o.by.name)}` : 'You are out'}</p><h1>${o.win ? 'Victory!' : `#${o.place}`}</h1><dl>${[['Eliminations', m.kills], ['Damage', m.dealt], ['Accuracy', `${acc}%`], ['Headshots', s.heads], ['Chests', m.chests], ['Pieces built', s.built]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="xp">+${this.app.gained} XP</div><button class="play" data-first data-do="again">Play again</button><button data-do="lobby">Back to lobby</button></div>`;
+  }
+
+  // ---------- bag ----------
+  bag() {
+    const M = this.app.match, a = M.me, pad = this.app.input.device === 'pad';
+    return `<section class="bag"><h2>Bag</h2><p>${this.hold === undefined ? (pad ? 'Press A on an item to pick it up, then A on another slot to swap. X drops it.' : 'Click an item, then click another slot to swap. Right click to drop.') : 'Now choose the slot to swap with.'}</p>
+      <div class="bs">${a.slots.map((s, i) => `<button id="b${i}" class="slot${this.hold === i ? ' held' : ''}${s ? '' : ' none'}" ${i === Math.max(0, a.cur) ? 'data-first' : ''} data-do="slot" data-v="${i}" style="${s ? `--c:${RARITY[itemTier(s)].color}` : ''}">${s ? `<img alt="" src="${itemIcon(s)}"><span>${itemName(s)}</span><small>${s.kind === 'gun' ? `${RARITY[s.tier].name} · ${Math.round(WEAPONS[s.w].dmg * (1 + s.tier * 0.055))} damage · ${s.ammo}/${WEAPONS[s.w].mag}` : `×${s.n}`}</small>` : '<span>Empty</span>'}</button>`).join('')}</div>
+      <div class="am">${Object.keys(AMMO).map((k) => `<div class="${a.ammo[k] ? '' : 'zero'}"><img alt="" src="${propIcon(k)}"><b>${a.ammo[k]}</b><span>${AMMO[k].name}</span></div>`).join('')}${MATS.map((k) => `<div class="${a.mats[k] ? '' : 'zero'}"><img alt="" src="${propIcon(k)}"><b>${a.mats[k]}</b><span>${k[0].toUpperCase()}${k.slice(1)}</span></div>`).join('')}</div><button data-do="close">Close</button></section>`;
+  }
+
+  swap(i) {
+    const a = this.app.match.me;
+    if (this.hold === undefined) { if (a.slots[i]) this.hold = i; } else { const h = this.hold; this.hold = undefined; if (h !== i) { [a.slots[h], a.slots[i]] = [a.slots[i], a.slots[h]]; a.reloadT = a.healT = -1; if (a.cur === h) a.cur = i; else if (a.cur === i) a.cur = a.slots[i] && a.slots[h] ? h : a.slots[h] ? h : -1; } }
+    this.draw();
+  }
+
+  dropSlot(i) { const M = this.app.match, a = M.me, s = a.slots[i]; if (!s) return; M.loot.spawn(s, a.pos.x, a.pos.y + 0.9, a.pos.z, true); a.slots[i] = null; if (a.cur === i) { a.cur = -1; a.reloadT = a.healT = -1; } this.hold = undefined; this.app.audio.play('drop', null, 0.6); this.draw(); }
+
+  // ---------- big map ----------
+  map() { return '<div class="bigmap"><canvas id="bm" width="1100" height="1100"></canvas><p>Click the map to place a marker</p></div>'; }
+  drawBig() { const c = document.getElementById('bm'); if (c) this.app.hud.drawMap(c.getContext('2d'), 1100, 1100, 0, 0, 1100 / 900, true); }
+
+  // ---------- input ----------
+  fmt(k, v) { return k === 'deadzone' || k === 'sfx' || k === 'music' || k === 'assist' ? `${Math.round(v * 100)}%` : Number(v).toFixed(2); }
+  change(t) { const k = t.dataset?.k; if (!k) return; const s = this.app.settings; s[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? Number(t.value) : t.value.replace(/[<>]/g, '').slice(0, 16); if (t.type === 'range') t.nextElementSibling.textContent = this.fmt(k, s[k]); this.app.apply(); }
+
+  act(d, v) {
+    const p = this.app, s = p.settings;
+    if (d === 'nav') this.show(v);
+    else if (d === 'players') { s.players = Number(v); this.draw(); } else if (d === 'diff') { s.difficulty = Number(v); this.draw(); } else if (d === 'quality') { s.quality = Number(v); this.draw(); } else if (d === 'tab') { this.tab = v; this.draw(); } else if (d === 'wear') { s[this.tab] = this.tab === 'outfit' ? v : Number(v); p.match.dress(); this.draw(); } else if (d === 'play') p.play(); else if (d === 'again') p.toLobby(true); else if (d === 'lobby') p.toLobby(); else if (d === 'quit') p.toLobby(); else if (d === 'resume') p.resume(); else if (d === 'open') this.show(v, true); else if (d === 'back') this.back(); else if (d === 'full') { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); } catch { /* not allowed here */ } } else if (d === 'slot') this.swap(Number(v)); else if (d === 'close') p.resume(); else if (d === 'reload') location.reload();
+    p.apply(); p.save();
+  }
+
+  // moves focus with the stick or d-pad
+  pad(inp, dt) {
+    if (!this.top) return;
+    const b = [...this.root.querySelectorAll('button,input')].filter((e) => !e.disabled && e.offsetParent), cur = b.includes(document.activeElement) ? document.activeElement : null, D = inp.padDown;
+    let dx = (D.has('right') ? 1 : 0) - (D.has('left') ? 1 : 0), dy = (D.has('down') ? 1 : 0) - (D.has('up') ? 1 : 0);
+    this.rep = (this.rep || 0) - dt;
+    if (Math.hypot(inp.lx, inp.ly) > 0.6) { if (this.rep <= 0) { this.rep = 0.2; if (Math.abs(inp.lx) > Math.abs(inp.ly)) dx = Math.sign(inp.lx); else dy = Math.sign(inp.ly); } } else this.rep = 0;
+    if (dx && cur?.type === 'range') { cur.value = Number(cur.value) + dx * Number(cur.step); this.change(cur); dx = 0; }
+    if (dx || dy) {
+      if (!cur) (this.root.querySelector('[data-first]') || b[0])?.focus(); else {
+        const r = cur.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        let best = null, bs = 1e9;
+        for (const e of b) { if (e === cur) continue; const q = e.getBoundingClientRect(), ex = Math.max(q.x, Math.min(cx, q.right)), ey = Math.max(q.y, Math.min(cy, q.bottom)), u = (ex - cx) * dx + (ey - cy) * dy, w = Math.abs((ex - cx) * dy) + Math.abs((ey - cy) * dx); if (u < 4) continue; const k = u + w * 2.5; if (k < bs) { bs = k; best = e; } }
+        if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); this.app.audio.play('hover', null, 0.3); }
+      }
+    }
+    if (D.has('A')) (cur || this.root.querySelector('[data-first]'))?.click();
+    if (this.top === 'bag') { if (D.has('X') && cur?.dataset.do === 'slot') this.dropSlot(Number(cur.dataset.v)); if (D.has('B') || D.has('up') === 'never') this.app.resume(); } else if (this.top === 'map') { if (D.has('B') || D.has('view')) this.app.resume(); } else if (D.has('B') || (this.top === 'pause' && D.has('menu'))) { if (this.top === 'end') return; if (['locker', 'settings', 'controls'].includes(this.top) && this.stack.length === 1) this.show('lobby'); else this.back(); }
+  }
+}
