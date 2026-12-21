@@ -327,6 +327,26 @@ export class GameRenderer {
     REFLECT_UNIFORMS.tReflect.value = this.reflectRT.texture;
   }
 
+  // Photograph the arena into a cube map: what cars, ball and glass mirror. `hide` lists
+  // objects to leave out (anything that moves).
+  captureEnv(uniforms, hide = []) {
+    if (!this.envRT) {
+      const size = this.quality === 'low' ? 128 : 256;
+      this.envRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+      this.envCam = new THREE.CubeCamera(0.5, 7000, this.envRT);
+      this.envCam.position.set(0, 3, 0);
+      uniforms.uEnvLod.value = Math.log2(size) - 1;
+    }
+    const was = hide.map((o) => o.visible);
+    for (const o of hide) o.visible = false;
+    uniforms.uEnv.value = null;
+    this.scene.updateMatrixWorld();
+    this.envCam.update(this.renderer, this.scene);
+    this.renderer.setRenderTarget(null);
+    hide.forEach((o, i) => { o.visible = was[i]; });
+    uniforms.uEnv.value = this.envRT.texture;
+  }
+
   render() {
     const r = this.renderer;
     r.info.reset();
@@ -453,6 +473,7 @@ export class GameRenderer {
   dispose() {
     window.removeEventListener('resize', this.onResize);
     this.freeTargets();
+    if (this.envRT) this.envRT.dispose();
     this.shadowRT.dispose();
     this.shadowRT.depthTexture.dispose();
     for (const m of [this.downMat, this.upMat, this.shaftMat, this.finalMat, this.shadowMat]) m.dispose();

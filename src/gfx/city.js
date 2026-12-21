@@ -426,7 +426,7 @@ export class City {
     b.look([0.82, 0.84, 0.88], { gloss: 0.45 });
     const L = 19, R = 5.4;
     b.surface((u, v) => {
-      const a = u * Math.PI * 2, t = v * 2 - 1;
+      const a = u * Math.PI * 2, t = (v * 2 - 1) * 0.9999;
       const r = R * Math.pow(Math.max(0, 1 - Math.abs(t) ** 2.35), 0.55);
       return [t * L, Math.cos(a) * r, Math.sin(a) * r];
     }, 32, 26, { closeU: true, flip: false, colorOf: (u, v) => (v > 0.1 && v < 0.16 ? [0.85, 0.2, 0.02] : v > 0.18 && v < 0.21 ? [0.02, 0.16, 0.75] : [0.8, 0.82, 0.86]) });

@@ -78,6 +78,7 @@ export class Builder {
       _b.set(v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]);
       _c.crossVectors(_a, _b).normalize();
       if (flip) _c.negate();
+      if (_c.lengthSq() < 0.5) _c.set(0, 1, 0);
       this.vert(p, [_c.x, _c.y, _c.z], colorOf ? toLin(colorOf(u, v, p)) : this.color, aoOf ? aoOf(u, v, p) : 1);
     }
     const w = nu + 1;

@@ -717,10 +717,10 @@ export class Stadium {
       const z = s * 82, y = 31;
       const yaw = Math.atan2(-x, -z) * 1.0;
       const m = this.add(new THREE.PlaneGeometry(W, HH), mat);
-      m.position.set(x, y, z);
+      m.position.set(x + Math.sin(yaw) * 0.6, y, z + Math.cos(yaw) * 0.6);
       m.rotation.order = 'YXZ';
       m.rotation.y = yaw;
-      m.rotation.x = 0.1;
+      m.rotation.x = 0.06;
       this.screens.push(m);
       const c = Math.cos(yaw), sn = Math.sin(yaw);
       const P = (lx, ly, lz) => [x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c];

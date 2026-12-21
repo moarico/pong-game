@@ -281,7 +281,7 @@ void main() {
     float h = mix(clamp(b.r * 1.15, 0.0, 1.0), 0.62 + (b2.r - 0.45) * 0.25, far);
     float tone = mix(b.g, 0.45 + (b2.g - 0.45) * 0.5, far);
     // the shells draw the blades close to the camera; darken the ground between them
-    float under = uDetail > 0.5 ? smoothstep(9.0, 4.0, dist) : 0.0;
+    float under = uDetail > 0.5 ? smoothstep(8.0, 3.0, dist) : 0.0;
     h *= 1.0 - 0.45 * under;
     float shine;
     col = grassColor(p, h, tone, V, shadow, ao, shine);
@@ -369,7 +369,9 @@ void main() {
   float shine;
   float shadow = sunShadow(vW, 0.0004);
   float ao = contactAO(p);
-  vec3 col = grassColor(p, 0.52 + 0.5 * hr, b.g, V, shadow, ao * mix(0.68, 1.3, hr), shine);
+  // toward the rim the shells take on the look of the plain ground so no seam shows
+  float in_ = smoothstep(0.0, 0.85, edge);
+  vec3 col = grassColor(p, mix(0.62, 0.52 + 0.5 * hr, in_), mix(0.45, b.g, 0.3 + 0.7 * in_), V, shadow, ao * mix(1.0, mix(0.62, 1.22, hr), in_), shine);
   col += (boardGlow(p) + movingLights(vW, vec3(0.0, 1.0, 0.0))) * vec3(0.16, 0.2, 0.12) * (0.4 + hr);
   if (uWet > 0.01) {
     col *= mix(1.0, 0.62, uWet * 0.8);
