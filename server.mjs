@@ -16,6 +16,9 @@ const types = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.bin': 'application/octet-stream',
 };
 
 createServer(async (req, res) => {

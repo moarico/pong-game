@@ -94,7 +94,7 @@ export class Hud {
     x.imageSmoothingEnabled = true;
     x.drawImage(this.map, X(-512), Z(-512), 1024 * k, 1024 * k);
     const live = S.phase > 0 || S.state === 'move';
-    if (live) { x.save(); x.beginPath(); x.rect(0, 0, w, h); x.arc(X(S.cur.x), Z(S.cur.z), S.cur.r * k, 0, 7, true); x.fillStyle = 'rgba(112,32,190,.42)'; x.fill('evenodd'); x.restore(); }
+    if (live) { x.save(); x.beginPath(); x.rect(0, 0, w, h); x.moveTo(X(S.cur.x) + S.cur.r * k, Z(S.cur.z)); x.arc(X(S.cur.x), Z(S.cur.z), S.cur.r * k, 0, 7, true); x.fillStyle = 'rgba(112,32,190,.42)'; x.fill('evenodd'); x.restore(); }
     const u = big ? 1.6 : 1.4;
     x.lineWidth = 2 * u; if (live) { x.strokeStyle = '#b06bff'; x.beginPath(); x.arc(X(S.cur.x), Z(S.cur.z), S.cur.r * k, 0, 7); x.stroke(); }
     if (S.next.r > 0) { x.strokeStyle = '#fff'; x.beginPath(); x.arc(X(S.next.x), Z(S.next.z), Math.max(2, S.next.r * k), 0, 7); x.stroke(); if (S.outsideNext(me.pos.x, me.pos.z) || Math.hypot(me.pos.x - S.next.x, me.pos.z - S.next.z) > S.next.r) { const d = Math.hypot(me.pos.x - S.next.x, me.pos.z - S.next.z), t = (d - S.next.r) / d; x.setLineDash([5 * u, 5 * u]); x.lineWidth = 1.6 * u; x.beginPath(); x.moveTo(X(me.pos.x), Z(me.pos.z)); x.lineTo(X(me.pos.x + (S.next.x - me.pos.x) * t), Z(me.pos.z + (S.next.z - me.pos.z) * t)); x.stroke(); x.setLineDash([]); } }

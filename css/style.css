@@ -97,3 +97,4 @@ section.bag { width: min(880px, calc(100% - 32px)); margin: max(20px, 12vh) auto
 @media (max-width: 820px) { .left { display: none; } #info { font-size: 17px; } #use { left: 50%; transform: translate(-50%, 0); } #bl { width: 30vw; } .slot b { font-size: 15px; } #pick { bottom: 170px; } .lock { width: 54%; } }
 @media (max-width: 560px) { .lvl { display: none; } .tab { padding: 8px 7px; font-size: 16px; } nav h1 { display: none; } #slots { gap: 3px; } .slot { width: 40px; height: 40px; } #bl { bottom: 92px; } .bs { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s; } #banner.on, #note.on, #elim.on { animation-duration: 2.5s; } }
+#hud:has(+ #menu.on) { opacity: 0; }

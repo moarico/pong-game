@@ -64,7 +64,8 @@ class App {
     if (this.state === 'dead') return;
     const playing = this.state === 'play', stop = playing && this.menus.top === 'pause' || (playing && ['settings', 'controls'].includes(this.menus.top));
     if (this.menus.top) this.menus.pad(inp, dt); else if (playing) this.padMenus(inp);
-    if (this.menus.top && playing) { inp.mx = inp.my = inp.lx = inp.ly = inp.rx = inp.ry = 0; inp.down.clear(); inp.padDown.clear(); inp.mdown.clear(); inp.pad = {}; inp.wheel = 0; }
+    inp.block = !!this.menus.top;
+    if (inp.block && playing) { inp.mx = inp.my = inp.lx = inp.ly = inp.rx = inp.ry = 0; inp.down.clear(); inp.padDown.clear(); inp.mdown.clear(); inp.mouse = [false, false, false]; inp.wheel = 0; }
     if (!stop && this.match === M) {
       const n = dt > 0.024 ? Math.min(4, Math.ceil(dt / 0.02)) : 1, h = Math.min(dt, 0.1) / n;
       for (let i = 0; i < n; i++) { M.update(h); inp.end(); }
@@ -75,6 +76,8 @@ class App {
     }
     inp.end();
     this.gfx.adapt(dt);
+    // still slow at the lowest resolution: step the graphics down and remember it
+    if (playing && !document.hidden && this.gfx.scale <= 0.5 && this.gfx.avg > 1 / 38) { this.slow = (this.slow || 0) + dt; if (this.slow > 4 && this.settings.quality > 0) { this.slow = 0; this.settings.quality--; this.gfx.scale = 0.8; this.apply(); this.save(); this.hud.note('Graphics lowered to keep the game smooth'); } } else this.slow = 0;
     if (this.settings.fps) { this.fc = (this.fc || 0) + 1; this.ft = (this.ft || 0) + dt; if (this.ft > 0.5) { this.fpsEl.textContent = `${Math.round(this.fc / this.ft)} fps`; this.fc = this.ft = 0; } }
     if (M.over && playing && !this.shown && M.over.t > (M.over.win ? 4.5 : 3)) { this.shown = true; this.input.unlock(); this.input.active = false; this.menus.show('end'); }
     this.bad = 0;

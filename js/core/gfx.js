@@ -191,7 +191,7 @@ varying vec4 vA, vB; void main() { if (vB.x < 1. && vW.y > vB.y + vB.z * vB.x) d
 void main() { gl_FragColor = vec4(1.); }
 #endif`;
 
-const pool = [];
+export const matPool = [], pool = matPool;
 export const gfxState = { direct: false };
 // kind: a key of FRAG. defs: vertex/fragment switches. Returns the material and (lazily) its shadow twin.
 export function material(kind, defs = {}, uniforms = {}, extra = {}) {
@@ -368,6 +368,14 @@ export class Gfx {
   updateFrustum() {
     this.cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this._m.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
+  }
+
+  // builds every shader up front, so nothing stalls the first time it appears
+  warm() {
+    const r = this.r;
+    r.setRenderTarget(this.snear); r.compile(this.shadow, this.ortho);
+    r.setRenderTarget(gfxState.direct ? null : this.rt); r.compile(this.scene, this.cam); r.compile(this.over, this.cam);
+    r.setRenderTarget(null);
   }
 
   render({ shadow = true } = {}) {

@@ -206,7 +206,7 @@ export class Actor {
     const d = g ? WEAPONS[g.w] : null;
     s.mode = !this.alive ? 'dead' : this.mode === 'ground' ? (this.swim ? 'swim' : this.ground || this.climb || this.air < 0.12 ? 'ground' : 'air') : this.mode;
     if (this.emote > 0 && this.alive) { s.mode = 'dance'; this.emote -= dt; }
-    s.vx = this.vel.x; s.vz = this.vel.z; s.yaw = this.yaw; s.pitch = this.pitch; s.crouch = this.crouched; s.aim = this.aiming; s.ready = !this.bot || this.M.time - this.lastShot < 1.6 || !!this.foe; s.sprint = this.sprinting; s.slide = this.slideT > 0;
+    s.vx = this.vel.x; s.vz = this.vel.z; s.yaw = this.yaw; s.pitch = this.pitch; s.crouch = this.crouched; s.aim = this.aiming; s.carry = !this.bot; s.ready = this.M.time - this.lastShot < (this.bot ? 1.6 : 0.7) || !!this.foe; s.sprint = this.sprinting; s.slide = this.slideT > 0;
     s.gun = info ? { fore: info.fore, mag: info.mag, stock: info.stock, one: d.model === 'pistol', shoulder: d.model === 'rocket' } : null;
     s.item = !g && !this.building && this.mode === 'ground' && !this.swim && (this.cur < 0 || this.item) ? 1 : 0;
     s.reload = this.reloadT >= 0 ? this.reloadT : -1; s.pump = d?.shell && this.pumpT < 1 ? this.pumpT : 0;

@@ -1,7 +1,7 @@
 // One match from the bus to the last one standing: rules, shooting, building, storm and drawing.
 import * as THREE from 'three';
 import { MAP, PLAYER, CAMERA, STORM, STORM_START, BUILD, PICK, WEAPONS, NAMES, MATS, TILE as T, LVL as L, BOT_DAMAGE, TIER_DAMAGE, GLIDERS, PICKS, OUTFITS, HEALS } from '../config.js';
-import { G, material, depthMaterial, custom, Pool } from '../core/gfx.js';
+import { G, matPool, material, depthMaterial, custom, Pool } from '../core/gfx.js';
 import { A } from '../core/assets.js';
 import { CollisionWorld } from '../core/physics.js';
 import { People, Body } from '../core/anim.js';
@@ -45,6 +45,7 @@ class Storm {
 
 export class Match {
   constructor(app) {
+    this.mark = matPool.length;
     this.app = app; this.gfx = app.gfx; this.hud = app.hud; this.cam = app.gfx.cam; this.time = 0; this.actors = []; this.seed = (Math.random() * 1e9) | 0; this.rng = makeRng(this.seed); this.diff = app.settings.difficulty; this.shots = []; this.marks = [];
     this.camS = { yaw: 0, pitch: 0, back: CAMERA.back, right: CAMERA.right, fov: 50, shake: 0, y: null, kx: 0, ky: 0, scope: 0 };
     this.seeThrough = (c) => c.owner && (c.owner.type === 'car' || (c.owner.type === 'piece' && c.owner.v === 'rail'));
@@ -80,6 +81,8 @@ export class Match {
     yield 0.9;
     this.camera(0.016);
     this.draw(0.016);
+    for (const n of ['ar', 'chest', 'chest_lid', 'glider', 'pickaxe', 'supply', 'balloon', 'bus', 'busballoon', 'truck', 'wheel']) this.md.pool(n);
+    g.warm();
     yield 1;
   }
 
@@ -629,6 +632,10 @@ export class Match {
   dispose() {
     const g = this.gfx;
     for (const sc of [g.scene, g.shadow, g.over]) { const l = [...sc.children]; for (const o of l) { sc.remove(o); o.geometry?.dispose?.(); } }
+    // let go of this island's materials and textures, but keep the shared ones
+    const keep = new Set(Object.values(A.tex));
+    for (const m of matPool.splice(this.mark)) { for (const k in m.uniforms) { const t = m.uniforms[k].value; if (t?.isTexture && !G[k] && !keep.has(t)) t.dispose(); } m.dispose(); }
+    this.people.tex?.dispose();
     this.app.audio.quiet();
   }
 }

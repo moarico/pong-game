@@ -155,6 +155,7 @@ export class Land {
       varying vec3 vW, vC2; varying float vT; void main() { float sh = sunShadow(vW, vec3(0., 1., 0.)); vec3 V = normalize(vW - cameraPosition); float back = pow(max(dot(V, uSun), 0.), 3.); vec3 a = vC2 * mix(.58, .98, vT) + vec3(.012, .03, 0.) * vT; vec3 c = a * (uSunC * sh * (.62 + back * .5 * vT) + mix(uGndC, uSkyC, .72) * mix(.6, 1., vT)); gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`, { ...this.U, uEye: { value: this.gfx.cam.position } }, { side: THREE.DoubleSide });
     this.grass = this.add(new THREE.Mesh(g, m));
     this.grass.frustumCulled = false;
+    this.blades = at.slice(); this.bladeBuf = g.attributes.g; this.bladeBuf.setUsage(THREE.DynamicDrawUsage);
   }
 
   update(cam) {
@@ -164,6 +165,27 @@ export class Land {
       if (c.l !== l) { c.l = l; c.mesh.geometry = c.lod[l]; }
     }
     this.grass.visible = this.grassOn !== false && p.y - this.heightAt(p.x, p.z) < 60;
+    if (this.grass.visible) this.cullGrass(cam);
+  }
+
+  // sends only the tufts that stand on grass, in range and in front of the camera
+  cullGrass(cam) {
+    const B = this.blades, out = this.bladeBuf.array, R = 38, D = 76, px = cam.position.x, pz = cam.position.z, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]), wide = l < 0.8, fx = -e[8] / (l || 1), fz = -e[10] / (l || 1), k = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.25 + 0.05, spl = this.paint.spl, S = Math.round(Math.sqrt(spl.length / 4)), q = S / 1024;
+    let n = 0;
+    for (let i = 0; i < B.length; i += 4) {
+      let x = (B[i] - px + R) % D, z = (B[i + 1] - pz + R) % D;
+      if (x < 0) x += D;
+      if (z < 0) z += D;
+      x -= R; z -= R;
+      if (x * x + z * z > R * R) continue;
+      if (!wide) { const f = x * fx + z * fz, s = Math.abs(x * fz - z * fx); if (s > (f + 2.5) * k + 1) continue; }
+      const u = ((x + px + 512) * q) | 0, v = ((z + pz + 512) * q) | 0;
+      if (u < 0 || v < 0 || u >= S || v >= S || spl[(v * S + u) * 4 + 3] < 8) continue;
+      out[n] = B[i]; out[n + 1] = B[i + 1]; out[n + 2] = B[i + 2]; out[n + 3] = B[i + 3];
+      n += 4;
+    }
+    this.grass.geometry.instanceCount = n / 4;
+    this.bladeBuf.clearUpdateRanges(); this.bladeBuf.addUpdateRange(0, n); this.bladeBuf.needsUpdate = true;
   }
 
   dispose() { for (const m of this.roots) { m.parent?.remove(m); m.geometry.dispose(); } }

@@ -165,7 +165,9 @@ export class Body {
       const long = !g.one, far = g.one ? 0.46 : Math.max(0.2, Math.min(0.31, stock + 0.01));
       const pA = add(add([sh[0] * (g.one ? 0.35 : 0.72), sh[1] + (g.shoulder ? 0.03 : 0.035), sh[2] + 0.02], F, far - this.recoil * 0.07), U, g.one ? 0.03 : 0.0);
       // relaxed: barrel down and across the body
-      const rQ = qmul(qmul(ax(0, 1, 0, 0.55), ax(1, 0, 0, 0.42 - pitch * 0.35)), ax(0, 1, 0, Math.PI)), pR = [sh[0] * 0.75, sh[1] - (long ? 0.24 : 0.22), sh[2] + (long ? 0.24 : 0.32)];
+      let rQ = qmul(qmul(ax(0, 1, 0, 0.55), ax(1, 0, 0, 0.42 - pitch * 0.35)), ax(0, 1, 0, Math.PI)), pR = [sh[0] * 0.75, sh[1] - (long ? 0.24 : 0.22), sh[2] + (long ? 0.24 : 0.32)];
+      // carried out to the right, so whoever looks over the shoulder sees the weapon
+      if (s.carry) { rQ = qmul(qmul(ax(0, 1, 0, -0.42), ax(1, 0, 0, -0.16 - pitch * 0.5)), ax(0, 1, 0, Math.PI)); pR = [sh[0] * 1.38, sh[1] - (long ? 0.21 : 0.15), sh[2] + (long ? 0.20 : 0.34)]; }
       const sQ = qmul(qmul(ax(0, 1, 0, 0.95), ax(1, 0, 0, -0.55)), ax(0, 1, 0, Math.PI)), pS = [sh[0] * 0.8, sh[1] - 0.26, sh[2] + 0.2];
       const ready = Math.max(w.aim, s.ready ? 0.92 : 0);
       this.rd = (this.rd ?? 0) + (ready - (this.rd ?? 0)) * 0.3;
@@ -225,7 +227,7 @@ export class Body {
   }
 
   // world matrix of the thing in the hands
-  hand(M, out = this.held) { if (!this.gunQ) return null; const q = Body._q ||= new THREE.Quaternion(), p = Body._p ||= new THREE.Vector3(), s = Body._s ||= new THREE.Vector3(1, 1, 1); out.compose(p.set(...this.gunP), q.set(...this.gunQ), s); return out.premultiply(M); }
+  hand(M, out = this.held) { if (!this.gunQ) return null; const q = Body._q ||= new THREE.Quaternion(), p = Body._p ||= new THREE.Vector3(), s = Body._s ||= new THREE.Vector3(1.14, 1.14, 1.14); out.compose(p.set(...this.gunP), q.set(...this.gunQ), s); return out.premultiply(M); }
 }
 Body.rigs = {};
 

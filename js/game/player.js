@@ -2,6 +2,7 @@
 import { CAMERA, WEAPONS, MATS } from '../config.js';
 import { clamp, wrapAngle, angleTo } from '../core/util.js';
 
+const NONE = {}, NOKEYS = new Set();
 const PIECES = ['wall', 'floor', 'ramp', 'roof'];
 export class Player {
   constructor(M) { this.M = M; this.look = { x: 0, y: 0 }; this.sprint = false; this.crouch = false; this.assist = null; this.idleLook = 0; this.near = null; this.nt = 0; this.turbo = 0; }
@@ -9,7 +10,7 @@ export class Player {
   hit(...n) { const i = this.M.app.input; return n.some((k) => i.down.has(k) || i.padDown.has(k)); }
 
   update(dt) {
-    const M = this.M, a = M.me, I = a.I, inp = M.app.input, S = M.app.settings, c = M.camS, pad = inp.pad, K = inp.keys, usingPad = inp.device === 'pad';
+    const M = this.M, a = M.me, I = a.I, inp = M.app.input, S = M.app.settings, c = M.camS, pad = inp.block ? NONE : inp.pad, K = inp.block ? NOKEYS : inp.keys, usingPad = inp.device === 'pad';
     I.press = I.press2 = I.jump = I.slide = false;
     // ---------- looking ----------
     const zoom = c.fov / 52;
@@ -91,9 +92,9 @@ export class Player {
   }
 
   drive(dt, a, x, z) {
-    const M = this.M, inp = M.app.input, I = a.I, c = M.camS, car = a.car;
-    I.gas = inp.device === 'pad' ? (inp.pad.RT ? 1 : 0) - (inp.pad.LT ? 1 : 0) || (Math.abs(z) > 0.6 ? z : 0) : z;
-    I.turn = x; I.brake = inp.keys.has('jump') || !!inp.pad.A; I.fire = I.aim = false;
+    const M = this.M, inp = M.app.input, I = a.I, c = M.camS, car = a.car, pad = inp.block ? NONE : inp.pad;
+    I.gas = inp.device === 'pad' ? (pad.RT ? 1 : 0) - (pad.LT ? 1 : 0) || (Math.abs(z) > 0.6 ? z : 0) : z;
+    I.turn = x; I.brake = (!inp.block && inp.keys.has('jump')) || !!pad.A; I.fire = I.aim = false;
     if (this.hit('use', 'X')) { M.cars.exit(a); return; }
     if (this.hit('emote', 'R3')) M.app.audio.play('horn', car.pos, 0.6, 1.5);
     a.yaw = car.yaw;
