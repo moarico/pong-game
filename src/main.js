@@ -40,7 +40,7 @@ function loadSettings() {
 
 function tidy(s) {
   const L = Array.isArray(s.looks) ? s.looks : [];
-  s.looks = [cleanLook(L[0]), cleanLook(L[1] || { body: 'stiletto', decal: 'shards', accent: 1, wheel: 'turbine' })];
+  s.looks = [cleanLook(L[0]), cleanLook(L[1] || { body: 'porsche' })];
   s.mutators = cleanMutators(s.mutators);
   return s;
 }

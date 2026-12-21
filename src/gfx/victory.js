@@ -427,7 +427,7 @@ export class VictoryCinematic {
     });
     m.ballModel.marker.visible = false;
     this.app.arena.clearGround();
-    m.players.forEach((p, i) => { if (p !== this.champ) this.app.arena.ground(i, _v.copy(p.model.root.position).divideScalar(S), 1, 0, 0.42, 0.6, 17); });
+    m.players.forEach((p, i) => { if (p !== this.champ) this.app.arena.ground(i, _v.copy(p.model.root.position).divideScalar(S), 1, 0, 0.33, 0.62, 17); });
     this.champSlot = m.players.indexOf(this.champ);
     // ball sits off to the side
     this.ballWasVisible = m.ball.visible;
@@ -521,7 +521,7 @@ export class VictoryCinematic {
     c.wheelSpin += (sp / 17) * dt;
     const model = this.champ.model;
     model.update(c, this.carPos, this.carQuat, dt);
-    this.app.arena.ground(this.champSlot, this.carPos, 0, this.s, 0.42, 0.6, 17, this.carPos.y < 300);
+    this.app.arena.ground(this.champSlot, this.carPos, 0, this.s, 0.33, 0.62, 17, this.carPos.y < 300);
     this.match.effects.carTrail(c, this.carPos, this.carQuat, dt, model.look);
   }
 

@@ -4,16 +4,12 @@ import * as THREE from 'three';
 import { CAR, S, TEAM_COLORS, EXHAUST_X } from '../../config.js';
 import { U } from '../env.js';
 import { LAYER } from '../renderer.js';
-import { carGeometry } from './geometry.js';
+import { carGeometry, realCar, realGeometry, realSheet } from './geometry.js';
 import { decalTexture } from './decals.js';
 import { carMaterial, blankDecal, M } from './shader.js';
 import { PAINTS, ACCENTS, BOOSTS, cleanLook } from './looks.js';
 
 const _a = new THREE.Vector3(), _qi = new THREE.Quaternion(), _c = new THREE.Color();
-
-// roof point where a topper sits, and jet height
-const ROOF = { comet: [43.4, -9], quadra: [38, -20], stiletto: [31.4, -8], bruiser: [40.8, 2], marlin: [32.8, -14] };
-const JET = { comet: [2.5, -52], quadra: [1.5, -53.5], stiletto: [5.4, -54], bruiser: [4, -54], marlin: [3.4, -54] };
 
 // ---------------------------------------------------------------- boost jets
 const JET_VERT = /* glsl */ `
@@ -98,7 +94,7 @@ export class CarModel {
       if (sx < 0) mesh.rotation.y = Math.PI;
       this.layers(mesh);
       spin.add(mesh); pivot.add(spin); this.root.add(pivot);
-      return { pivot, spin, mesh, front: w.front, r: w.r, baseY: pivot.position.y };
+      return { pivot, spin, mesh, sx, front: w.front, r: w.r, baseY: pivot.position.y };
     });
     this.jetMat = new THREE.ShaderMaterial({
       vertexShader: JET_VERT, fragmentShader: JET_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -120,12 +116,20 @@ export class CarModel {
 
   setLook(look) {
     const l = this.look = cleanLook(look);
-    this.bodyMesh.geometry = carGeometry('body/' + l.body);
-    for (const w of this.wheels) w.mesh.geometry = carGeometry('wheel/' + l.wheel);
+    const real = realCar(l.body), lod = this.quality === 'low' ? 1 : 0;
+    this.bodyMesh.geometry = realGeometry(l.body, 'body', lod);
+    for (const w of this.wheels) {
+      const [x, y, z, r] = real.w[w.front ? 0 : 1], stock = l.wheel === 'stock';
+      w.r = r; w.baseY = y;
+      w.pivot.position.set(w.sx * (stock ? x : x + 1.5), y, z);
+      w.mesh.geometry = stock ? realGeometry(l.body, w.front ? 'f' : 'r', lod) : carGeometry('wheel/' + l.wheel);
+      w.mesh.scale.setScalar(stock ? 1 : r / 15);
+    }
     const paint = _c.setHex(PAINTS[l.paint][1 + this.team]).clone(), accent = new THREE.Color(ACCENTS[l.accent][1]);
     const tc = TEAM_COLORS[this.team];
     for (const m of [this.mat, this.wheelMat]) {
       const u = m.uniforms;
+      u.tSheet.value = realSheet(l.body);
       u.uPaint.value.copy(paint); u.uAccent.value.copy(accent);
       u.uTeam.value.setHex(tc.main);
       u.uFinish.value = l.finish;
@@ -138,12 +142,12 @@ export class CarModel {
     const j = this.jetMat.uniforms;
     j.uCore.value.setRGB(...b.core); j.uMid.value.setRGB(...b.mid); j.uEnd.value.setRGB(...b.end);
     j.uStyle.value = b.style; j.uLen.value = b.style === 1 ? 58 : 48; j.uGain.value = b.style === 4 ? 0.7 : 1;
-    j.uJet.value.set(...JET[l.body]);
+    j.uJet.value.set(-6, real.back + 3);
     if (this.topper) { this.chassis.remove(this.topper); this.topper = null; }
     const tg = l.topper === 'none' ? null : carGeometry('topper/' + l.topper);
     if (tg) {
       this.topper = new THREE.Mesh(tg, this.mat);
-      this.topper.position.set(0, ROOF[l.body][0] - 0.8, ROOF[l.body][1]);
+      this.topper.position.set(0, real.roof[0] - 0.8, Math.max(-12, Math.min(2, real.roof[1] - 6)));
       this.layers(this.topper);
       this.chassis.add(this.topper);
     }

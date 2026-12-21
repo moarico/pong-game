@@ -2,14 +2,19 @@
 import { DECALS, DECAL_KEYS } from './decals.js';
 
 export const BODIES = {
-  comet: { label: 'Comet', blurb: 'Compact all-rounder with a big wing' },
-  quadra: { label: 'Quadra', blurb: 'Square-cut 80s rally coupe' },
-  stiletto: { label: 'Stiletto', blurb: 'Low, sharp supercar' },
-  marlin: { label: 'Marlin', blurb: 'Wide muscle car with a blower' },
-  bruiser: { label: 'Bruiser', blurb: 'Lifted desert truck' },
+  skyline: { label: 'Nissan Skyline GT-R R34', by: 'Lexyc16', blurb: '1999, the tuner legend' },
+  porsche: { label: 'Porsche 911 Turbo', by: 'Lexyc16', blurb: '1975, whale tail and all' },
+  revuelto: { label: 'Lamborghini Revuelto', by: 'ALIEEEN', blurb: '2023, V12 hybrid' },
+  corvette: { label: 'Corvette C8 Stingray', by: 'Hari Prasath R', blurb: '2019, mid-engined' },
+  mustang: { label: 'Ford Mustang GT500', by: 'Jiaxing', blurb: '2020, supercharged V8' },
+  m3: { label: 'BMW M3 E30', by: 'Martin Trafas', blurb: '1986, touring car hero' },
+  r8: { label: 'Audi R8', by: 'wallon', blurb: 'V10 with a wide kit' },
+  challenger: { label: 'Dodge Challenger SRT', by: 'SDC PERFORMANCE', blurb: 'American muscle' },
+  rx7: { label: 'Mazda RX-7 FD', by: 'Lexyc16', blurb: '1992, rotary lightweight' },
 };
 export const BODY_KEYS = Object.keys(BODIES);
 export const WHEELS = {
+  stock: { label: 'Original', blurb: 'The wheels this car really has' },
   apex: { label: 'Apex', blurb: 'Five split spokes' },
   turbine: { label: 'Turbine', blurb: 'Curved blades' },
   mesh: { label: 'Lattice', blurb: 'Fine cross-spoke' },
@@ -26,7 +31,7 @@ export const FINISHES = [
 
 // main colour: eight shades per team, so sides are always easy to tell apart
 export const PAINTS = [
-  ['Classic', 0x0b4fe0, 0xf25a08], ['Bright', 0x1187ff, 0xff8a12], ['Deep', 0x08248f, 0xb93206], ['Electric', 0x0fb0f5, 0xffb01c],
+  ['Classic', 0x0f5af0, 0xf25a08], ['Bright', 0x1187ff, 0xff8a12], ['Deep', 0x08248f, 0xb93206], ['Electric', 0x0fb0f5, 0xffb01c],
   ['Violet / Red', 0x4a2ae8, 0xe32a12], ['Teal / Gold', 0x049aa8, 0xe8a008], ['Midnight / Rust', 0x0a1a52, 0x7c2408], ['Ice / Peach', 0x79c4ff, 0xffa877],
 ];
 export const ACCENTS = [
@@ -58,13 +63,13 @@ export const TOPPERS = {
 export const TOPPER_KEYS = Object.keys(TOPPERS);
 export { DECALS, DECAL_KEYS };
 
-export const DEFAULT_LOOK = { body: 'comet', decal: 'flash', finish: 1, paint: 0, accent: 0, wheel: 'apex', wheelTint: 0, boost: 'team', explosion: 'supernova', topper: 'none' };
+export const DEFAULT_LOOK = { body: 'skyline', decal: 'none', finish: 1, paint: 0, accent: 0, wheel: 'stock', wheelTint: 0, boost: 'team', explosion: 'supernova', topper: 'none' };
 
 export function cleanLook(l) {
   const d = { ...DEFAULT_LOOK, ...(l || {}) };
-  if (!BODIES[d.body]) d.body = 'comet';
+  if (!BODIES[d.body]) d.body = 'skyline';
   if (!DECALS[d.decal]) d.decal = 'none';
-  if (!WHEELS[d.wheel]) d.wheel = 'apex';
+  if (!WHEELS[d.wheel]) d.wheel = 'stock';
   if (!BOOSTS[d.boost]) d.boost = 'team';
   if (!EXPLOSIONS[d.explosion]) d.explosion = 'supernova';
   if (!TOPPERS[d.topper]) d.topper = 'none';
@@ -78,7 +83,7 @@ export function cleanLook(l) {
 const pick = (a, r) => a[Math.floor(r() * a.length)];
 export function randomLook(r = Math.random) {
   return {
-    body: pick(BODY_KEYS, r), decal: pick(DECAL_KEYS, r), finish: pick([0, 1, 1, 1, 2, 3, 3, 4, 5, 6], r), paint: pick([0, 0, 1, 2, 3, 4, 5], r), accent: Math.floor(r() * ACCENTS.length),
-    wheel: pick(WHEEL_KEYS, r), wheelTint: r() < 0.3 ? 1 : 0, boost: pick(['team', 'team', 'flame', ...BOOST_KEYS], r), explosion: pick(EXPLOSION_KEYS, r), topper: r() < 0.25 ? pick(TOPPER_KEYS, r) : 'none',
+    body: pick(BODY_KEYS, r), decal: r() < 0.6 ? 'none' : pick(DECAL_KEYS, r), finish: pick([0, 0, 1, 1, 1, 2, 3], r), paint: pick([0, 0, 1, 2, 3, 4, 5], r), accent: Math.floor(r() * ACCENTS.length),
+    wheel: r() < 0.8 ? 'stock' : pick(WHEEL_KEYS, r), wheelTint: r() < 0.3 ? 1 : 0, boost: pick(['team', 'team', 'flame', ...BOOST_KEYS], r), explosion: pick(EXPLOSION_KEYS, r), topper: r() < 0.08 ? pick(TOPPER_KEYS, r) : 'none',
   };
 }

@@ -1,18 +1,17 @@
-// Sculpts every car body, wheel and topper, simplifies the meshes and writes them to
-// src/gfx/car/baked.js. Run `npm run bake` after editing bodies.js, wheels.js or toppers.js.
+// Sculpts the Garage wheels and toppers, simplifies the meshes and writes them to
+// src/gfx/car/baked.js. Run `npm run bake` after editing wheels.js or toppers.js.
 //   node scripts/bake-cars.mjs [filter] [--fast]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { MeshoptSimplifier } from 'meshoptimizer';
-import { buildBody, MAKERS } from '../src/gfx/car/bodies.js';
 import { buildWheel } from '../src/gfx/car/wheels.js';
 import { buildTopper, TOPPER_NAMES } from '../src/gfx/car/toppers.js';
 
 const OUT = fileURLToPath(new URL('../src/gfx/car/baked.js', import.meta.url));
 const WHEELS = ['apex', 'turbine', 'mesh', 'star', 'trail', 'disc'];
-const TARGET = { body: [18000, 6000], wheel: [3600, 1100], topper: [1500, 500] };
+const TARGET = { wheel: [3600, 1100], topper: [1500, 500] };
 
 function pack(o, [t0, t1]) {
   let n = o.pos.length / 3;
@@ -49,7 +48,7 @@ function pack(o, [t0, t1]) {
 
 if (isMainThread) {
   const args = process.argv.slice(2), fast = args.includes('--fast'), filter = args.find((a) => !a.startsWith('--')) || '';
-  const jobs = [...Object.keys(MAKERS).map((k) => 'body/' + k), ...WHEELS.map((k) => 'wheel/' + k), ...TOPPER_NAMES.map((k) => 'topper/' + k)].filter((j) => j.includes(filter));
+  const jobs = [...WHEELS.map((k) => 'wheel/' + k), ...TOPPER_NAMES.map((k) => 'topper/' + k)].filter((j) => j.includes(filter));
   let baked = {};
   if (existsSync(OUT)) baked = JSON.parse(readFileSync(OUT, 'utf8').replace(/^[^{]*/, '').replace(/;\s*$/, ''));
   const t = Date.now();
@@ -67,8 +66,8 @@ if (isMainThread) {
 } else {
   await MeshoptSimplifier.ready;
   MeshoptSimplifier.useExperimentalFeatures = true;
-  const { name, fast } = workerData;
+  const { name } = workerData;
   const [kind, key] = name.split('/');
-  const o = kind === 'body' ? buildBody(key, fast ? 1.4 : 0.72) : kind === 'wheel' ? buildWheel(key) : buildTopper(key);
+  const o = kind === 'wheel' ? buildWheel(key) : buildTopper(key);
   parentPort.postMessage(pack(o, TARGET[kind]));
 }

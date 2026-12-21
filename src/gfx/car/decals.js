@@ -1,5 +1,5 @@
-// Panel lines and artwork for each body, drawn flat with the canvas API and projected onto the
-// car: red = shut line, green = accent colour, blue = white lettering.
+// Artwork, drawn flat with the canvas API and projected onto the car: green = accent colour,
+// blue = white lettering.
 // Atlas rows (top to bottom): left side, right side, top, front + rear.
 import * as THREE from 'three';
 import { FONT } from '../textures.js';
@@ -19,30 +19,8 @@ export const DECAL_KEYS = Object.keys(DECALS);
 const W = 1024, SIDE = 256, TOP = 358, END = 154, H = SIDE * 2 + TOP + END;
 const PX = W / 136, PY = SIDE / 68, TX = TOP / 96;
 
-// shut lines per body: side view strokes in (z, y), top view strokes in (z, x), circle caps in (z, y)
-const LINES = {
-  comet: {
-    side: [[[27.5, 21.5], [25.5, 8], [22, -5], [-6, -5], [-10, 6], [-8.8, 22]], [[-8.8, 22], [-8.4, 36.6]], [[60, 14], [56, 4]]],
-    top: [[[64, 17], [38, 21], [31, 21.5]], [[31, 0], [31, 21.5]], [[-36, 0], [-36, 17], [-47, 18]]], cap: [[-24, 19]],
-  },
-  quadra: {
-    side: [[[28, 19], [28, -5], [-9, -5], [-10.8, 8], [-10.8, 35.6]], [[70, 10], [30, 10]], [[28, 10], [-46, 10]], [[-38, 24], [-46, 8]]],
-    top: [[[70, 27], [33, 27]], [[33, 0], [33, 27]], [[-39, 0], [-39, 26], [-46, 26]]], cap: [[-40, 17]],
-  },
-  stiletto: {
-    side: [[[34, 14], [24, 6], [21, -7], [-6, -7], [-4, 10], [-14, 21]]],
-    top: [[[68, 10], [52, 17], [44, 18]], [[44, 0], [44, 18]], [[-18, 0], [-18, 14], [-47, 16]]], cap: [[-30, 19]],
-  },
-  bruiser: {
-    side: [[[29, 22], [29, -4], [-11, -4], [-12.4, 10], [-12.4, 38]], [[-16, 22], [-16, -4]], [[70, 9], [-48, 9]]],
-    top: [[[70, 24], [34, 24]], [[34, 0], [34, 24]]], cap: [[-34, 18]],
-  },
-  marlin: {
-    side: [[[17, 18], [16, -5], [-16, -5], [-18.6, 8], [-17, 30.4]], [[62, 11], [58, -3]]],
-    top: [[[70, 26], [24, 24]], [[22, 0], [22, 24]], [[-40, 0], [-40, 24], [-52, 26]]], cap: [[-36, 18]],
-  },
-};
-const BELT = { comet: [15, 22], quadra: [13, 19], stiletto: [9, 14], bruiser: [14, 21], marlin: [12, 17] };
+// where the windows start: artwork on the flanks hangs from this line
+const BELT = { skyline: [11, 14], porsche: [10, 13], revuelto: [7, 11], corvette: [8, 12], mustang: [10, 13], m3: [11, 14], r8: [8, 12], challenger: [10, 13], rx7: [9, 12] };
 
 function make(body, decal, number, size) {
   const c = document.createElement('canvas');
@@ -51,7 +29,6 @@ function make(body, decal, number, size) {
   const g = c.getContext('2d');
   g.scale(k, k);
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const L = LINES[body] || LINES.comet;
   // art first, lines over it; additive so channels do not disturb each other
   g.globalCompositeOperation = 'lighter';
   g.lineJoin = 'round'; g.lineCap = 'round';
@@ -90,7 +67,7 @@ function make(body, decal, number, size) {
   };
   const poly = (pts) => { g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.fill(); };
   const A = '#00ff00', WHT = '#0000ff';
-  const [b0, b1] = BELT[body] || BELT.comet;
+  const [b0, b1] = BELT[body] || BELT.skyline;
   switch (decal) {
     case 'stripes':
       g.fillStyle = A;
@@ -152,17 +129,6 @@ function make(body, decal, number, size) {
     default:
   }
   g.globalCompositeOperation = 'source-over';
-  // shut lines, drawn as pure red over whatever is there
-  const line = (pts, w) => { g.lineWidth = w; g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.stroke(); };
-  g.strokeStyle = '#ff0000'; g.fillStyle = '#ff0000';
-  side((_, r) => {
-    for (const s of L.side) line(s, 0.42);
-    g.lineWidth = 0.4;
-    if (!r) for (const [z, y] of L.cap) { g.beginPath(); g.arc(z, y - 3, 2.1, 0, 7); g.stroke(); }
-    // door handle
-    const d = L.side[0]; g.fillRect((d[d.length - 1][0]) + 2.4, b0 - 1.2, 5.4, 0.9);
-  });
-  top(() => { for (const s of L.top) { line(s, 0.42); line(s.map(([a, b]) => [a, -b]), 0.42); } });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace;
   t.anisotropy = 8;

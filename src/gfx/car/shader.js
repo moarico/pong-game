@@ -39,11 +39,13 @@ float specSun(vec3 N, vec3 V, vec3 L, float r) {
 `;
 
 const VERT = /* glsl */ `
-attribute vec2 aMat;
+attribute vec4 aMat;
+attribute vec2 aUv;
 varying vec3 vW, vN, vP, vON;
-varying vec2 vM;
+varying vec4 vM;
+varying vec2 vUv;
 void main() {
-  vP = position; vON = normal; vM = vec2(aMat.x, aMat.y / 255.0);
+  vP = position; vON = normal; vM = vec4(aMat.x, aMat.yzw / 255.0); vUv = aUv;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz;
   vN = normalize(mat3(modelMatrix) * normal);
@@ -53,7 +55,9 @@ void main() {
 const FRAG = /* glsl */ `
 precision highp float;
 varying vec3 vW, vN, vP, vON;
-varying vec2 vM;
+varying vec4 vM;
+varying vec2 vUv;
+uniform sampler2D tSheet;
 uniform vec3 uPaint, uAccent, uTeam;
 uniform float uFinish, uBrake, uHeat, uPower, uFlashHit, uSeed, uDecalOn, uWheel;
 uniform sampler2D tDecal;
@@ -168,6 +172,21 @@ void main() {
     em += uTeam * (0.5 + uHeat * 5.0) + vec3(1.0, 0.5, 0.2) * uHeat * 1.5;
   } else if (k == ${M.GLOW}) { alb = uAccent * 0.2; em += uTeam * 2.6; coat = 1.0; coatR = 0.0; }
 
+  else if (k == ${M.TEX}) {
+    vec4 t = texture2D(tSheet, vUv);
+    if (t.a < 0.4) discard;
+    alb = t.rgb + 0.004; rough = clamp(vM.z, 0.08, 0.95); metal = vM.w * 0.9;
+    coat = smoothstep(0.45, 0.15, vM.z) * (1.0 - metal * 0.6); coatR = vM.z * 0.4;
+  } else if (k == ${M.HEADTEX}) {
+    alb = vec3(0.5); metal = 0.6; rough = 0.2; coat = 1.0; coatR = 0.0;
+    em += vec3(1.0, 0.95, 0.87) * (0.9 + 5.0 * uNight);
+  } else if (k == ${M.TAILTEX}) {
+    alb = texture2D(tSheet, vUv).rgb; coat = 1.0; coatR = 0.0; rough = 0.3;
+    float red = smoothstep(0.02, 0.2, alb.r - max(alb.g, alb.b));
+    em += alb * mix(0.5 + 2.0 * uNight, 0.5 + 0.8 * uNight + uBrake * 5.0, red);
+    alb *= 0.6;
+  }
+
   float sh = sunShadow(vW + N * 0.12, 0.0008);
   vec3 L = uLightDir;
   float nl = max(dot(N, L), 0.0);
@@ -176,7 +195,7 @@ void main() {
   vec3 amb = ambient(N) * ao;
   float gnd = clamp(0.5 - N.y * 0.5, 0.0, 1.0);
   vec3 spill = boardGlow(vW.xz) * (0.35 + 0.65 * gnd) * smoothstep(9.0, 0.0, vW.y) + movingLights(vW, N) * 0.8;
-  vec3 col = dif * (uSun * nl * sh + amb * 1.05 + spill);
+  vec3 col = dif * (uSun * nl * sh + amb * 1.35 + spill);
   // base layer reflection (blurry, tinted by the paint)
   vec3 R = reflect(V, N2);
   float occ = clamp(ao * 1.15 + 0.12 * max(R.y, 0.0), 0.0, 1.0);
@@ -213,7 +232,7 @@ export function carMaterial() {
       ...LIGHT_UNIFORMS, ...SHADOW_UNIFORMS, ...FIELD_UNIFORMS, ...ENV_UNIFORMS,
       uPaint: { value: new THREE.Color(0.05, 0.2, 0.8) }, uAccent: { value: new THREE.Color(0.8, 0.8, 0.8) }, uTeam: { value: new THREE.Color(0.1, 0.3, 1) },
       uFinish: { value: 1 }, uBrake: { value: 0 }, uHeat: { value: 0 }, uPower: { value: 0 }, uFlashHit: { value: 0 }, uSeed: { value: 0 }, uWheel: { value: 0 },
-      uDecalOn: { value: 0 }, tDecal: { value: blankDecal() },
+      uDecalOn: { value: 0 }, tDecal: { value: blankDecal() }, tSheet: { value: blankDecal() },
     },
   });
 }

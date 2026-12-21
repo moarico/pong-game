@@ -205,6 +205,7 @@ export class Menu {
     this.button(p, 'GARAGE', () => this.show('garage'));
     this.button(p, 'SETTINGS', () => this.show('settings'));
     this.button(p, 'CONTROLS', () => this.show('controls'));
+    this.button(p, 'CREDITS', () => this.show('credits'));
     this.button(p, 'FULLSCREEN', () => this.app.toggleFullscreen());
     const foot = el('div', 'footer', this.root);
     this.padStatus(foot);
@@ -456,6 +457,14 @@ export class Menu {
     const p = this.panel('CONTROLS');
     p.classList.add('wide');
     el('div', 'controls', p, CONTROLS_HTML);
+    this.button(p, 'BACK', () => this.show('main'), 'primary');
+    this.onBack = () => this.show('main');
+  }
+
+  screen_credits() {
+    const p = this.panel('CREDITS', 'Car models by these artists on Sketchfab, licensed CC BY 4.0 and adapted for the game.');
+    el('table', 'stats credits', p, Object.values(BODIES).map((b) => `<tr><td class="nm">${b.label}</td><td>${b.by}</td></tr>`).join(''));
+    el('div', 'panel-sub', p, 'Car names and shapes belong to their makers, who are not connected to this game. Links are in CREDITS.md at github.com/moarico/pong-game.');
     this.button(p, 'BACK', () => this.show('main'), 'primary');
     this.onBack = () => this.show('main');
   }
