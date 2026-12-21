@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { BlackHole, NOISE_GLSL } from './blackHole.js';
 
-const HB = 20; // event horizon radius (Earth radii)
+const HB = 32; // event horizon radius (Earth radii)
 const OUT = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -35,7 +35,7 @@ const OUT = /* glsl */ `
 `;
 
 const DISK_IN = 1.3;
-const DISK_OUT = 7.5;
+const DISK_OUT = 9.5;
 
 function diskMaterial(u) {
   return new THREE.ShaderMaterial({
@@ -69,14 +69,16 @@ function diskMaterial(u) {
         vec2 q = vec2(cos(ang), sin(ang)) * r;
         float n = fbm(vec3(q * 1.5, r * 1.3));
         float streak = fbm3(vec3(q * 4.5, r * 9.0));
-        float dens = smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.7) * (0.3 + 0.95 * n) * (0.65 + 0.6 * streak);
+        float dens = smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.7) * (0.12 + 1.25 * n * n * 1.7) * (0.35 + 1.05 * streak);
+        // dark lanes and bright filaments wound around the hole
+        dens *= 0.72 + 0.5 * sin(r * 17.0 + n * 7.0);
         vec3 col = mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.56, 0.18), smoothstep(0.0, 0.3, t));
         col = mix(col, vec3(0.7, 0.14, 0.03), smoothstep(0.3, 1.0, t));
         col = mix(col, vec3(1.0, 0.96, 0.92), uHot * 0.8);
         // relativistic beaming: the side of the disk spinning toward us is brighter
         float dop = dot(normalize(vVel), normalize(cameraPosition - vW));
         float beam = pow(1.0 + 0.4 * dop, 2.6);
-        vec3 c = col * dens * beam * 0.85 * uI * (1.0 + uHot * 1.5) * (1.0 - smoothstep(0.2, 1.0, uBurst));
+        vec3 c = col * dens * beam * 1.25 * uI * (1.0 + uHot * 1.5) * (1.0 - smoothstep(0.2, 1.0, uBurst));
         gl_FragColor = vec4(c, 1.0);
         ${OUT}
       }`,
@@ -109,7 +111,8 @@ function haloMaterial(u) {
         float n = fbm3(vec3(cos(ang) * r * 3.0, sin(ang) * r * 3.0, r * 5.0));
         vec3 col = mix(vec3(1.0, 0.9, 0.74), vec3(1.0, 0.48, 0.14), smoothstep(1.05, 1.9, r));
         col = mix(col, vec3(1.0), uHot * 0.7);
-        vec3 c = col * band * arc * (0.3 + 1.1 * n) * 0.85 + vec3(1.0, 0.92, 0.82) * ring * 1.3;
+        float ring2 = exp(-pow((r - 1.1) / 0.008, 2.0));
+        vec3 c = col * band * arc * (0.25 + 1.4 * n) * 1.1 + vec3(1.0, 0.92, 0.82) * (ring * 2.0 + ring2 * 0.7);
         c *= uI * (1.0 + uHot) * (1.0 - smoothstep(0.0, 0.4, uBurst)) * (1.0 - smoothstep(2.5, 3.0, r));
         gl_FragColor = vec4(c, 1.0);
         ${OUT}

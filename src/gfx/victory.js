@@ -30,8 +30,8 @@ const ROAD = [
   [600, 11900, 24000], [-1200, 13300, 26200], [-2200, 14700, 28500], [-1800, 16100, 30900], [-600, 17400, 33300], [0, 18600, 35800],
 ];
 const BH_POS = [0, 16600, 44000];
-const BH_R0 = 1500; // horizon radius before the car falls in (uu)
-const BH_R1 = 5500; // after
+const BH_R0 = 2600; // horizon radius before the car falls in (uu)
+const BH_R1 = 10500; // after
 const ROAD_W = 300;
 const START_Z = 1300;
 const V_MAX = 11000;
