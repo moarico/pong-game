@@ -2,15 +2,15 @@
 import { DECALS, DECAL_KEYS } from './decals.js';
 
 export const BODIES = {
-  skyline: { factory: [0x16439c, 0xb5470f], label: 'Nissan Skyline GT-R R34', by: 'Lexyc16', blurb: '1999, the tuner legend' },
+  skyline: { factory: [0x1c3f80, 0xb5470f], label: 'Nissan Skyline GT-R R34', by: 'Lexyc16', blurb: '1999, the tuner legend' },
   porsche: { factory: [0xb9bec4, 0x9e1410], label: 'Porsche 911 Turbo', by: 'Lexyc16', blurb: '1975, whale tail and all' },
   revuelto: { factory: [0x1d5590, 0xd8680a], label: 'Lamborghini Revuelto', by: 'ALIEEEN', blurb: '2023, V12 hybrid' },
-  corvette: { factory: [0x2459a8, 0xb81212], label: 'Corvette C8 Stingray', by: 'Hari Prasath R', blurb: '2019, mid-engined' },
+  corvette: { factory: [0x28548f, 0xb81212], label: 'Corvette C8 Stingray', by: 'Hari Prasath R', blurb: '2019, mid-engined' },
   mustang: { factory: [0x1b2c55, 0xc9480d], label: 'Ford Mustang GT500', by: 'Jiaxing', blurb: '2020, supercharged V8' },
   m3: { factory: [0xe2e5e6, 0x981212], label: 'BMW M3 E30', by: 'Martin Trafas', blurb: '1986, touring car hero' },
   r8: { factory: [0x66727d, 0xac1d10], label: 'Audi R8', by: 'wallon', blurb: 'V10 with a wide kit' },
   challenger: { factory: [0x2c3a4c, 0xce540c], label: 'Dodge Challenger SRT', by: 'SDC PERFORMANCE', blurb: 'American muscle' },
-  rx7: { factory: [0x27479a, 0xdda40f], label: 'Mazda RX-7 FD', by: 'Lexyc16', blurb: '1992, rotary lightweight' },
+  rx7: { factory: [0x2a4685, 0xdda40f], label: 'Mazda RX-7 FD', by: 'Lexyc16', blurb: '1992, rotary lightweight' },
 };
 export const BODY_KEYS = Object.keys(BODIES);
 export const WHEELS = {

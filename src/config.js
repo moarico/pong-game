@@ -113,7 +113,7 @@ export const CAR = {
 export const BOOST_START = 33;
 
 // Chase camera: how far behind and above the car (uu)
-export const CAMERAS = { close: { label: 'Close', dist: 188, height: 84 }, normal: { label: 'Normal', dist: 214, height: 96 }, far: { label: 'Far (Rocket League)', dist: 290, height: 114 } };
+export const CAMERAS = { close: { label: 'Close', dist: 272, height: 106 }, normal: { label: 'Normal', dist: 312, height: 122 }, far: { label: 'Far (Rocket League)', dist: 400, height: 146 } };
 
 // Rocket League soccar boost pad layout ([x, z]).
 export const BIG_PADS = [

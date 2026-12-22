@@ -1,6 +1,5 @@
-// A black hole: event horizon, swirling accretion disk with Doppler beaming, the lensed
-// image of the far side of the disk wrapped around the shadow, a photon ring, a glow and
-// (when it goes unstable) polar jets. Local units: 1 = horizon radius.
+// A black hole: its shadow, a disk of glowing gas orbiting near light speed, everything seen
+// along properly bent light, a soft glow and (when it goes unstable) polar jets. Local units: 1 = horizon radius.
 import * as THREE from 'three';
 
 export const NOISE_GLSL = /* glsl */ `
@@ -37,84 +36,93 @@ const OUT = /* glsl */ `
 const DISK_IN = 1.3;
 const DISK_OUT = 9.5;
 
-function diskMaterial(u) {
-  return new THREE.ShaderMaterial({
-    uniforms: u,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      uniform float uBurst;
-      varying vec3 vL; varying vec3 vW; varying vec3 vVel;
-      void main() {
-        vec3 p = position;
-        vL = p;
-        p.xz *= 1.0 + uBurst * (3.0 + length(p.xz) * 0.4);
-        vec4 w = modelMatrix * vec4(p, 1.0);
-        vW = w.xyz;
-        vVel = mat3(modelMatrix) * vec3(-position.z, 0.0, position.x);
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uTime, uI, uHot, uBurst;
-      varying vec3 vL; varying vec3 vW; varying vec3 vVel;
-      ${NOISE_GLSL}
-      void main() {
-        float r = length(vL.xz);
-        float t = clamp((r - ${DISK_IN.toFixed(2)}) / (${(DISK_OUT - DISK_IN).toFixed(2)}), 0.0, 1.0);
-        float a = atan(vL.z, vL.x);
-        // differential rotation: the inner disk laps the outer disk, shearing the gas into streaks
-        float ang = a - uTime * 2.2 / pow(r, 1.5);
-        vec2 q = vec2(cos(ang), sin(ang)) * r;
-        float n = fbm(vec3(q * 1.5, r * 1.3));
-        float streak = fbm3(vec3(q * 4.5, r * 9.0));
-        float dens = smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.7) * (0.12 + 1.25 * n * n * 1.7) * (0.35 + 1.05 * streak);
-        // dark lanes and bright filaments wound around the hole
-        dens *= 0.72 + 0.5 * sin(r * 17.0 + n * 7.0);
-        vec3 col = mix(vec3(1.0, 0.94, 0.84), vec3(1.0, 0.56, 0.18), smoothstep(0.0, 0.3, t));
-        col = mix(col, vec3(0.7, 0.14, 0.03), smoothstep(0.3, 1.0, t));
-        col = mix(col, vec3(1.0, 0.96, 0.92), uHot * 0.8);
-        // relativistic beaming: the side of the disk spinning toward us is brighter
-        float dop = dot(normalize(vVel), normalize(cameraPosition - vW));
-        float beam = pow(1.0 + 0.4 * dop, 2.6);
-        vec3 c = col * dens * beam * 1.25 * uI * (1.0 + uHot * 1.5) * (1.0 - smoothstep(0.2, 1.0, uBurst));
-        gl_FragColor = vec4(c, 1.0);
-        ${OUT}
-      }`,
-  });
-}
+// Light really bends here: every pixel's ray is followed step by step around the hole along the
+// path a photon takes (Schwarzschild geodesic), so the far side of the disk shows up arched over
+// and under the shadow, with the thin photon ring inside it. The shadow has radius ~1.
+export const BEND_GLSL = /* glsl */ `
+  const float RS = 0.385; // horizon: light is lost inside the 2.6x larger shadow
+  const float DIN = ${DISK_IN.toFixed(2)}, DOUT = ${DISK_OUT.toFixed(2)};
+  float gas(vec2 p, float r, float time) {
+    // turbulence carried round by the orbit; streaks lie along it
+    float w = time * 1.9 / pow(r, 1.5), c = cos(w), s = sin(w);
+    vec2 q = mat2(c, s, -s, c) * p; float lr = log(r);
+    vec2 d = q / r;
+    float big = fbm3(vec3(d * 2.1, lr * 3.2));
+    float fine = fbm3(vec3(d * 4.0 + big, lr * 24.0 + big * 3.0));
+    float hair = vnoise(vec3(d * 7.0, lr * 95.0 + big * 9.0));
+    return smoothstep(0.18, 0.82, big * 0.55 + fine * 0.45) * (0.45 + 0.75 * fine + 0.22 * hair);
+  }
+  // light (rgb) and opacity of the disk where a ray crosses it; dir: the way the ray is going
+  vec4 diskAt(vec3 p, vec3 dir, float time, float hot) {
+    float r = length(p.xz), t = (r - DIN) / (DOUT - DIN);
+    if (t <= 0.0 || t >= 1.0) return vec4(0.0);
+    // two copies of the flow fade into each other, so it never winds itself up
+    float a = fract(time / 14.0), b = fract(time / 14.0 + 0.5), k = abs(2.0 * a - 1.0);
+    float n = mix(gas(p.xz, r, a * 14.0 + 3.0), gas(p.xz, r, b * 14.0 + 11.0), k);
+    float edge = smoothstep(0.0, 0.035, t) * pow(1.0 - t, 1.5);
+    float dens = edge * (0.1 + 1.5 * n);
+    // hot gas near the hole, cooling outward; orbiting at a good part of light speed
+    float beta = sqrt(RS / (2.0 * (r - RS)));
+    vec3 vel = vec3(-p.z, 0.0, p.x) / r;
+    float g = sqrt(max(1.0 - 1.5 * RS / r, 0.05)) / (1.0 + beta * dot(vel, dir));
+    float T = clamp((1.12 * pow(DIN / r, 0.62)) * mix(1.0, g, 0.75) + hot * 0.8, 0.0, 1.6);
+    vec3 col = mix(vec3(0.42, 0.055, 0.008), vec3(1.0, 0.36, 0.085), smoothstep(0.22, 0.55, T));
+    col = mix(col, vec3(1.0, 0.72, 0.42), smoothstep(0.5, 0.85, T));
+    col = mix(col, vec3(1.0, 0.93, 0.86), smoothstep(0.82, 1.2, T));
+    float I = pow(DIN / r, 1.15) * pow(g, 2.3) * 3.4 + 0.05;
+    return vec4(col * dens * I * (1.0 + hot * 1.6), clamp(dens * 2.2, 0.0, 1.0));
+  }
+  // ro, rd: ray in the hole's own space. Returns light + opacity; rd leaves as the bent direction
+  vec4 bend(vec3 ro, inout vec3 rd, float time, float hot, float spread) {
+    float R = 10.0 * spread;
+    float b = dot(ro, rd), c = dot(ro, ro) - R * R, h = b * b - c;
+    if (h < 0.0 || (c > 0.0 && b > 0.0)) return vec4(0.0);
+    vec3 p = ro + rd * max(-b - sqrt(h), 0.0), v = rd, L = cross(p, v);
+    float h2 = dot(L, L), A = 0.0, seen = 1.0; vec3 C = vec3(0.0);
+    for (int i = 0; i < BH_STEPS; i++) {
+      float r = length(p);
+      if (r < RS * 1.03) { A = 1.0; break; }
+      if (r > R && dot(p, v) > 0.0) break;
+      float dt = BH_STEP * r;
+      vec3 q = p + v * dt * 0.5; float rq = length(q);
+      v = normalize(v - 1.5 * RS * h2 * p / pow(r, 5.0) * dt * 0.5);
+      q = p + v * dt * 0.5; rq = length(q);
+      v = normalize(v - 1.5 * RS * h2 * q / pow(rq, 5.0) * dt * 0.5);
+      vec3 o = p; p += v * dt;
+      if (o.y * p.y < 0.0) {
+        vec3 x = mix(o, p, o.y / (o.y - p.y));
+        vec4 e = diskAt(x / spread, v, time, hot);
+        if (e.a > 0.0) { e.rgb *= seen; seen *= 0.62; } // the innermost images are thinner than a pixel
+        C += (1.0 - A) * e.rgb; A += (1.0 - A) * e.a;
+        if (A > 0.985) break;
+      }
+      if (i == BH_STEPS - 1 && r < 1.0) A = 1.0; // still circling: as good as lost
+    }
+    rd = v;
+    return vec4(C, A);
+  }
+`;
+export const bendDefines = (low) => ({ BH_STEPS: low ? 56 : 90, BH_STEP: low ? '0.15' : '0.1' });
 
-function haloMaterial(u) {
+function holeMaterial(u, low) {
   return new THREE.ShaderMaterial({
-    uniforms: u,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    uniforms: u, defines: bendDefines(low),
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
-      varying vec2 vP;
-      void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      varying vec3 vL;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vL = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uI, uHot, uSide, uBurst;
-      varying vec2 vP;
+      precision highp float;
+      uniform float uTime, uI, uHot, uBurst; uniform vec3 uCam; uniform mat4 uInv;
+      varying vec3 vL;
       ${NOISE_GLSL}
+      ${BEND_GLSL}
       void main() {
-        float r = length(vP);
-        if (r < 0.97) discard;
-        float th = atan(vP.y, vP.x);
-        float ring = exp(-pow((r - 1.035) / 0.016, 2.0));
-        float band = smoothstep(1.03, 1.1, r) * exp(-(r - 1.1) * 2.4);
-        // the far half of the disk is bent over the top of the shadow (and thinly under it)
-        float side = vP.y * uSide / r;
-        float arc = mix(0.18, 1.0, smoothstep(-0.35, 0.85, side));
-        float ang = th - uTime * 0.3;
-        float n = fbm3(vec3(cos(ang) * r * 3.0, sin(ang) * r * 3.0, r * 5.0));
-        vec3 col = mix(vec3(1.0, 0.9, 0.74), vec3(1.0, 0.48, 0.14), smoothstep(1.05, 1.9, r));
-        col = mix(col, vec3(1.0), uHot * 0.7);
-        float ring2 = exp(-pow((r - 1.1) / 0.008, 2.0));
-        vec3 c = col * band * arc * (0.25 + 1.4 * n) * 1.1 + vec3(1.0, 0.92, 0.82) * (ring * 2.0 + ring2 * 0.7);
-        c *= uI * (1.0 + uHot) * (1.0 - smoothstep(0.0, 0.4, uBurst)) * (1.0 - smoothstep(2.5, 3.0, r));
-        gl_FragColor = vec4(c, 1.0);
+        vec3 rd = normalize((uInv * vec4(vL, 1.0)).xyz - uCam);
+        vec4 c = bend(uCam, rd, uTime, uHot, 1.0 + uBurst * 3.0);
+        c.rgb *= uI; c *= 1.0 - smoothstep(0.2, 1.0, uBurst);
+        gl_FragColor = c;
         ${OUT}
       }`,
   });
@@ -134,7 +142,7 @@ function glowMaterial(u) {
       varying vec2 vP;
       void main() {
         float r = length(vP);
-        float g = exp(-r * 0.6) * 0.16 + exp(-r * 0.2) * 0.025;
+        float g = exp(-r * 0.6) * 0.07 + exp(-r * 0.2) * 0.014;
         g *= smoothstep(0.95, 1.4, r) * (1.0 - smoothstep(10.0, 15.0, r));
         vec3 col = mix(vec3(1.0, 0.5, 0.18), vec3(1.0, 0.9, 0.8), uHot);
         gl_FragColor = vec4(col * g * uI * uGlow * (1.0 + uHot * 2.0), 1.0);
@@ -186,22 +194,18 @@ export class BlackHole {
   constructor({ jets = false, segments = 1 } = {}) {
     this.group = new THREE.Group();
     this.u = {
-      uTime: { value: 0 }, uI: { value: 1 }, uHot: { value: 0 }, uSide: { value: 1 }, uBurst: { value: 0 }, uGlow: { value: 1 }, uJet: { value: 0 },
+      uTime: { value: 0 }, uI: { value: 1 }, uHot: { value: 0 }, uCam: { value: new THREE.Vector3() }, uInv: { value: new THREE.Matrix4() }, uBurst: { value: 0 }, uGlow: { value: 1 }, uJet: { value: 0 },
     };
-    this.horizon = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+    this.horizon = new THREE.Mesh(new THREE.SphereGeometry(0.88, 64, 32), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
     this.horizon.renderOrder = 1;
-    const dg = new THREE.RingGeometry(DISK_IN, DISK_OUT, Math.round(192 * segments), 20);
-    dg.rotateX(-Math.PI / 2);
-    this.disk = new THREE.Mesh(dg, diskMaterial(this.u));
-    this.disk.renderOrder = 6;
     // billboards (re-oriented toward the camera every frame)
     this.billboard = new THREE.Group();
-    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), haloMaterial(this.u));
-    this.halo.renderOrder = 5;
+    this.hole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), holeMaterial(this.u, segments < 1));
+    this.hole.renderOrder = 5;
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), glowMaterial(this.u));
     this.glow.renderOrder = 4;
-    this.billboard.add(this.glow, this.halo);
-    this.group.add(this.horizon, this.disk, this.billboard);
+    this.billboard.add(this.glow, this.hole);
+    this.group.add(this.horizon, this.billboard);
     if (jets) {
       const jg = new THREE.CylinderGeometry(3.2, 0.12, 70, 32, 1, true);
       jg.translate(0, 35.6, 0);
@@ -231,7 +235,11 @@ export class BlackHole {
     _x.crossVectors(_y, _z);
     _m.makeBasis(_x, _y, _z);
     this.billboard.quaternion.setFromRotationMatrix(_m);
-    this.u.uSide.value = _v.y >= 0 ? 1 : -1;
+    this.u.uCam.value.copy(_v); this.u.uInv.value.copy(this.group.matrixWorld).invert();
+    // just big enough to cover the disk from where the camera is
+    const d = _v.length(), R = 10.1 * (1 + this.u.uBurst.value * 3);
+    this.hole.position.z = Math.min(0.95, d * 0.4); // in front of the solid middle
+    this.hole.scale.setScalar(d > R * 1.15 ? (d * R) / Math.sqrt(d * d - R * R) : Math.max(d, 0.5) * 6);
     if (this.jets) this.jets.visible = this.u.uJet.value > 0.001;
   }
 

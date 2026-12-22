@@ -105,7 +105,7 @@ export class Match {
         const rig = new CameraRig(cam);
         rig.ballCam = app.settings.ballCam;
         const view0 = CAMERAS[app.settings.camera] || CAMERAS.normal;
-        const k0 = n === 2 && cfg.split !== 'vertical' ? 1.14 : 1; // short, wide views need a touch more room
+        const k0 = n === 2 && cfg.split !== 'vertical' ? 0.95 : 1; // short, wide views need a touch more room
         rig.distance = view0.dist * k0; rig.height = view0.height * k0;
         const view = { camera: cam, rect, hfov: app.settings.fov, rig, player: p, label: p.name, team: p.car.team };
         p.view = view;

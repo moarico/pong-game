@@ -20,7 +20,7 @@ function defaultQuality() {
 
 function loadSettings() {
   const d = {
-    quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 95, camera: 'normal', replays: true, showFps: false,
+    quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 74, camera: 'normal', replays: true, showFps: false,
     timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'rookie',
     teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, handling: 'easy', gameMode: 'soccar', items: 'all', victoryFx: true, mutators: {}, looks: [],
   };
@@ -40,6 +40,8 @@ function loadSettings() {
     }
     // once: cars go back to factory paint
     if (s.playVersion < 2) { for (const l of s.looks || []) if (l) { l.paint = 0; l.finish = 1; l.decal = 'none'; } s.playVersion = 2; }
+    // once: a longer lens, so cars keep their true shape
+    if (s.playVersion < 3) { delete s.fov; s.playVersion = 3; }
     return tidy({ ...d, ...s });
   } catch (e) {
     return tidy(d);

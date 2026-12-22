@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { S } from '../config.js';
-import { NOISE_GLSL } from './blackHole.js';
+import { NOISE_GLSL, BEND_GLSL, bendDefines } from './blackHole.js';
 import { Legend, DUNK_LIGHT, DUNK_LIT } from './legend.js';
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -34,36 +34,26 @@ function litMat(col, { gloss = 0.4, emit = [0, 0, 0] } = {}) {
 }
 
 const SKY = /* glsl */ `
-  precision highp float; varying vec3 vP; uniform float uTime, uGlow; uniform vec3 uGate; ${NOISE_GLSL}
+  precision highp float; varying vec3 vP; uniform float uTime, uGlow; uniform vec3 uGate; ${NOISE_GLSL} ${BEND_GLSL}
+  vec3 stars(vec3 d) {
+    vec3 c = vec3(0.0);
+    for (int i = 0; i < 2; i++) {
+      float k = i == 0 ? 60.0 : 130.0; vec3 g = d * k, id = floor(g), f = fract(g) - 0.5; float h = hash13(id + float(i) * 31.0);
+      vec3 o = vec3(hash13(id + 5.0), hash13(id + 9.0), hash13(id + 13.0)) - 0.5;
+      c += step(0.965, h) * smoothstep(0.2, 0.0, length(f - o * 0.6)) * mix(vec3(1.0, 0.75, 0.55), vec3(0.65, 0.8, 1.0), fract(h * 91.0)) * (0.3 + 2.0 * pow(fract(h * 517.0), 6.0));
+    }
+    return c;
+  }
   void main() {
-    vec3 d = normalize(vP); float az = atan(d.x, d.z), el = asin(clamp(d.y, -1.0, 1.0));
-    vec3 c = vec3(0.004, 0.003, 0.012);
-    // the light of everything that ever fell in, smeared into a ring all around
-    float a = az + uTime * 0.16 + el * 1.4; vec2 q = vec2(cos(a), sin(a));
-    float n = fbm(vec3(q * 2.6, el * 7.0 - uTime * 0.05)), f = fbm3(vec3(q * 7.0, el * 38.0));
-    float h = el - 0.1 - (n - 0.5) * 0.22;
-    float band = exp(-h * h * 46.0), wide = exp(-abs(h) * 4.2);
-    vec3 hot = mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.7, 0.36), band);
-    c += hot * (band * (0.1 + 1.5 * f * n) * 0.42 + wide * n * n * 0.16) * (1.0 + uGlow * 1.5);
-    // the heart of the hole: a perfectly black disc inside a blazing ring of trapped light
+    vec3 d = normalize(vP);
+    // we float close to the hole, a little above its disk, looking across it
+    vec3 ro = vec3(-0.9, 0.62, -3.3), f = normalize(-ro), X = normalize(cross(vec3(0.0, 1.0, 0.0), f)), Y = cross(f, X);
     vec3 gx = normalize(cross(vec3(0.0, 1.0, 0.0), uGate)), gy = cross(uGate, gx);
-    float ga = acos(clamp(dot(d, uGate), -1.0, 1.0)), gt = atan(dot(d, gy), dot(d, gx)), R0 = 0.4;
-    float gw = gt - uTime * 0.5 / (0.25 + ga) + 2.2 * log(ga + 0.05); vec2 gq = vec2(cos(gw), sin(gw));
-    float gn = fbm(vec3(gq * 2.4, ga * 5.0)), gs = fbm3(vec3(gq * 5.0, ga * 26.0)), out1 = max(ga - R0, 0.0);
-    float lit = smoothstep(R0, R0 + 0.012, ga);
-    float side = 0.55 + 0.6 * smoothstep(-1.0, 1.0, cos(gt - 0.5)); // brighter where it spins toward us
-    c *= smoothstep(R0, R0 + 0.25, ga);
-    vec3 trap = lit * side * (1.0 + uGlow) * (vec3(1.0, 0.86, 0.66) * exp(-out1 * 55.0) * 3.2 + mix(vec3(1.0, 0.62, 0.26), vec3(1.0, 0.2, 0.04), smoothstep(0.0, 0.5, out1)) * exp(-out1 * 5.2) * (0.12 + 2.6 * gn * gs) * 1.25);
-    // cold blue arms winding up to the way in overhead
-    float arms = pow(0.5 + 0.5 * sin(az * 3.0 + log(1.62 - min(el, 1.55)) * 9.0 + uTime * 0.7 + n * 3.0), 3.0);
-    c += vec3(0.1, 0.16, 0.5) * arms * n * smoothstep(0.15, 0.9, el) * 0.9;
-    float up = 1.5708 - el; c += vec3(1.0, 0.85, 0.7) * exp(-pow((up - 0.3) / 0.02, 2.0)) * 1.6 + vec3(0.5, 0.6, 1.0) * exp(-up * up * 40.0) * 0.5;
-    // stars dragged into rings around it
-    float r = up * 46.0, id = floor(r), s = hash13(vec3(id, 3.0, 7.0)), arc = fract(az / 6.2832 + s * 7.0 + uTime * 0.012 * (0.5 + s));
-    c += mix(vec3(1.0, 0.8, 0.6), vec3(0.6, 0.75, 1.0), s) * step(0.45, s) * smoothstep(0.5, 0.0, abs(fract(r) - 0.5) * 3.0) * smoothstep(0.0, 0.2, arc) * step(arc, 0.2) * smoothstep(0.3, 0.6, el) * 1.3;
-    // below: nothing, with violet light sinking into it
-    c += vec3(0.22, 0.05, 0.4) * smoothstep(0.1, -0.7, el) * pow(fbm3(vec3(q * 5.0, el * 3.0 + uTime * 0.6)), 3.0) * 1.2;
-    c *= smoothstep(R0 - 0.03, R0 + 0.01, ga); c += trap;
+    vec3 rd = normalize(X * dot(d, gx) + Y * dot(d, gy) + f * dot(d, uGate));
+    vec4 h = bend(ro, rd, uTime, uGlow * 0.35, 1.0);
+    float dust = fbm3(rd * 3.0 + 4.0);
+    vec3 sky = stars(rd) + mix(vec3(0.05, 0.02, 0.05), vec3(0.02, 0.035, 0.09), dust) * smoothstep(0.35, 0.9, fbm3(rd * 2.0)) * 0.9;
+    vec3 c = h.rgb * (0.62 + uGlow) + sky * (1.0 - h.a);
     gl_FragColor = vec4(c, 1.0);
   }`;
 
@@ -216,7 +206,7 @@ export class DunkScene {
     this.look = new THREE.Vector3();
     this.u = { uTime: { value: 0 }, uGlow: { value: 0 }, uCrack: { value: 0 }, uHeat: { value: 0 }, uAt: { value: new THREE.Vector2(...CRATER) }, uShade: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uT: { value: 0 }, uKick: { value: 0 }, uGate: { value: new THREE.Vector3(0, 0, 1) }, uFire: { value: 0 }, ...DUNK_LIGHT };
     DUNK_LIGHT.uHit.value = 0;
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 32), new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 32), new THREE.ShaderMaterial({ uniforms: this.u, defines: bendDefines(low), vertexShader: VERT, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false }));
     this.sky.renderOrder = -10;
     this.court = makeCourt(this.u);
     this.hoop = new THREE.Group(); this.hoop.position.copy(RIM);

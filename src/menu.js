@@ -442,7 +442,7 @@ export class Menu {
     this.option(p, 'Handling', [{ label: 'Easy (recommended)', value: 'easy' }, { label: 'Realistic (Rocket League)', value: 'realistic' }], () => s.handling, (v) => { s.handling = v; });
     this.option(p, 'Default camera', [{ label: 'Ball cam', value: true }, { label: 'Car cam', value: false }], () => s.ballCam, (v) => { s.ballCam = v; });
     this.option(p, 'Camera distance', Object.entries(CAMERAS).map(([value, c]) => ({ label: c.label, value })), () => s.camera, (v) => { s.camera = v; });
-    this.option(p, 'Field of view', [90, 95, 100, 105, 110].map((v) => ({ label: v + '°', value: v })), () => s.fov, (v) => { s.fov = v; });
+    this.option(p, 'Field of view', [65, 74, 82, 90, 100].map((v) => ({ label: v + '°', value: v })), () => s.fov, (v) => { s.fov = v; });
     this.option(p, 'Goal replays', [{ label: 'On', value: true }, { label: 'Off', value: false }], () => s.replays, (v) => { s.replays = v; });
     this.option(p, 'Black hole finale', [{ label: 'On', value: true }, { label: 'Off', value: false }], () => s.victoryFx !== false, (v) => { s.victoryFx = v; });
     this.option(p, 'Controller rumble', [{ label: 'On', value: true }, { label: 'Off', value: false }], () => s.rumble, (v) => { s.rumble = v; });

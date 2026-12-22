@@ -103,6 +103,7 @@ void main() {
     vec3 base = k == ${M.PAINT} ? uPaint : uAccent;
     if (k == ${M.PAINT}) base = mix(base, uAccent, d.g);
     base = mix(base, vec3(0.86), d.b);
+    base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 0.8); // real pigment is never pure
     alb = base; coat = 1.0; coatR = 0.0; rough = 0.42; metal = 0.35;
     float fl = 0.0;
     if (dist < 2.4) { vec3 c = floor(vP * 26.0); fl = hash12(c.xy + c.z * 17.0); }
@@ -190,7 +191,7 @@ void main() {
   } else if (!inner && k == ${M.TAILTEX}) {
     alb = texture2D(tSheet, vUv).rgb; coat = 1.0; coatR = 0.0; rough = 0.3;
     float red = smoothstep(0.02, 0.2, alb.r - max(alb.g, alb.b));
-    em += alb * mix(0.5 + 2.0 * uNight, 0.5 + 0.8 * uNight + uBrake * 5.0, red);
+    em += alb * mix(0.4 + 2.0 * uNight, 0.12 + 0.8 * uNight + uBrake * 4.0, red);
     alb *= 0.6;
   }
 
@@ -202,9 +203,9 @@ void main() {
   vec3 amb = ambient(N) * ao;
   float gnd = clamp(0.5 - N.y * 0.5, 0.0, 1.0);
   vec3 spill = boardGlow(vW.xz) * (0.35 + 0.65 * gnd) * smoothstep(9.0, 0.0, vW.y) + movingLights(vW, N) * 0.8;
-  vec3 col = dif * (uSun * nl * sh + amb * 1.9 + spill);
+  vec3 col = dif * (uSun * nl * sh + amb * 1.45 + spill);
   // stadium floodlights from every side, so a car is never just a silhouette
-  col += alb * (0.35 + 0.65 * clamp(dot(N, normalize(-V + vec3(0.0, 0.7, 0.0))), 0.0, 1.0)) * ao * 0.11;
+  col += alb * (0.35 + 0.65 * clamp(dot(N, normalize(-V + vec3(0.0, 0.7, 0.0))), 0.0, 1.0)) * ao * 0.07;
   // base layer reflection (blurry, tinted by the paint)
   vec3 R = reflect(V, N2);
   float occ = clamp(ao * 1.15 + 0.12 * max(R.y, 0.0), 0.0, 1.0);
@@ -215,9 +216,10 @@ void main() {
   col += uSun * sh * F0 * specSun(N2, V, L, rough);
   // clear coat on top: sharp and colourless
   if (coat > 0.0) {
-    float Fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * coat;
+    float Fc = (0.06 + 0.94 * pow(1.0 - nv, 4.4)) * coat;
     vec3 Rc = reflect(V, N);
     vec3 ec = envAt(vW, Rc, coatR + 0.05);
+    ec *= 1.0 + 0.7 * smoothstep(0.0, 0.5, Rc.y); // the open sky is far brighter than the stands
     col = col * (1.0 - Fc) + ec * Fc * occ * mix(0.5, 1.0, under);
     col += uSun * sh * coat * 0.05 * specSun(N, V, L, coatR + 0.05);
   }

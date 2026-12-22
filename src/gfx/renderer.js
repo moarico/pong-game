@@ -120,7 +120,7 @@ void main() {
   float l = luma(c);
   c = mix(vec3(l), c, 0.97);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
-  c += vec3(0.012, 0.003, -0.012) * smoothstep(0.35, 0.95, l) + vec3(-0.006, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.35, l));
+  c += vec3(0.012, 0.003, -0.012) * smoothstep(0.35, 0.95, l) + vec3(-0.006, 0.0, 0.01) * (1.0 - smoothstep(0.0, 0.35, l)) * smoothstep(0.0, 0.06, l); // black stays black
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(0.06711056, 0.00583715))));
   c += (n - 0.5) / 255.0 * 1.5;
@@ -254,7 +254,7 @@ export class GameRenderer {
       const aspect = (v.rect[2] * this.width) / Math.max(1, v.rect[3] * this.height);
       const hfov = THREE.MathUtils.degToRad(v.hfov || 100);
       let vfov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / aspect));
-      vfov = THREE.MathUtils.clamp(vfov, v.minVfov || 47, v.maxVfov || 78);
+      vfov = THREE.MathUtils.clamp(vfov, v.minVfov || 36, v.maxVfov || 78);
       v.camera.fov = vfov;
       v.camera.aspect = aspect;
       v.camera.updateProjectionMatrix();
