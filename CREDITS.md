@@ -18,7 +18,7 @@ Real car models by these artists, used under the [Creative Commons Attribution 4
 
 Changes made for this game: turned and scaled, hidden parts removed, meshes simplified, textures repacked, paint made recolourable, wheels separated so they turn, and shading baked in.
 
-The files come from the [carros](https://github.com/pedrosoandre/carros) collection by Pedro Andre, which gathers and catalogues them. To rebuild `src/gfx/car/real.js`, put its `.glb` files in a folder and run `node scripts/import-cars.mjs <folder>`.
+The files come from the [carros](https://github.com/pedrosoandre/carros) collection by Pedro Andre, which gathers and catalogues them. To rebuild `src/gfx/car/real/`, put its `.glb` files in a folder and run `node scripts/import-cars.mjs <folder>`.
 
 Car names, shapes and badges belong to their manufacturers. This fan project is not connected to or endorsed by any of them.
 

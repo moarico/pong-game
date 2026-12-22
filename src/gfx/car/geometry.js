@@ -1,7 +1,7 @@
 // Unpacks the baked car models: int16 positions (1/200 uu), octahedral normals, surface + occlusion.
 import * as THREE from 'three';
 import { BAKED } from './baked.js';
-import { REAL } from './real.js';
+import { REAL } from './real/index.js';
 
 const bytes = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
 const cache = new Map();
