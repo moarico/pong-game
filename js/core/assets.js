@@ -6,7 +6,7 @@ import { G } from './gfx.js';
 import { OUTFITS } from '../config.js';
 
 export const A = { geo: {}, guns: {}, chars: [], tex: {}, anims: null };
-const TOTAL = 34898414;
+const TOTAL = 42160960;
 
 async function layered(url, w, h) {
   const p = await imagePixels(url, w, h);

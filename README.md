@@ -1,6 +1,6 @@
 # Stormdrop
 
-A battle royale that runs in the browser: 20 to 50 players (you and bots), a 1 km island with ten named places, looting, building, cars and a closing storm.
+A battle royale that runs in the browser: 20 to 50 players (you and bots), a dense 700 m island with eight named places, a river and a lake, looting, building, cars with boost and jumps, speedboats and jet skis, three bosses and a closing storm.
 
 ## Play
 
