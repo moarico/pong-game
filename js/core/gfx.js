@@ -167,6 +167,7 @@ varying vec4 vA, vB;
 void main() { float ly = floor(vC.a * 32.); vec4 t = texture(uTR, vec3(vU.xy, ly)); bool cut = ly > 6.5 && ly != 15.; bool leaf = cut && ly < 14.5; float al = 1.;
   // thin leaves would fade out in the small mips, so their mask is lifted there, then turned into soft multisampled edges
   if (cut) { vec2 q = vU.xy * 1024.; float lod = max(0., .5 * log2(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))))); float m = t.a * (1. + lod * .28); al = clamp((m - .5) / max(fwidth(m), .0001) + .5, 0., 1.); if (leaf) al *= smoothstep(1.1, 3.4, length(vW - cameraPosition)); /* branches in your face let you look through */ if (al < .05) discard; }
+  else { float cd = length(vW - cameraPosition); if (cd < 2.6 && smoothstep(1., 2.6, cd) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard; }
   vec3 a = t.rgb;
 #ifdef TINT
   a *= leaf ? mix(vec3(.62, .50, .42), vA.rgb, smoothstep(-.015, .03, t.g - t.r)) : vB.rgb; // twigs stay wood whatever the leaves are

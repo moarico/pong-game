@@ -254,7 +254,7 @@ export class Towns {
       }
       return null;
     };
-    const list = ROOMS[ch] || ROOMS.e, first = list.slice(0, 2), rest = shuffle(list.slice(2), rng).slice(0, 4 + rng.int(0, 3));
+    const hearth = ch === 'l' && rng() < 0.5, list = hearth ? [ROOMS.l[0], ['fireplace', 't'], ...ROOMS.l.slice(2)] : ROOMS[ch] || ROOMS.e, first = list.slice(0, 2), rest = shuffle(list.slice(2), rng).slice(0, 4 + rng.int(0, 3));
     const chest = rng() < 0.7 ? tryPut('chest', 's') : null; // a free spot by a wall, kept clear in case a chest lands here
     if (chest) spots.push({ x: chest[0], y, z: chest[1], rot: chest[2] });
     for (const [n, w] of [...first, ...rest]) { const q = tryPut(n, w); if (q) this.prop(zone, n, q[0], y, q[1], q[2], { a: rng.pick(TINTS), b: rng.pick(TINTS), cell: keyOf(FLOOR, i, k, l) }); }

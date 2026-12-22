@@ -99,6 +99,7 @@ export class Brain {
       if (d > (armed ? 130 : 3)) continue;
       const rel = Math.abs(wrapAngle(angleTo(a.pos.x, a.pos.z, o.pos.x, o.pos.z) - a.yaw)), loud = M.time - o.lastShot < 1.2 ? 80 : o.sprinting ? 12 : 5, mad = a.hitBy === o && M.time - a.lastHit < 4;
       if (!mad && d > loud && (rel > 1.05 || d > (o.crouched ? 45 : 95) * this.skill * (o.bot ? 0.6 : 1))) continue;
+      if (!mad && (o.mode === 'glide' ? a.boss || o.landT === undefined : a.boss && M.time - (o.landT ?? -99) < 3)) continue; // nobody is shot out of the sky on the way in, and bosses let you find your feet
       if (o.boss && !mad && (d > 14 || !armed)) continue; if (a.boss && d > 62) continue;
       const s = d - (mad ? 60 : 0) + (o === M.me && M.hunters() >= (M.diff + 2) ? 200 : 0);
       if (s < bs) { bs = s; b = o; }

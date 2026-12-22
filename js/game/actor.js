@@ -174,8 +174,14 @@ export class Actor {
     if (r.hitCeiling && v.y > 0) v.y = 0;
     // pull up onto ledges
     if (r.hitWall && Math.hypot(I.mx, I.mz) > 0.4 && (!this.ground || I.jump || I.sprint) && !swim) {
-      const l = Math.hypot(I.mx, I.mz), x = p.x + (I.mx / l) * 0.8, z = p.z + (I.mz / l) * 0.8, g = W.groundAt(x, z, p.y + (this.ground ? 1.5 : 1.75), 0.12);
-      if (g - p.y > P.step && W.ceilingAt(x, z, g + 0.1, 0.2) - g > 1.35 && W.ceilingAt(p.x, p.z, p.y + 1.7, 0.2) > g + 1.7) { this.climb = { t: 0, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: g, z1: z }; this.act = { n: 'ClimbUp_1m', t: 0, T: 0.34, s: 1.9 }; v.y = 0; return; }
+      const l = Math.hypot(I.mx, I.mz), dx = I.mx / l, dz = I.mz / l;
+      // the way over must be open: no pulling yourself onto a table behind a wall
+      const solid = (h) => { for (const q of [-0.22, 0, 0.22]) if (W.raycast(p.x - dz * q, h, p.z + dx * q, dx, 0, dz, 0.95, this.M.ignoreCar)) return true; return false; };
+      for (const reach of [0.8, 0.5]) { // the far side first, then the sill itself
+        const x = p.x + dx * reach, z = p.z + dz * reach, g = W.groundAt(x, z, p.y + (this.ground ? 1.5 : 1.75), 0.12);
+        if (g - p.y <= P.step || solid(g + 0.35) || solid(g + 1) || W.ceilingAt(x, z, g + 0.1, 0.2) - g <= 1.35 || W.ceilingAt(p.x, p.z, p.y + 1.7, 0.2) <= g + 1.7) continue;
+        this.climb = { t: 0, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: g, z1: z }; this.act = { n: 'ClimbUp_1m', t: 0, T: 0.34, s: 1.9 }; v.y = 0; return;
+      }
     }
     if (r.onGround) {
       if (!this.ground && vy < -6) {
@@ -207,7 +213,7 @@ export class Actor {
     const gl = this.mode === 'glide', sp = gl ? P.glideSide : P.fallSide, down = gl ? P.glideDown : I.mz || I.mx ? P.fallDown * 0.86 : P.fallDown + clamp(-this.pitch - 0.6, 0, 1) * (P.diveDown - P.fallDown) * 1.4, k = 1 - Math.exp(-dt * (gl ? 2.2 : 1.6));
     v.x += (I.mx * sp - v.x) * k; v.z += (I.mz * sp - v.z) * k; v.y += (-down - v.y) * (1 - Math.exp(-dt * (gl ? 4 : 0.9)));
     const r = W.moveBody(this, v.x * dt, v.y * dt, v.z * dt, false);
-    if (r.onGround || (p.y < -0.9 && this.M.land.heightAt(p.x, p.z) < -1)) { this.mode = 'ground'; this.ground = r.onGround; v.y = 0; this.sound('land', 0.4); this.landed = true; if (this === this.M.me) this.M.onLand(); }
+    if (r.onGround || (p.y < -0.9 && this.M.land.heightAt(p.x, p.z) < -1)) { this.mode = 'ground'; this.ground = r.onGround; v.y = 0; this.sound('land', 0.4); this.landT = this.M.time; if (this === this.M.me) this.M.onLand(); }
   }
 
   // hands the animator what it needs

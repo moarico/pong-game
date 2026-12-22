@@ -65,6 +65,7 @@ export async function loadAll(onProgress) {
     for (let i = 0; i < ix.count; i += 3) { const id = Math.floor(uv.getX(ix.getX(i)) * 8 + 1e-3); if (id !== 4) continue; for (let q = 0; q < 3; q++) { const v = ix.getX(i + q), P = [ps.getX(v), ps.getY(v), ps.getZ(v)]; P.forEach((e, a) => { b[a] = Math.min(b[a], e); b[a + 3] = Math.max(b[a + 3], e); }); } for (let q = 0; q < 3; q++) ix.setX(i + q, 0); }
     if (n === base && b[3] > b[0]) A.flame[n] = { x: (b[0] + b[3]) / 2, y: b[1], z: (b[2] + b[5]) / 2, w: (b[3] - b[0]) * 0.8, h: (b[4] - b[1]) * 1.35 };
   }
+  if (!A.flame.campfire) A.flame.campfire = { x: 0, y: 0.1, z: 0, w: 0.62, h: 0.95 };
   A.geo.glider = chute(); delete A.geo['glider~'];
   A.geo.acunit = acUnit(); delete A.geo['acunit~'];
   A.geo.busballoon = busRig(); for (const n of ['busballoon~', 'busballoon_1', 'busballoon_2', 'busballoon_low']) delete A.geo[n];
