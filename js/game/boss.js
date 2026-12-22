@@ -1,5 +1,5 @@
 // Three guarded bosses. Each holds one place, fights whoever comes near, slams the ground, and drops a one-of-a-kind weapon.
-import { WEAPONS, HEALS, BOSSES } from '../config.js';
+import { WEAPONS, BOSSES } from '../config.js';
 import { Actor } from './actor.js';
 import { Brain } from './bots.js';
 import { OUTFITS } from '../config.js';
@@ -57,4 +57,3 @@ export function makeBosses(M) {
   }
   return list;
 }
-void HEALS;

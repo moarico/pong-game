@@ -1,0 +1,14 @@
+/* fonts, buttons and key caps */
+:root { color-scheme: dark; --t: "Luckiest Guy", "Lilita One", Impact, sans-serif; --b: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; --y: #ffe11f; --blue: #1f6fe0; --deep: #0b2350; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #123a7a; font: 600 17px/1.25 var(--b); color: #fff; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2 { font-family: var(--t); font-weight: 400; letter-spacing: .01em; }
+kbd { font: 800 15px/1 var(--b); display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 5px; background: #fff; color: #0c1c3c; }
+kbd.pad { border-radius: 14px; background: #1c2436; color: #fff; box-shadow: 0 0 0 2px #fff; }
+kbd.x { background: #1b7de0; } kbd.a { background: #2fa84a; } kbd.b { background: #d8413b; } kbd.y { background: #e2ab10; }
+#fps { position: fixed; left: 10px; top: 8px; font: 700 15px var(--b); text-shadow: 0 1px 3px #000; }

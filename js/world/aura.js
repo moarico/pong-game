@@ -1,15 +1,16 @@
 // What gives the island its presence: Skyhold hanging over the city,
 // lit screens on the towers, and whatever drifts through the air in each region.
 import * as THREE from 'three';
-import { material, custom, Pool } from '../core/gfx.js';
+import { material, custom } from '../core/materials.js';
+import { Pool } from '../core/pool.js';
 import { A } from '../core/assets.js';
-import { PLACES, regionAt } from './island.js';
+import { regionAt } from './island.js';
 import { makeRng } from '../core/util.js';
 import { Solid, lin } from './shape.js';
 
 export const SKY = { x: 6, y: 100, z: 14, r: 24 };
 const GLOW = { glow: 1 }, CYAN = [0.15, 1.15, 1.9], GOLD = [2.0, 1.15, 0.22], PINK = [1.7, 0.2, 1.1];
-const M4 = () => new THREE.Matrix4(), mv = (x, y, z) => M4().makeTranslation(x, y, z), rx = (a) => M4().makeRotationX(a), ry = (a) => M4().makeRotationY(a), rz = (a) => M4().makeRotationZ(a);
+const M4 = () => new THREE.Matrix4(), mv = (x, y, z) => M4().makeTranslation(x, y, z), rx = (a) => M4().makeRotationX(a), ry = (a) => M4().makeRotationY(a);
 const mul = (...a) => a.reduce((m, x) => m.multiply(x), M4());
 const ADD = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 const VS = 'varying vec2 vU; varying vec3 vN, vW, vP; void main() { vU = uv; vP = position; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }';

@@ -1,7 +1,7 @@
 // The opening of a match: the sky tears open, the bus bursts through and flies past the camera, then the island comes into view.
 import * as THREE from 'three';
 import { A } from '../core/assets.js';
-import { custom } from '../core/gfx.js';
+import { custom } from '../core/materials.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 export const START = -72, END = 8.6;

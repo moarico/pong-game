@@ -1,7 +1,8 @@
 // Things on the ground: guns, ammo, medicine, materials, chests, ammo boxes and supply drops.
 import * as THREE from 'three';
 import { A } from '../core/assets.js';
-import { Pool, material, depthMaterial } from '../core/gfx.js';
+import { Pool } from '../core/pool.js';
+import { material, depthMaterial } from '../core/materials.js';
 import { WEAPONS, HEALS, AMMO, RARITY, FINISH, SPAWN, ODDS } from '../config.js';
 import { gunModel } from './actor.js';
 

@@ -1,6 +1,6 @@
 // Jump ramps on the roads, big kickers by the river, floating ramps at sea and the river bridges.
 import * as THREE from 'three';
-import { material, depthMaterial } from '../core/gfx.js';
+import { material, depthMaterial } from '../core/materials.js';
 import { A } from '../core/assets.js';
 import { ROADS, BRIDGES } from './island.js';
 

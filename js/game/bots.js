@@ -1,6 +1,6 @@
 // Bot brains: land, loot, move with the storm, fight with human-like reactions, build cover and heal.
-import { PLAYER, WEAPONS, HEALS, TILE as T, LVL as L } from '../config.js';
-import { clamp, wrapAngle, angleTo } from '../core/util.js';
+import { WEAPONS, HEALS } from '../config.js';
+import { wrapAngle, angleTo } from '../core/util.js';
 import { SKY } from '../world/aura.js';
 
 const SKILL = [ // easy, normal, hard: reaction time, aim error (degrees), tracking speed, how often they build
@@ -186,4 +186,3 @@ export class Brain {
     if (M.storm.outside(a.pos.x, a.pos.z)) I.sprint = true;
   }
 }
-void PLAYER; void clamp; void T; void L;

@@ -3,7 +3,7 @@ import { busRig } from './rig.js';
 import { chute } from './chute.js';
 import * as THREE from 'three';
 import { loadPack, geometry, imagePixels, arrayTexture, progress } from './pack.js';
-import { G } from './gfx.js';
+import { G } from './materials.js';
 import { OUTFITS } from '../config.js';
 import { Solid } from '../world/shape.js';
 

@@ -1,5 +1,5 @@
 // Turns keys, mouse and controller into what the player's character does, including aim assist.
-import { CAMERA, WEAPONS, MATS } from '../config.js';
+import { MATS } from '../config.js';
 import { clamp, wrapAngle, angleTo } from '../core/util.js';
 
 const NONE = {}, NOKEYS = new Set();
@@ -135,4 +135,3 @@ export class Player {
     return 1 - 0.5 * k;
   }
 }
-void CAMERA; void WEAPONS;

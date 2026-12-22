@@ -1,6 +1,5 @@
 // Item pictures, drawn once from the real 3D models with a small painter.
 import { A } from '../core/assets.js';
-import { WEAPONS } from '../config.js';
 import { FIN } from '../game/loot.js';
 import { gunModel } from '../game/actor.js';
 
@@ -41,4 +40,3 @@ export function propIcon(id, a, b) {
   return cache.get(k);
 }
 export const itemIcon = (it) => (it.kind === 'gun' ? gunIcon(it.w, it.tier) : propIcon(it.id));
-void WEAPONS;

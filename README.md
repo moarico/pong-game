@@ -17,10 +17,18 @@ Works with mouse and keyboard or a controller. The full list is under **Controls
 | Folder | What is in it |
 | --- | --- |
 | `js/config.js` | Every tuning number: weapons, storm, movement, loot odds |
-| `js/core` | Renderer, asset packs, animation, collision, sound, input |
-| `js/world` | Island, terrain, buildings, towns |
-| `js/game` | Match rules, player, bots, loot, cars, effects |
-| `js/ui` | HUD, menus, item pictures |
+| `js/core` | Renderer, asset packs, collision, sound, input |
+| `js/core/shaders` | Shader code: shared lighting, and the look of each surface |
+| `js/core/anim.js`, `limbs.js`, `bones.js`, `people.js` | Poses, foot planting and aiming, the skeleton, drawing characters |
+| `js/world` | Island, terrain, nature, building pieces and floor plans |
+| `js/world/towns.js` + `towns/` | Towns: houses, furniture, streets, and joining props into meshes |
+| `js/world/landmarks.js` + `landmarks/` | Park, harbour, lighthouse, rift, waterfall and other sights |
+| `js/game` | Storm, player, bots, bosses, loot, cars, boats, effects |
+| `js/game/match.js` + `match/` | Match rules: shooting, damage, building, camera, drawing |
+| `js/ui` | HUD, maps, menus, item pictures |
+| `css` | `base`, `hud` and `menus` styles |
 | `assets` | Models, textures, sounds and music |
+
+`match.js`, `towns.js`, `landmarks.js`, `anim.js`, `hud.js` and `cars.js` hold the class itself. Larger groups of its methods sit in their own files and are added at the bottom with `Object.assign(Match.prototype, Shooting, ...)`. Aim to keep each file under about 20 KB.
 
 See [CREDITS.md](CREDITS.md) for the art and sound sources.

@@ -1,6 +1,7 @@
 // Sparks, smoke, tracers, flashes and flying splinters. Everything is one batch of camera-facing quads.
 import * as THREE from 'three';
-import { custom, material, depthMaterial, Pool, G } from '../core/gfx.js';
+import { custom, material, depthMaterial, G } from '../core/materials.js';
+import { Pool } from '../core/pool.js';
 import { A } from '../core/assets.js';
 
 const MAX = 1400;

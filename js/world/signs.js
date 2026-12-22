@@ -1,6 +1,6 @@
 // Shop names, blade signs and billboards: everything is drawn on one canvas and shown by one mesh.
 import * as THREE from 'three';
-import { custom } from '../core/gfx.js';
+import { custom } from '../core/materials.js';
 import { SKINS } from '../config.js';
 
 const NAMES = { sky: ['SKYLINE TOWER'], sky2: ['MERIDIAN', 'APEX PLAZA'], high: ['THE BEACON', 'GRAND SUITES'], shop: ['CORNER MART', 'NORTHSIDE GROCER', 'HARBOR GOODS'], diner: ['ROCKET DINER', 'THE GOLDEN SPOON'], arcade: ['PIXEL PALACE', 'HIGH SCORE'], bank: ['ISLE BANK', 'FIRST VAULT'], gas: ['PIT STOP'], office: ['HEIGHTS TOWER', 'NORTH POINT'], flats: ['THE WINDSOR', 'RIVERVIEW'], parking: ['PARKING'], boathouse: ['BAIT & BOATS'], warehouse: ['DOCK 7', 'WEST DEPOT'], lodge: ['PINE LODGE'], factory: ['RUSTWORKS'] };

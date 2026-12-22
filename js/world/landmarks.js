@@ -1,18 +1,15 @@
 // The big things you can see from across the island: the theme park, ship and cranes, lighthouse, wind turbines, airship,
 // tower tops, the rift crystal, the waterfall and the launch pads.
 import * as THREE from 'three';
-import { material, depthMaterial, custom, Pool } from '../core/gfx.js';
+import { makeRng, smoothstep } from '../core/util.js';
 import { A } from '../core/assets.js';
-import { RIFT, FALLS, PLACES } from './island.js';
-import { clamp, makeRng, smoothstep } from '../core/util.js';
-import { Solid, lin } from './shape.js';
-
-const WHITE = lin('#e9edf2'), RED = lin('#d8262c'), STEEL = lin('#8b95a1'), DARK = lin('#20252c'), BLUE = lin('#1f6fe0'), YEL = lin('#ffc21c'), TEAL = lin('#12b5a6'), CONC = lin('#a9a8a2'), ORG = lin('#f2701d');
-const NEON = [[1.6, 0.12, 0.9], [0.1, 1.1, 1.7], [1.7, 0.9, 0.08], [0.5, 0.25, 1.9], [0.2, 1.6, 0.5]], WARM = [1.7, 1.15, 0.5];
-const GLOW = { glow: 1 }, MET = { me: 1, ro: 0.4 };
-const M4 = () => new THREE.Matrix4(), mul = (...a) => a.reduce((m, x) => m.multiply(x), M4());
-const mv = (x, y, z) => M4().makeTranslation(x, y, z), rx = (a) => M4().makeRotationX(a), ry = (a) => M4().makeRotationY(a), rz = (a) => M4().makeRotationZ(a);
-const cat = (p, i, t, k) => { const n = p.length, a = p[(i - 1 + n) % n][k], b = p[i % n][k], c = p[(i + 1) % n][k], d = p[(i + 2) % n][k]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); };
+import { material, depthMaterial } from '../core/materials.js';
+import { Pool } from '../core/pool.js';
+import { M4, mul, mv, rz, NEON, ry, rx } from './landmarks/palette.js';
+import { RIFT } from './island.js';
+import { Park } from './landmarks/park.js';
+import { Coast } from './landmarks/coast.js';
+import { Sights } from './landmarks/sights.js';
 
 export class Landmarks {
   constructor(gfx, land, world, towns) {
@@ -32,181 +29,6 @@ export class Landmarks {
   block(x0, y0, z0, x1, y1, z1, mat = 'metal') { this.world.box(x0, y0, z0, x1, y1, z1, { type: 'fixed', mat }); }
   keep(x0, z0, x1, z1) { this.towns.avoid.push({ x0, z0, x1, z1 }); }
   chest(x, y, z, rot = 0) { this.towns.chests.push({ x, y, z, rot }); }
-
-  // ---------- Thrill Pier: rollercoaster, big wheel, lights ----------
-  park() {
-    const base = PLACES.find((p) => p.id === 'cove').lv * 3.8, s = new Solid();
-    const loop = []; for (let k = 1; k < 12; k++) { const a = (k / 12) * 6.28318; loop.push([-64 + Math.sin(a) * 7.4, 2.4 + 7.6 * (1 - Math.cos(a)), 250.5 - (3.4 * k) / 12]); }
-    const P = [[-20, 1.7, 218], [-32, 1.7, 217], [-45, 1.7, 217], [-58, 3.2, 217], [-74, 11, 217], [-90, 20, 218], [-101, 24.5, 223], [-105, 21, 232], [-103, 10, 241], [-95, 3, 248.5], [-84, 2.2, 250.5], [-73, 2.3, 250.5], ...loop, [-55, 2.4, 247], [-46, 6, 246], [-37, 13, 246.5], [-28, 12, 249], [-19, 5, 250], [-10, 4, 245], [-5, 8, 236], [-7, 9, 226], [-12, 4.5, 219.5]].map((q) => [q[0], q[1] + base, q[2]]);
-    const raw = []; for (let i = 0; i < P.length; i++) for (let k = 0; k < 16; k++) raw.push([0, 1, 2].map((q) => cat(P, i, k / 16, q)));
-    // even steps along the track
-    const D = [0]; for (let i = 1; i <= raw.length; i++) { const a = raw[i - 1], b = raw[i % raw.length]; D.push(D[i - 1] + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
-    const len = D[raw.length], N = Math.round(len / 0.8), C = []; for (let i = 0, j = 0; i < N; i++) { const d = (i / N) * len; while (D[j + 1] < d) j++; const f = (d - D[j]) / (D[j + 1] - D[j]), a = raw[j], b = raw[(j + 1) % raw.length]; C.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]); }
-    const st = len / N, top = base + 25, V = (y) => 2 * 9.8 * Math.max(0, top - y) + 9; let up = C.map((c, i) => { const a = C[(i - 2 + N) % N], b = C[(i + 2) % N], w = V(c[1]) / (st * st * 4); return [(a[0] + b[0] - 2 * c[0]) * w, (a[1] + b[1] - 2 * c[1]) * w + 9.8, (a[2] + b[2] - 2 * c[2]) * w]; });
-    for (let k = 0; k < 14; k++) up = up.map((u, i) => [0, 1, 2].map((q) => (up[(i - 1 + N) % N][q] + 2 * u[q] + up[(i + 1) % N][q]) / 4));
-    const F = C.map((c, i) => { const a = C[(i - 1 + N) % N], b = C[(i + 1) % N], d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), r = new THREE.Vector3().crossVectors(d, new THREE.Vector3(...up[i])).normalize(), u = new THREE.Vector3().crossVectors(r, d); return { p: new THREE.Vector3(...c), d, r, u }; });
-    const off = (f, r, u) => [f.p.x + f.r.x * r + f.u.x * u, f.p.y + f.r.y * r + f.u.y * u, f.p.z + f.r.z * r + f.u.z * u];
-    s.tube(F.map((f) => off(f, 0.55, 0)), 0.10, 5, RED, { ro: 0.35 }, true); s.tube(F.map((f) => off(f, -0.55, 0)), 0.10, 5, RED, { ro: 0.35 }, true); s.tube(F.map((f) => off(f, 0, -0.55)), 0.24, 7, WHITE, { ro: 0.4 }, true);
-    for (let i = 0; i < N; i += 2) { s.bar(off(F[i], 0, -0.5), off(F[i], 0.55, 0), 0.06, WHITE); s.bar(off(F[i], 0, -0.5), off(F[i], -0.55, 0), 0.06, WHITE); }
-    for (let i = 0; i < N; i += 11) { const f = F[i], g = this.h(f.p.x, f.p.z), y = f.p.y - 0.7; if (f.u.y < 0.35 || y - g < 1.2) continue; const lean = (y - g) * 0.14, c = off(f, 0, -0.6); if (C.some((q, j) => Math.abs(j - i) > 8 && N - Math.abs(j - i) > 8 && Math.hypot(q[0] - c[0], q[2] - c[2]) < 1.5 && q[1] < y)) continue; for (const m of y - g > 7 ? [-1, 1] : [0]) { const e = [c[0] + f.r.x * m * lean, g - 0.3, c[2] + f.r.z * m * lean]; s.bar(c, e, 0.2, WHITE); if (m <= 0) this.block(e[0] - 0.22, g, e[2] - 0.22, e[0] + 0.22, y, e[2] + 0.22); } if (y - g > 7) for (let h = g + 4; h < y - 2; h += 4.5) { const k = lean * (1 - (h - g) / (y - g)); s.bar([c[0] - f.r.x * k, h, c[2] - f.r.z * k], [c[0] + f.r.x * k, h, c[2] + f.r.z * k], 0.1, WHITE); } }
-    // bulbs along the rails
-    for (let i = 0; i < N; i += 5) { const q = off(F[i], 0, -0.86); s.box(q[0] - 0.09, q[1] - 0.09, q[2] - 0.09, q[0] + 0.09, q[1] + 0.09, q[2] + 0.09, NEON[1], GLOW); }
-    this.track = { F, N, len, C, top }; this.run = 4;
-    // station
-    s.box(-46, base - 0.2, 212.2, -20, base + 1.3, 215.6, CONC, { ro: 0.85 }); this.block(-46, base - 1, 212.2, -20, base + 1.3, 215.6, 'stone'); for (let k = 0; k < 3; k++) { s.box(-20 + k * 0.7, base - 0.2, 212.4, -19.3 + k * 0.7, base + 0.98 - k * 0.4, 215.4, CONC, { ro: 0.85 }); this.block(-20 + k * 0.7, base - 1, 212.4, -19.3 + k * 0.7, base + 0.98 - k * 0.4, 215.4, 'stone'); }
-    for (let x = -45; x <= -21; x += 6) { s.bar([x, base + 1.2, 212.8], [x, base + 5.4, 212.8], 0.13, BLUE); s.bar([x, base + 5.3, 212.8], [x, base + 6.2, 219.4], 0.12, BLUE); this.block(x - 0.15, base, 212.65, x + 0.15, base + 5.4, 212.95); }
-    s.box(-46.5, base + 6.2, 211.8, -19.5, base + 6.45, 220, RED); s.box(-46.6, base + 5.7, 211.7, -19.4, base + 6.5, 211.85, NEON[0], GLOW); s.box(-46.5, base + 6.45, 214, -19.5, base + 6.6, 217, WHITE); this.chest(-33, base + 1.32, 213.4, 0);
-    // big wheel
-    const W = (this.wheel = { x: 22, y: base + 19.6, z: 238, R: 17 }), w = new Solid();
-    for (const z of [-1.5, 1.5]) { w.ring([0, 0, z], W.R, 0.22, WHITE, { ro: 0.4 }, 'z', 72); w.ring([0, 0, z], W.R - 2.4, 0.12, WHITE, { ro: 0.4 }, 'z', 60); for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.28318, c = Math.cos(a), q = Math.sin(a); w.bar([c * 0.9, q * 0.9, z * 0.8], [c * W.R, q * W.R, z], 0.10, k % 2 ? TEAL : WHITE); const a2 = a + 0.196; w.bar([Math.cos(a) * (W.R - 2.4), Math.sin(a) * (W.R - 2.4), z], [Math.cos(a2) * W.R, Math.sin(a2) * W.R, z], 0.06, WHITE); } for (let k = 0; k < 64; k++) { const a = (k / 64) * 6.28318; w.ball([Math.cos(a) * W.R, Math.sin(a) * W.R, z * 1.2], 0.2, NEON[(k >> 1) % 5], GLOW, 5); } }
-    for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.28318; w.bar([Math.cos(a) * W.R, Math.sin(a) * W.R, -1.5], [Math.cos(a) * W.R, Math.sin(a) * W.R, 1.5], 0.1, STEEL); for (let r = 4; r < W.R - 3; r += 2.6) w.ball([Math.cos(a) * r, Math.sin(a) * r, 1.42 * (0.8 + 0.2 * r / W.R)], 0.12, NEON[k % 5], GLOW, 4); }
-    w.bar([0, 0, -2.4], [0, 0, 2.4], 1.0, YEL); w.ball([0, 0, 2.3], [1.5, 1.5, 0.3], NEON[2], GLOW, 16); w.ball([0, 0, -2.3], [1.5, 1.5, 0.3], NEON[2], GLOW, 16); this.pw = this.pool(w);
-    for (const z of [-3, 3]) { for (const x of [-9, 9]) { s.bar([W.x, W.y, W.z + z * 0.8], [W.x + x, base - 0.5, W.z + z * 1.5], 0.42, WHITE); this.block(W.x + x - 0.5, base, W.z + z * 1.5 - 0.5, W.x + x + 0.5, base + 3, W.z + z * 1.5 + 0.5); } s.bar([W.x - 4.6, W.y - 10, W.z + z * 1.16], [W.x + 4.6, W.y - 10, W.z + z * 1.16], 0.22, WHITE); }
-    s.box(W.x - 6, base - 0.2, W.z - 3.4, W.x + 6, base + 0.7, W.z + 3.4, CONC, { ro: 0.85 }); this.block(W.x - 6, base - 1, W.z - 3.4, W.x + 6, base + 0.7, W.z + 3.4, 'stone'); for (const z of [-3.45, 3.45]) s.box(W.x - 6, base + 0.4, W.z + z - 0.04, W.x + 6, base + 0.55, W.z + z + 0.04, NEON[3], GLOW);
-    const c = new Solid(), T1 = { id: 1, ro: 0.4 }, g1 = [0.245, 0.245, 0.245]; c.spun([0, -2.9, 0], [[0, 0.3], [0.1, 0.95], [0.9, 1.1], [0.95, 1.05]], 12, g1, T1); c.spun([0, -2.9, 0], [[2.15, 1.25], [2.3, 1.1], [2.7, 0.35], [2.9, 0.08]], 12, g1, T1); for (let k = 0; k < 6; k++) { const a = k * 1.047; c.bar([Math.cos(a) * 1.0, -2, Math.sin(a) * 1.0], [Math.cos(a) * 1.05, -0.7, Math.sin(a) * 1.05], 0.05, WHITE); } c.ring([0, -2.0, 0], 1.08, 0.07, WARM, GLOW, 'y', 14); this.pc = this.pool(c, 16);
-    // train
-    const car = new Solid(); car.box(-0.62, 0.12, -1.0, 0.62, 0.38, 1.0, DARK); car.box(-0.72, 0.36, -1.02, -0.6, 0.95, 0.9, g1, T1); car.box(0.6, 0.36, -1.02, 0.72, 0.95, 0.9, g1, T1); car.box(-0.72, 0.36, 0.85, 0.72, 1.0, 1.05, g1, T1); car.box(-0.6, 0.38, -0.95, 0.6, 1.35, -0.72, DARK); car.box(-0.6, 0.38, -0.7, 0.6, 0.6, -0.1, DARK); car.box(-0.5, 0.6, 1.05, 0.5, 0.74, 1.09, WARM, GLOW); car.bar([-0.55, 1.1, 0.1], [0.55, 1.1, 0.1], 0.06, YEL); this.ptr = this.pool(car, 7);
-    // strings of lamps along the midway, and the gate
-    const mz = 210.5; let prev = null; for (let x = 34; x >= -106; x -= 10) { const y = this.h(x, mz); s.bar([x, y - 0.2, mz], [x, y + 4.6, mz], 0.08, DARK); this.block(x - 0.1, y, mz - 0.1, x + 0.1, y + 4.6, mz + 0.1); const q = [x, y + 4.5, mz]; if (prev) for (let k = 0; k < 9; k++) { const f = (k + 0.5) / 9, sg = 4 * f * (1 - f) * 0.9; s.ball([prev[0] + (q[0] - prev[0]) * f, prev[1] + (q[1] - prev[1]) * f - sg, mz], 0.09, k % 2 ? WARM : NEON[(k + Math.abs(x)) % 5], GLOW, 4); } prev = q; }
-    const gx = 38, gz = 205, gy = base; for (const z of [-5, 5]) { s.box(gx - 0.8, gy - 0.3, gz + z - 0.8, gx + 0.8, gy + 5.5, gz + z + 0.8, BLUE); s.box(gx - 1, gy + 5.5, gz + z - 1, gx + 1, gy + 5.9, gz + z + 1, YEL); s.ball([gx, gy + 6.8, gz + z], 0.9, RED, { ro: 0.3 }, 12); this.block(gx - 0.8, gy, gz + z - 0.8, gx + 0.8, gy + 5.5, gz + z + 0.8); }
-    for (const [R, col] of [[5.0, YEL], [5.6, RED]]) { const q = []; for (let k = 0; k <= 20; k++) { const a = (k / 20) * Math.PI; q.push([gx, gy + 5.6 + Math.sin(a) * R * 0.52, gz + Math.cos(a) * R]); } s.tube(q, 0.26, 7, col); } for (let k = 1; k < 20; k++) { const a = (k / 20) * Math.PI; for (const d of [-0.32, 0.32]) s.ball([gx + d, gy + 5.6 + Math.sin(a) * 2.76, gz + Math.cos(a) * 5.3], 0.16, k % 2 ? WARM : NEON[1], GLOW, 5); }
-    // game stalls with striped roofs
-    const stall = (x, z, rot, c1, c2) => { const y = this.h(x, z), Ct = Math.cos(rot), St = Math.sin(rot); s.T = ([a, b, c]) => [x + a * Ct + c * St, y + b, z - a * St + c * Ct]; for (const [a, b] of [[-2.2, -1.6], [2.2, -1.6], [-2.2, 1.6], [2.2, 1.6]]) s.bar([a, 0, b], [a, 2.7, b], 0.07, WHITE); s.box(-2.3, -0.2, -1.7, 2.3, 0.12, 1.7, lin('#8a6a48')); s.box(-2.2, 0.1, 1.35, 2.2, 1.05, 1.65, c1); s.box(-2.3, 1.05, 1.2, 2.3, 1.14, 1.8, WHITE); s.box(-2.2, 0.1, -1.7, 2.2, 2.7, -1.6, c1.map((v) => v * 0.6)); for (let q = 0; q < 3; q++) { s.box(-2, 0.9 + q * 0.55, -1.6, 2, 0.95 + q * 0.55, -1.25, lin('#8a6a48')); for (let k = 0; k < 8; k++) s.ball([-1.75 + k * 0.5, 1.13 + q * 0.55, -1.42], 0.17, [RED, YEL, TEAL, BLUE, ORG][(k * 3 + q) % 5], { ro: 0.5 }, 7); }
-      const N = 10; for (let k = 0; k < N; k++) { const a = -2.6 + (5.2 * k) / N, b = a + 5.2 / N, c = k % 2 ? c2 : c1; s.quad([a, 2.6, 2.2], [b, 2.6, 2.2], [b * 0.12, 4.1, 0], [a * 0.12, 4.1, 0], c); s.quad([b, 2.6, -2.2], [a, 2.6, -2.2], [a * 0.12, 4.1, 0], [b * 0.12, 4.1, 0], c); s.quad([a, 2.25, 2.21], [b, 2.25, 2.21], [b, 2.62, 2.21], [a, 2.62, 2.21], k % 2 ? c1 : c2); } for (let k = 0; k < 7; k++) { const z0 = -2.2 + (4.4 * k) / 7, z1 = z0 + 4.4 / 7, c = k % 2 ? c2 : c1; for (const m of [-1, 1]) s.quad([m * 2.6, 2.6, z0], [m * 2.6, 2.6, z1], [m * 0.3, 4.1, 0], [m * 0.3, 4.1, 0], c); } for (let k = 0; k < 12; k++) s.ball([-2.5 + k * 0.4545, 2.2, 2.26], 0.07, k % 2 ? WARM : NEON[k % 5], GLOW, 4); s.ball([0, 4.25, 0], 0.18, YEL, {}, 6); s.T = null;
-      const R = Math.abs(Ct) > 0.5 ? [2.3, 1.7] : [1.7, 2.3]; this.block(x - R[0], y - 0.3, z - R[1], x + R[0], y + 0.14, z + R[1], 'wood'); const f = Ct > 0.5 ? 1 : -1; if (Math.abs(Ct) > 0.5) { this.block(x - 2.2, y, z + f * 1.5 - 0.2, x + 2.2, y + 1.1, z + f * 1.5 + 0.2, 'wood'); this.block(x - 2.2, y, z - f * 1.65 - 0.08, x + 2.2, y + 2.7, z - f * 1.65 + 0.08, 'wood'); } };
-    const pal = [[RED, WHITE], [BLUE, YEL], [TEAL, WHITE], [ORG, WHITE], [lin('#8a3fd1'), YEL]]; [-98, -86, -74, -62].forEach((x, k) => stall(x, 213, Math.PI, ...pal[k])); [-14, -4, 8].forEach((x, k) => stall(x, 214.4, Math.PI, ...pal[(k + 2) % 5])); [[-46, 226], [-54, 226], [-30, 240.4], [-38, 240.4]].forEach(([x, z], k) => stall(x, z, k < 2 ? 0 : Math.PI, ...pal[(k + 1) % 5])); this.chest(-46, this.h(-46, 226) + 0.13, 225.6, 0);
-    // carousel
-    { const x = -34, z = 231, y = this.h(x, z); this.car0 = { x, y, z }; s.spun([x, y - 0.3, z], [[0, 5.6], [0.7, 5.6], [0.72, 0]], 32, lin('#c9b48c')); this.block(x - 3.9, y - 1, z - 3.9, x + 3.9, y + 0.42, z + 3.9, 'wood'); s.spun([x, y, z], [[0.4, 1.1], [4.2, 1.1]], 12, (i, k) => (k % 2 ? YEL : RED)); this.block(x - 0.9, y, z - 0.9, x + 0.9, y + 4.2, z + 0.9, 'wood'); s.spun([x, y, z], [[4.0, 5.9], [4.7, 5.9], [4.75, 5.8], [6.6, 0.5], [7.4, 0.02]], 24, (i, k) => (i < 2 ? (k % 2 ? YEL : BLUE) : k % 2 ? WHITE : RED)); for (let k = 0; k < 36; k++) { const a = k * 0.17453; s.ball([x + Math.cos(a) * 5.95, y + 4.35, z + Math.sin(a) * 5.95], 0.11, k % 2 ? WARM : NEON[0], GLOW, 4); }
-      const h = new Solid(), B = { id: 1, ro: 0.35 }, g = [0.245, 0.245, 0.245]; h.bar([0, -0.9, 0], [0, 3.1, 0], 0.045, YEL, MET); h.ball([0, 0.35, 0], [0.24, 0.27, 0.62], g, B, 10); h.tube([[0, 0.45, 0.42], [0, 0.85, 0.68], [0, 1.08, 0.78]], [0.19, 0.15, 0.13], 8, g, B); h.ball([0, 1.1, 0.95], [0.11, 0.13, 0.27], g, B, 8); h.tube([[0, 0.55, 0.35], [0, 0.95, 0.56], [0, 1.24, 0.7]], [0.07, 0.09, 0.05], 5, DARK); h.tube([[0, 0.5, -0.55], [0, 0.35, -0.85], [0, -0.05, -0.92]], [0.09, 0.09, 0.03], 5, DARK); h.box(-0.26, 0.5, -0.2, 0.26, 0.66, 0.2, RED); for (const [a, b, c] of [[0.13, 0.4, 0.3], [-0.13, 0.4, 0.5], [0.13, -0.4, -0.3], [-0.13, -0.4, -0.5]]) h.tube([[a, 0.2, b], [a, -0.2, c], [a, -0.5, c - 0.12]], [0.09, 0.06, 0.055], 6, g, B); this.ph2 = this.pool(h, 12); }
-    // drop tower
-    { const x = -72, z = 233, y = this.h(x, z), H = 34; this.drop0 = { x, y, z, H }; s.box(x - 3, y - 0.3, z - 3, x + 3, y + 0.5, z + 3, CONC, { ro: 0.85 }); this.block(x - 3, y - 1, z - 3, x + 3, y + 0.5, z + 3, 'stone'); this.block(x - 0.8, y, z - 0.8, x + 0.8, y + H, z + 0.8); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { s.box(x + a * 0.75 - 0.12, y, z + b * 0.75 - 0.12, x + a * 0.75 + 0.12, y + H, z + b * 0.75 + 0.12, WHITE); for (let h = 0; h < 17; h++) s.bar([x + a * 0.75, y + h * 2, z + b * 0.75], [x - b * 0.75, y + h * 2 + 2, z + a * 0.75], 0.06, RED); for (let h = 1; h < H; h += 1.5) s.ball([x + a * 0.95, y + h, z + b * 0.95], 0.1, NEON[(h | 0) % 5], GLOW, 4); } s.spun([x, y + H, z], [[0, 1.6], [0.4, 2.6], [1.2, 2.6], [2.6, 0.2], [4.6, 0.04]], 16, (i, k) => (k % 2 ? YEL : RED)); s.ring([x, y + H + 0.8, z], 2.7, 0.12, NEON[2], GLOW, 'y', 24);
-      const r = new Solid(); for (const [a, b, c, d] of [[-2.3, 1.0, 2.3, 1.5], [-2.3, -1.5, 2.3, -1.0], [-1.5, -1, -1.0, 1], [1.0, -1, 1.5, 1]]) r.box(a, 0.4, b, c, 1.7, d, BLUE); for (let k = 0; k < 5; k++) for (const m of [-1, 1]) { const a = -1.8 + k * 0.9; r.box(a - 0.36, 0.3, m * 1.5 - 0.02, a + 0.36, 0.45, m * 2.1, DARK); r.box(a - 0.33, 0.45, m * 1.5 - 0.06, a + 0.33, 1.5, m * 1.5 + 0.12, RED); r.bar([a - 0.3, 1.35, m * 1.62], [a - 0.2, 0.75, m * 2], 0.05, YEL); r.bar([a + 0.3, 1.35, m * 1.62], [a + 0.2, 0.75, m * 2], 0.05, YEL); } r.box(-2.35, 1.7, -1.55, 2.35, 1.82, -1.45, NEON[1], GLOW); r.box(-2.35, 1.7, 1.45, 2.35, 1.82, 1.55, NEON[1], GLOW); this.pdr = this.pool(r); }
-    this.keep(-110, 211, -2, 254); this.keep(10, 230, 34, 247); this.keep(-110, 208, 40, 212);
-    this.solid(s);
-  }
-
-  // ---------- Harbor Point: a cargo ship at the quay, two gantry cranes ----------
-  harbour() {
-    const s = new Solid(), z0 = 66; let ex = 262; while (ex < 345 && this.h(ex, z0) > -3.4) ex += 1; let qx = 255; while (qx < 340 && this.h(qx, z0) > 1.4) qx += 0.5; ex = Math.max(ex + 6, qx + 10);
-    const X = ex, L = 68, hw = 6.6, dk = 5.4, half = (t) => hw * (t > 0.78 ? Math.sqrt(Math.max(0, 1 - ((t - 0.78) / 0.22) ** 2)) * 0.97 + 0.03 : t < 0.06 ? 0.86 + t * 2.3 : 1), sheer = (t) => dk + 2.4 * smoothstep(0.72, 1, t), Z = (t) => z0 - L / 2 + t * L, n = 34, NAVY = lin('#17335e'), RUST = lin('#8c2f22');
-    for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, wa = half(a), wb = half(b), ya = sheer(a) + 1.1, yb = sheer(b) + 1.1; for (const m of [-1, 1]) { const q = (w, y, t, k = 1) => [X + m * w * k, y, Z(t) + (y > 1.6 && t > 0.9 ? (y - 1.6) * 0.32 * (t - 0.9) * 10 : 0)], Q = (A1, B1, C1, D1, col, o) => (m > 0 ? s.quad(D1, C1, B1, A1, col, o) : s.quad(A1, B1, C1, D1, col, o)); Q(q(wa, -3, a, 0.8), q(wb, -3, b, 0.8), q(wb, 1.1, b, 0.97), q(wa, 1.1, a, 0.97), RUST, { ro: 0.7 }); Q(q(wa, 1.1, a, 0.97), q(wb, 1.1, b, 0.97), q(wb, 1.45, b, 0.98), q(wa, 1.45, a, 0.98), WHITE); Q(q(wa, 1.45, a, 0.98), q(wb, 1.45, b, 0.98), q(wb, yb, b), q(wa, ya, a), NAVY, { ro: 0.45 }); Q(q(wb, yb, b), q(wa, ya, a), q(wa, ya, a, 0.965), q(wb, yb, b, 0.965), WHITE); Q(q(wb, sheer(b), b, 0.965), q(wa, sheer(a), a, 0.965), q(wa, ya, a, 0.965), q(wb, yb, b, 0.965), NAVY); } s.quad([X - wa, sheer(a), Z(a)], [X - wb, sheer(b), Z(b)], [X + wb, sheer(b), Z(b)], [X + wa, sheer(a), Z(a)], lin('#7a3a2c'), { ro: 0.8 }); }
-    s.quad([X + half(0), -3, Z(0)], [X - half(0), -3, Z(0)], [X - half(0), dk + 1.1, Z(0)], [X + half(0), dk + 1.1, Z(0)], NAVY);
-    this.block(X - hw, -4, Z(0), X + hw, dk, Z(0.8)); this.block(X - hw * 0.72, -4, Z(0.8), X + hw * 0.72, dk, Z(0.92)); this.world.surface(X - hw * 0.75, Z(0.72), X + hw * 0.75, Z(0.97), dk, dk + 2.5, (x, z) => sheer((z - z0 + L / 2) / L), 0.5, { type: 'fixed', mat: 'metal' });
-    // gap in the rail for the gangway sits at t = 0.42
-    for (const m of [-1, 1]) for (const [a, b] of m < 0 ? [[0, 0.385], [0.455, 0.78]] : [[0, 0.78]]) this.block(X + m * hw - 0.12, dk, Z(a), X + m * hw + 0.12, dk + 1.1, Z(b)); this.block(X - hw, dk, Z(0) - 0.1, X + hw, dk + 1.1, Z(0) + 0.1);
-    // bridge at the stern
-    const hb = (x0, y0, a, x1, y1, b, c, o) => { s.box(X + x0, dk + y0, Z(a), X + x1, dk + y1, Z(b), c, o); };
-    hb(-5.2, 0, 0.05, 5.2, 3.2, 0.2, WHITE); hb(-4.6, 3.2, 0.06, 4.6, 6.2, 0.19, WHITE); hb(-4.2, 6.2, 0.07, 4.2, 9.2, 0.18, WHITE); hb(-6.4, 9.2, 0.10, 6.4, 11.8, 0.185, WHITE); hb(-6.5, 10.1, 0.0995, 6.5, 11.2, 0.1865, lin('#16222f'), { ro: 0.12 }); hb(-2, 11.8, 0.07, 2, 15.2, 0.12, ORG); hb(-2.05, 14, 0.069, 2.05, 14.7, 0.121, WHITE); s.bar([X, dk + 11.8, Z(0.16)], [X, dk + 18, Z(0.16)], 0.12, WHITE); s.bar([X - 2, dk + 16, Z(0.16)], [X + 2, dk + 16, Z(0.16)], 0.07, WHITE); s.ball([X, dk + 18.1, Z(0.16)], 0.25, [1.9, 0.1, 0.05], GLOW, 6);
-    for (const [y, k] of [[1.4, 5.24], [4.4, 4.64], [7.3, 4.24]]) for (let q = 0; q < 4; q++) for (const m of [-1, 1]) { const a = 0.075 + q * 0.028; s.box(X + m * k - 0.03, dk + y, Z(a), X + m * k + 0.03, dk + y + 0.8, Z(a) + 1.1, q % 3 ? [0.9, 0.62, 0.3] : lin('#16222f'), q % 3 ? GLOW : { ro: 0.12 }); }
-    this.block(X - 5.2, dk, Z(0.05), X + 5.2, dk + 3.2, Z(0.2)); this.block(X - 4.6, dk + 3.2, Z(0.06), X + 4.6, dk + 9.2, Z(0.19)); this.block(X - 6.4, dk + 9.2, Z(0.10), X + 6.4, dk + 11.8, Z(0.185)); this.block(X - 2, dk + 11.8, Z(0.07), X + 2, dk + 15.2, Z(0.12));
-    // containers with ribbed sides
-    const COL = ['#c8382e', '#2468b4', '#e08a1e', '#2f8f5b', '#d9d4c8', '#7a4aa8', '#1f9fb0'].map(lin), box = (x, y, z, col) => { s.box(x - 1.2, y, z - 3, x + 1.2, y + 2.55, z + 3, col, { ro: 0.55 }); for (let k = 0; k < 13; k++) for (const m of [-1, 1]) s.box(x + m * 1.2 - 0.05, y + 0.18, z - 2.8 + k * 0.45, x + m * 1.2 + 0.05, y + 2.4, z - 2.62 + k * 0.45, col.map((c) => c * 0.85), { ro: 0.6 }); this.block(x - 1.2, y, z - 3, x + 1.2, y + 2.55, z + 3); };
-    for (const [t, hs] of [[0.29, [2, 3, 1, 2]], [0.37, [1, 0, 0, 2]], [0.53, [1, 2, 3, 1]], [0.625, [3, 0, 1, 2]], [0.72, [1, 2, 1, 0]]]) hs.forEach((k, c) => { for (let q = 0; q < k; q++) box(X - 4 + c * 2.68, dk + q * 2.57, Z(t), COL[(this.rng() * 7) | 0]); });
-    this.chest(X, dk + 0.02, Z(0.455), Math.PI / 2); this.chest(X + 1.35, dk + 0.02, Z(0.37), 0); this.chest(X, sheer(0.87) + 0.02, Z(0.87), Math.PI); this.chest(X - 4, dk + 11.82, Z(0.15), 0);
-    // gangway down to the quay
-    const gz = Z(0.42), gl = X - hw - qx + 7, gh = this.h(qx - 7, gz), step = 16; for (let k = 0; k < step; k++) { const a = k / step, b = (k + 1) / step, y = (t) => gh + (dk - gh) * t + 0.05, x = (t) => qx - 7 + gl * t; s.quad([x(a), y(a), gz - 1.3], [x(a), y(a), gz + 1.3], [x(b), y(b), gz + 1.3], [x(b), y(b), gz - 1.3], k % 2 ? STEEL : STEEL.map((c) => c * 0.8), MET); for (const m of [-1.3, 1.3]) { s.bar([x(a), y(a), gz + m], [x(a), y(a) + 1.05, gz + m], 0.04, YEL); s.bar([x(a), y(a) + 1.05, gz + m], [x(b), y(b) + 1.05, gz + m], 0.045, YEL); } }
-    this.world.surface(qx - 7, gz - 1.4, X - hw + 0.4, gz + 1.4, gh - 1, dk + 0.2, (x) => gh + (dk - gh) * clamp((x - qx + 7) / gl, 0, 1) + 0.06, 0.4, { type: 'fixed', mat: 'metal' });
-    // quay wall
-    s.box(qx - 5, -3, z0 - 40, qx + 1.2, 1.9, z0 + 40, CONC, { ro: 0.9 }); this.block(qx - 5, -4, z0 - 40, qx + 1.2, 1.9, z0 + 40, 'stone'); for (let z = z0 - 38; z < z0 + 40; z += 6) { s.spun([qx + 0.5, 1.9, z], [[0, 0.22], [0.45, 0.2], [0.5, 0.34], [0.62, 0.34], [0.66, 0]], 8, DARK, MET); s.box(qx + 1.2, 0.2, z - 0.5, qx + 1.5, 1.7, z + 0.5, DARK); }
-    for (const [k, z] of [[0, z0 - 17], [1, z0 + 13]]) { // gantry cranes
-      const C = k ? BLUE : RED, x0 = qx - 4, x1 = qx + 0.4 - 0.9, H = 27, y = 1.9; for (const x of [x0 - 6, x1]) for (const d of [-5, 5]) { const g = x < qx - 5 ? this.h(x, z + d) : y; s.box(x - 0.45, g - 0.3, z + d - 0.45, x + 0.45, H, z + d + 0.45, C); this.block(x - 0.45, g, z + d - 0.45, x + 0.45, H, z + d + 0.45); s.box(x - 0.7, g, z + d - 1.4, x + 0.7, g + 0.9, z + d + 1.4, DARK); }
-      for (const h of [9, H - 0.6]) { for (const x of [x0 - 6, x1]) s.box(x - 0.4, h, z - 5, x + 0.4, h + 0.9, z + 5, C); for (const d of [-5, 5]) s.box(x0 - 6, h, z + d - 0.4, x1, h + 0.9, z + d + 0.4, C); } for (const d of [-5, 5]) { s.bar([x0 - 6, 10, z + d], [x1, H - 1, z + d], 0.2, C); }
-      for (const d of [-1.5, 1.5]) s.box(x0 - 16, H + 0.3, z + d - 0.35, X + 9, H + 1.6, z + d + 0.35, C); for (let x = x0 - 15; x < X + 9; x += 3) s.box(x - 0.12, H + 0.5, z - 1.5, x + 0.12, H + 0.8, z + 1.5, C);
-      s.bar([x1, H, z - 4], [x1 - 1, H + 13, z], 0.35, C); s.bar([x1, H, z + 4], [x1 - 1, H + 13, z], 0.35, C); s.bar([x1 - 1, H + 13, z], [X + 7, H + 1.6, z], 0.09, DARK); s.bar([x1 - 1, H + 13, z], [X - 3, H + 1.6, z], 0.09, DARK); s.bar([x1 - 1, H + 13, z], [x0 - 14, H + 1.6, z], 0.09, DARK); s.ball([x1 - 1, H + 13.3, z], 0.3, [1.9, 0.1, 0.05], GLOW, 6);
-      s.box(x0 - 12, H + 1.6, z - 2, x0 - 6, H + 4.4, z + 2, WHITE); const tx = X - 2 + k * 5; s.box(tx - 1.4, H - 2.4, z + 1.8, tx + 1.2, H + 0.2, z + 4, WHITE); s.box(tx - 1.45, H - 1.8, z + 1.75, tx - 0.4, H - 0.6, z + 4.05, lin('#16222f'), { ro: 0.1 }); for (const a of [-1, 1]) for (const b of [-2, 2]) s.bar([tx + a * 0.5, H + 0.3, z + b * 0.4], [tx + a, 17.8, z + b], 0.05, DARK); s.box(tx - 1.2, 17.3, z - 3, tx + 1.2, 17.9, z + 3, YEL); box(tx, 14.7, z, COL[k ? 0 : 6]);
-    }
-    this.keep(qx - 16, z0 - 40, X + 10, z0 + 40); this.ship = { x: X, z: z0, qx }; this.solid(s);
-  }
-
-  // ---------- lighthouse with a turning beam ----------
-  lighthouse() {
-    let a = 0.93, r = 320; while (r > 200 && this.h(Math.cos(a) * r, Math.sin(a) * r) < 2.3) r -= 1; r -= 5; const x = Math.cos(a) * r, z = Math.sin(a) * r, y = this.h(x, z), s = new Solid(), H = 27;
-    s.spun([x, y - 1.5, z], [[0, 6.2], [2, 6], [2.4, 5.6], [2.4, 0]], 24, CONC, { ro: 0.9 }); this.block(x - 4.6, y - 2, z - 4.6, x + 4.6, y + 0.9, z + 4.6, 'stone');
-    const rows = []; for (let k = 0; k <= 24; k++) rows.push([0.9 + (H - 0.9) * (k / 24), 3.3 - 1.25 * (k / 24) ** 0.8]); s.spun([x, y, z], rows, 24, (i) => (Math.floor(i / 4) % 2 ? RED : WHITE), { ro: 0.5 }); this.block(x - 2.2, y, z - 2.2, x + 2.2, y + H, z + 2.2, 'stone');
-    s.spun([x, y + H, z], [[-0.6, 2.1], [0, 3.1], [0.25, 3.1], [0.25, 0]], 24, DARK); this.block(x - 2.3, y + H - 0.2, z - 2.3, x + 2.3, y + H + 0.25, z + 2.3, 'stone'); for (let k = 0; k < 16; k++) { const q = k * 0.3927; s.bar([x + Math.cos(q) * 2.95, y + H + 0.2, z + Math.sin(q) * 2.95], [x + Math.cos(q) * 2.95, y + H + 1.3, z + Math.sin(q) * 2.95], 0.04, WHITE); } s.ring([x, y + H + 1.3, z], 2.95, 0.05, WHITE, {}, 'y', 32);
-    s.spun([x, y + H + 0.2, z], [[0, 1.3], [0.7, 1.3], [0.7, 1.2]], 12, WHITE); s.spun([x, y + H + 0.9, z], [[0, 0.5], [0.4, 0.8], [1.5, 0.8], [1.9, 0.5]], 12, [2.2, 1.7, 0.8], GLOW); for (let k = 0; k < 8; k++) { const q = k * 0.7854; s.bar([x + Math.cos(q) * 1.25, y + H + 0.8, z + Math.sin(q) * 1.25], [x + Math.cos(q) * 1.25, y + H + 3, z + Math.sin(q) * 1.25], 0.06, DARK); } s.spun([x, y + H + 3, z], [[-0.1, 1.6], [0.1, 1.55], [0.9, 1.0], [1.4, 0.3], [2.4, 0.04]], 16, RED, { ro: 0.4 });
-    for (const [h, q] of [[6, 0.4], [13, 2.4], [20, 0.4]]) { const R = 3.3 - 1.25 * (h / H) ** 0.8; s.box(x + Math.cos(q) * R - 0.4, y + h, z + Math.sin(q) * R - 0.4, x + Math.cos(q) * R + 0.4, y + h + 1.3, z + Math.sin(q) * R + 0.4, [1.0, 0.7, 0.35], GLOW); }
-    this.chest(x + 4, y + 0.92, z - 3.4, 0.6); this.keep(x - 8, z - 8, x + 8, z + 8); this.light = { x, y: y + H + 2.1, z }; this.solid(s);
-    const n = 24, p = [], ix = [], u = []; for (const d of [1, -1]) for (let k = 0; k <= n; k++) { const q = (k / n) * 6.28318; p.push(d * 1.0, Math.cos(q) * 0.5, Math.sin(q) * 0.5, d * 110, Math.cos(q) * 8, Math.sin(q) * 8); u.push(0, 0, 1, 0); if (k < n) { const b = p.length / 3 - 2; ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
-    this.beam = this.shine(g, custom('varying vec2 vU; varying vec3 vW; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', 'varying vec2 vU; varying vec3 vW; void main() { float f = pow(1. - vU.x, 1.8) * .10; f *= smoothstep(2., 14., length(cameraPosition - vW)); gl_FragColor = vec4(vec3(2.2, 1.8, 1.1) * f, 0.); }', {}, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
-  }
-
-  // ---------- wind turbines on the hilltops ----------
-  turbines() {
-    const s = new Solid(), I = this.land.isl, near = [[-250, 150], [-206, 194], [96, -72], [180, -22], [-215, -120], [250, 10], [70, 128 + 34], [-20, 165]]; this.wind = [];
-    for (const [cx, cz] of near) { let best = null; for (let a = -12; a <= 12; a += 3) for (let b = -12; b <= 12; b += 3) { const x = cx + a, z = cz + b, y = this.h(x, z); if (y < 5 || this.towns.avoid.some((q) => x > q.x0 - 2 && x < q.x1 + 2 && z > q.z0 - 2 && z < q.z1 + 2) || I.pads.some((p) => Math.abs(x - p.x) < p.hx + 5 && Math.abs(z - p.z) < p.hz + 5) || I.roadD[Math.round((z + I.H) / I.S) * I.V + Math.round((x + I.H) / I.S)] < 5) continue; if (!best || y > best[1]) best = [x, y, z]; } if (!best || this.wind.length > 5) continue; const [x, y, z] = best, H = 25; s.spun([x, y - 1, z], [[0, 1.05], [1.2, 1.0], [H + 1, 0.55]], 14, WHITE, { ro: 0.4 }); s.box(x - 0.75, y + H - 0.1, z - 1.8, x + 0.75, y + H + 1.4, z + 2.6, WHITE); s.box(x - 0.77, y + H + 0.9, z - 1.8, x + 0.77, y + H + 1.15, z + 2.62, RED); s.ball([x, y + H + 1.7, z + 2], 0.18, [1.9, 0.1, 0.05], GLOW, 5); this.block(x - 0.8, y - 1, z - 0.8, x + 0.8, y + H, z + 0.8); this.keep(x - 3, z - 3, x + 3, z + 3); this.wind.push({ x, y: y + H + 0.65, z: z - 2.2, a: this.rng() * 6, v: 0.8 + this.rng() * 0.5 }); }
-    this.solid(s); const b = new Solid(); b.ball([0, 0, 0.1], [0.7, 0.7, 0.9], WHITE, { ro: 0.4 }, 12); for (let k = 0; k < 3; k++) { const a = k * 2.0944, C = Math.cos(a), S = Math.sin(a), q = (l, w, d) => [C * l - S * w, S * l + C * w, d]; const st = [[0.5, 0.22, 0.2], [2.4, 0.75, 0.12], [7, 0.5, 0.05], [12.4, 0.2, 0.0], [12.9, 0.02, 0]]; for (let i = 0; i < 4; i++) { const [l0, w0, d0] = st[i], [l1, w1, d1] = st[i + 1], col = i === 3 ? RED : WHITE; b.quad(q(l0, -w0 * 0.3, d0), q(l1, -w1 * 0.3, d1), q(l1, w1 * 0.7, -d1), q(l0, w0 * 0.7, -d0), col, { ro: 0.4 }); b.quad(q(l0, w0 * 0.7, -d0 - 0.03), q(l1, w1 * 0.7, -d1 - 0.03), q(l1, -w1 * 0.3, d1 - 0.1), q(l0, -w0 * 0.3, d0 - 0.16), col, { ro: 0.4 }); } } this.pb = this.pool(b, 8);
-  }
-
-  // ---------- an airship circling the towers ----------
-  airship() {
-    const s = new Solid(), seg = 24, rows = []; for (let k = 0; k <= 26; k++) { const t = k / 26, r = 4.6 * Math.sin(Math.PI * t ** 0.86) ** 0.62; rows.push([-15 + 30 * t, Math.max(r, 0.02)]); }
-    s.T = ([x, y, z]) => [x, z, -y]; s.spun([0, 0, 0], rows, seg, (i, k) => (i > 22 || i < 3 ? YEL : Math.floor(k / 3) % 2 ? BLUE : WHITE), { ro: 0.35 }); s.T = null;
-    for (const [a, c] of [[0, RED], [1.5708, RED], [3.1416, RED], [4.7124, RED]]) { const C = Math.cos(a), S = Math.sin(a), q = (r, z) => [C * r, S * r, z]; s.quad(q(1.4, 14), q(6, 15.6), q(6, 11.4), q(3.2, 8), c, { ro: 0.4 }); }
-    s.box(-1.1, -6.3, -4, 1.1, -4.4, 3.4, DARK); s.box(-1.14, -5.7, -3.8, 1.14, -5.0, 3.0, [1.0, 0.75, 0.4], GLOW); for (const m of [-1, 1]) { s.box(m * 4.42 - 0.06, -1.3, -6, m * 4.42 + 0.06, 1.3, 6, DARK); for (let k = 0; k < 10; k++) s.box(m * 4.5 - 0.05, -0.9, -5.6 + k * 1.15, m * 4.5 + 0.05, 0.9, -4.7 + k * 1.15, NEON[k % 5], GLOW); s.bar([m * 1.1, -5.4, 1], [m * 2.4, -5.4, 1], 0.12, STEEL); s.ball([m * 2.6, -5.4, 1], [0.5, 0.5, 1.1], STEEL, MET, 10); }
-    this.pair = this.pool(s);
-  }
-
-  // ---------- masts on the skyscrapers ----------
-  tops() {
-    const s = new Solid(); let n = 0; const T = [...(this.towns.towers || [])].sort((a, b) => b.y1 - a.y1);
-    for (const t of T) { const y = t.y1; 
-      const mh = n ? 9 : 15, mx = t.x1 - 3, mz = t.z0 + 3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { s.bar([mx + a, y, mz + b], [mx + a * 0.2, y + mh, mz + b * 0.2], 0.09, n ? WHITE : RED); for (let h = 0; h < 6; h++) { const k = 1 - h * 0.133, k2 = 1 - (h + 1) * 0.133; s.bar([mx + a * k, y + (mh * h) / 6, mz + b * k], [mx - b * k2, y + (mh * (h + 1)) / 6, mz + a * k2], 0.05, h % 2 ? WHITE : RED); } } s.bar([mx, y + mh, mz], [mx, y + mh + 4, mz], 0.06, WHITE); s.ball([mx, y + mh + 4, mz], 0.3, [2, 0.1, 0.05], GLOW, 6); this.block(mx - 0.6, y, mz - 0.6, mx + 0.6, y + mh, mz + 0.6);
-      n++; }
-    if (n) this.solid(s);
-  }
-
-  // ---------- the rift crater: a hanging crystal, drifting rocks, a pillar of light ----------
-  rift() {
-    const s = new Solid(), g = new Solid(), rng = this.rng, y = this.h(RIFT.x, RIFT.z), V = [0.42, 0.16, 1.25], P = [0.95, 0.2, 1.1]; this.gemY = y + 24;
-    g.gem([0, -8, 0], [0, 1, 0], 17, 3.3, V, { ...GLOW, both: 1 }); for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.gem([Math.cos(a) * 1.5, -3, Math.sin(a) * 1.5], [Math.cos(a) * 0.9, 1, Math.sin(a) * 0.9], 7, 1.0, P, { ...GLOW, both: 1 }); } this.pg = this.pool(g, 1, false);
-    for (let k = 0; k < 26; k++) { const a = rng() * 6.283, d = 7 + rng() * 21, x = RIFT.x + Math.cos(a) * d, z = RIFT.z + Math.sin(a) * d, q = this.h(x, z), n = 1 + (rng() * 3 | 0); for (let j = 0; j < n; j++) { const l = 1.2 + rng() * (d < 14 ? 2.2 : 4.4), t = rng() * 6.283; s.gem([x + rng() - 0.5, q - 0.5, z + rng() - 0.5], [Math.cos(t) * 0.55, 1, Math.sin(t) * 0.55], l, l * 0.15, j % 2 ? P : V, GLOW); } if (n > 1) this.block(x - 0.5, q - 1, z - 0.5, x + 0.5, q + 1.6, z + 0.5, 'stone'); }
-    this.solid(s); const r = new Solid(); r.ball([0, 0, 0], [1.6, 1.1, 1.4], lin('#54495f'), { rough: 0.5, ro: 0.9 }, 9); r.gem([0, 0.6, 0], [0.2, 1, 0.1], 1.6, 0.26, P, GLOW); this.pr = this.pool(r, 14);
-    const cy = new THREE.CylinderGeometry(3.2, 5.5, 240, 24, 1, true).translate(0, 120, 0); this.pillar = this.shine(cy, custom('varying vec2 vU; varying vec3 vN, vW; void main() { vU = uv; vN = normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', 'varying vec2 vU; varying vec3 vN, vW; uniform sampler2D uNoise; void main() { vec3 V = normalize(cameraPosition - vW); float e = pow(abs(dot(normalize(vec3(vN.x, 0., vN.z)), normalize(vec3(V.x, .0001, V.z)))), 2.); float n = texture2D(uNoise, vec2(vU.x * 2. + uTime * .03, vU.y * 1.6 - uTime * .12)).r; float f = e * (1. - vU.y) * (.25 + n * .8) * .55 * smoothstep(1., 16., length(cameraPosition.xz - vW.xz)); gl_FragColor = vec4(vec3(.75, .3, 2.1) * f, 0.); }', { uNoise: { value: A.tex.noise } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
-    this.pillar.matrix.copy(mv(RIFT.x, y, RIFT.z)); this.pillar.matrixWorld.copy(this.pillar.matrix); this.chest(RIFT.x + 9, this.h(RIFT.x + 9, RIFT.z + 3), RIFT.z + 3, 1); this.chest(RIFT.x - 8, this.h(RIFT.x - 8, RIFT.z - 5), RIFT.z - 5, 4);
-  }
-
-  // ---------- a waterfall off the bluff into the lake ----------
-  falls() {
-    const L = this.land.isl.lake, dx = L.x + 16 - FALLS.x, dz = L.z - 4 - FALLS.z, l = Math.hypot(dx, dz), fx = dx / l, fz = dz / l, P = []; let last = 0;
-    let e = 8; while (e < 50 && this.h(FALLS.x + fx * (e + 2), FALLS.z + fz * (e + 2)) > this.h(FALLS.x + fx * 8, FALLS.z + fz * 8) - 4) e += 0.5;
-    const yTop = this.h(FALLS.x + fx * e, FALLS.z + fz * e); let y = yTop + 0.25, far = 0;
-    for (let q = e - 9; q < l + 6; q += 0.6) { const x = FALLS.x + fx * q, z = FALLS.z + fz * q, g = Math.max(-0.02, this.h(x, z), this.h(x - fz * 2, z + fx * 2) - 0.3, this.h(x + fz * 2, z - fx * 2) - 0.3) + 0.22; if (q > e) { const d = q - e, arc = yTop + 0.3 - 0.42 * d * d; y = Math.max(g, arc); } else y = g; if (last && last - y > 0.8) { const n = Math.ceil((last - y) / 0.8); for (let k = 1; k < n; k++) P.push([x, last + ((y - last) * k) / n, z]); } P.push([x, y, z]); last = y; if (!far && y < 0.6) { far = q; this.splash = [x, 0.2, z]; } if (y < 0.25 && q > far + 5) break; }
-    const pos = [], uv = [], ix = [], sp = P.map((p, i) => { const a = P[Math.max(0, i - 3)], b = P[Math.min(P.length - 1, i + 3)]; return Math.min(1, Math.abs(a[1] - b[1]) / (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + 0.01)); }), st = []; let run = 0; P.forEach((p, i) => { if (i) run += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1], p[2] - P[i - 1][2]); for (let k = 0; k <= 8; k++) { const w = (k / 8 - 0.5) * (6.5 + run * 0.05), b = Math.cos((k / 8 - 0.5) * 3) * 0.35; const o = b + sp[i] * 1.3; pos.push(p[0] - fz * w + fx * o, p[1] + b * 0.3 + 0.12, p[2] + fx * w + fz * o); uv.push(k / 8, run); st.push(sp[i]); if (i && k < 8) { const a = i * 9 + k; ix.push(a - 9, a, a - 8, a - 8, a, a + 1); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('st', new THREE.Float32BufferAttribute(st, 1)); g.setIndex(ix); this.fallLen = run; this.path = P;
-    this.shine(g, custom('attribute float st; varying float vS; varying vec2 vU; varying vec3 vW; void main() { vS = st; vU = uv; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', 'varying float vS; varying vec2 vU; varying vec3 vW; uniform sampler2D uNoise; void main() { float x = vU.x * 1.3, y = vU.y; float a = texture2D(uNoise, vec2(x * .9, y * .035 - uTime * .42)).r, b = texture2D(uNoise, vec2(x * 2.3 + .3, y * .08 - uTime * .75)).g, c = texture2D(uNoise, vec2(x * .5, y * .012 - uTime * .16)).b; float f = smoothstep(.30, .68, a * .55 + b * .45 + (c - .5) * .3); float e = smoothstep(0., .12, vU.x + (b - .5) * .10) * smoothstep(1., .88, vU.x + (a - .5) * .10); float st = vS; vec3 w = mix(vec3(.10, .42, .50), vec3(1.), clamp(f * (.30 + st) + st * .30, 0., 1.)); vec3 l = uSkyC * .55 + uSunC * .26 * sunShadow(vW + vec3(0., .3, 0.), vec3(0., 1., 0.)); gl_FragColor = vec4(tone(haze(w * l, vW)), e * mix(.72, .95, f)); }', { uNoise: { value: A.tex.noise } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    for (let i = 0; i < P.length; i += 4) this.keep(P[i][0] - 7, P[i][2] - 7, P[i][0] + 7, P[i][2] + 7);
-    for (let q = 0; q < 26; q += 6) this.keep(this.splash[0] + fx * q - 6 - q * 0.3, this.splash[2] + fz * q - 6 - q * 0.3, this.splash[0] + fx * q + 6 + q * 0.3, this.splash[2] + fz * q + 6 + q * 0.3);
-    this.fallTop = [FALLS.x + fx * e, yTop, FALLS.z + fz * e];
-  }
-
-  // ---------- Frostcrown Keep: a great tower, pointed roofs, banners ----------
-  castle() {
-    const p = PLACES.find((q) => q.id === 'castle'), y = p.lv * 3.8, X = p.x - 50, Z = p.z - 45, s = new Solid(), ST = lin('#8f8a82'), S2 = lin('#a39d92'), RF = lin('#27446e'), O = { ro: 0.9 };
-    const cone = (x, z, h, R, H) => { s.spun([x, h, z], [[-0.3, R * 0.93], [0, R], [H * 0.12, R * 0.80], [H * 0.55, R * 0.36], [H, 0.05]], 20, (i, k) => RF.map((v) => v * (k % 2 ? 1 : 0.86)), { ro: 0.7 }); s.bar([x, h + H - 0.2, z], [x, h + H + 3.4, z], 0.07, YEL, MET); s.quad([x, h + H + 3.3, z], [x + 2.6, h + H + 2.9, z + 0.4], [x + 2.6, h + H + 2.0, z + 0.4], [x, h + H + 1.6, z], RED); s.ball([x, h + H + 3.5, z], 0.16, YEL, MET, 6); };
-    for (const [a, b] of [[5, 5], [85, 5], [5, 75], [85, 75]]) { const x = X + a + 5, z = Z + b + 5; for (const [q, w] of [[-4.6, -4.6], [4.6, -4.6], [4.6, 4.6], [-4.6, 4.6]]) s.box(x + q - 0.35, y + 11.4, z + w - 0.35, x + q + 0.35, y + 15.6, z + w + 0.35, ST, O); cone(x, z, y + 15.6, 7.6, 11); }
-    const kx = X + 50, kz = Z + 17.5, b = y + 7.6; // the great tower on the keep
-    const rows = []; for (let k = 0; k <= 18; k++) rows.push([k * 1.5, k > 16 ? 5.1 : 4.2]); s.spun([kx, b, kz], rows, 20, (i, k) => ((i * 7 + k * 3) % 5 < 2 ? S2 : ST), O); this.block(kx - 3.2, b, kz - 3.2, kx + 3.2, b + 27, kz + 3.2, 'stone'); for (let k = 0; k < 10; k++) { const a = k * 0.6283; s.T = ([q, w, e]) => [kx + Math.cos(a) * q - Math.sin(a) * e, b + w, kz + Math.sin(a) * q + Math.cos(a) * e]; s.box(4.7, 27, -0.6, 5.2, 28.3, 0.6, S2, O); if (k % 2) for (const h of [7, 14, 21]) { s.box(4.1, h, -0.45, 4.3, h + 2.2, 0.45, [1.2, 0.72, 0.28], GLOW); s.box(4.05, h - 0.2, -0.65, 4.4, h, 0.65, S2, O); } } s.T = null; cone(kx, kz, b + 27, 4.6, 14);
-    for (const d of [-12, -6, 6, 12]) { const x = X + 50 + d, z = Z + 85.3; s.quad([x - 0.9, y + 3.5, z], [x + 0.9, y + 3.5, z], [x + 0.9, y + 0.8, z], [x - 0.9, y + 0.8, z], d % 12 ? RED : RF); s.tri([x - 0.9, y + 0.8, z], [x + 0.9, y + 0.8, z], [x, y + 0.2, z], d % 12 ? RED : RF); }
-    this.solid(s);
-  }
-
-  fountain() {
-    const f = this.towns.fountain; if (!f) return; const s = new Solid(), P = [f.x, f.y, f.z], ST = lin('#d9d2c4'), WA = lin('#2fb6c9'), O = { ro: 0.8 };
-    s.spun(P, [[0.02, 6.1], [0.04, 0]], 40, lin('#b9b0a2'), O); s.spun(P, [[0, 4.4], [0.55, 4.3], [0.62, 4.45], [0.72, 4.45], [0.72, 3.9], [0.3, 3.9]], 40, ST, O); s.spun(P, [[0.5, 3.92], [0.5, 0]], 40, WA, { ro: 0.05 });
-    s.spun(P, [[0.3, 1.1], [0.9, 0.6], [1.9, 0.42], [2.0, 1.9], [2.2, 2.1], [2.25, 1.9], [2.12, 1.8]], 28, ST, O); s.spun(P, [[2.14, 1.82], [2.14, 0]], 28, WA, { ro: 0.05 }); s.spun(P, [[2.1, 0.3], [3.2, 0.24], [3.3, 0.9], [3.45, 0.95], [3.45, 0]], 20, ST, O);
-    s.T = null; s.gem([f.x, f.y + 3.4, f.z], [0, 1, 0], 2.2, 0.42, [0.3, 1.1, 1.8], { ...GLOW, both: 1 }); this.solid(s); this.fo = f;
-    this.block(f.x - 4, f.y - 0.5, f.z - 2.2, f.x + 4, f.y + 0.7, f.z + 2.2, 'stone'); this.block(f.x - 2.2, f.y - 0.5, f.z - 4, f.x + 2.2, f.y + 0.7, f.z + 4, 'stone'); this.block(f.x - 3.2, f.y - 0.5, f.z - 3.2, f.x + 3.2, f.y + 0.7, f.z + 3.2, 'stone'); this.block(f.x - 0.8, f.y, f.z - 0.8, f.x + 0.8, f.y + 3.4, f.z + 0.8, 'stone');
-    this.towns.pads = [[f.x - 5.5, f.z - 12.5], ...(this.towns.towers || []).filter((t) => t.y1 - t.y0 > 30).map((t) => [t.x0 + 2.4, t.z0 + 2.4, t.y1 + 0.02])];
-  }
-
-  // ---------- launch pads: step on one and it throws you into the sky ----------
-  launchers() {
-    const s = new Solid(), C = this.towns.pads || [], at = [[RIFT.x, RIFT.z], [-3, 208.5], [205, 100], [-135, -148], [10, -196], [-160, 62], [150, -120], [118, 200], ...C];
-    for (const [x, z, y0] of at) { const y = y0 ?? Math.max(this.h(x, z), this.world.groundAt(x, z, this.h(x, z) + 0.6, 0.1)); s.spun([x, y - 0.15, z], [[0, 1.75], [0.3, 1.7], [0.36, 1.5], [0.36, 1.25]], 28, DARK, { ro: 0.4 }); s.spun([x, y - 0.15, z], [[0.30, 1.26], [0.30, 0]], 28, [0.05, 0.25, 0.5], GLOW); s.ring([x, y + 0.2, z], 1.38, 0.07, NEON[1], GLOW, 'y', 32); for (let k = 0; k < 3; k++) { const a = k * 2.0944, p = (r, b) => [x + Math.cos(a + b) * r, y + 0.19, z + Math.sin(a + b) * r]; s.tri(p(1.15, 0), p(0.45, 0.6), p(0.45, -0.6), [0.3, 1.7, 2.1], GLOW); } this.pads.push({ x, y, z }); this.keep(x - 3, z - 3, x + 3, z + 3); }
-    this.solid(s);
-  }
 
   launch(a) { for (const p of this.pads) { const dx = a.pos.x - p.x, dz = a.pos.z - p.z; if (dx * dx + dz * dz < 2.2 && Math.abs(a.pos.y - p.y) < 1) return p; } return null; }
 
@@ -232,3 +54,4 @@ export class Landmarks {
 
   dispose() { for (const m of this.roots) { m.parent?.remove(m); m.geometry.dispose(); } for (const p of this.pools) { p.mesh?.parent?.remove(p.mesh); p.twin?.parent?.remove(p.twin); p.geo.dispose(); } }
 }
+Object.assign(Landmarks.prototype, Park, Coast, Sights);
