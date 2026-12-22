@@ -61,7 +61,7 @@ export class Hud {
   }
   elim(a) { const e = this.e.elim; e.innerHTML = `Eliminated <b>${esc(a.name)}</b><span>${this.M.me.kills}</span>`; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   hurt(d, from) { if (from) this.dirL.push({ x: from.x, z: from.z, t: 1.3, e: this.e.dirs.appendChild($('<i></i>')) }); if (this.dirL.length > 6) this.dirL.shift().e.remove(); }
-  target(o) { this.tg = o; this.tgT = 1.6; }
+  target(o) { this.tg = o; this.tgT = 1.1; }
 
   damage(a, d, head, sh) {
     const e = this.e.mark; e.className = ''; void e.offsetWidth; e.className = `on${head ? ' head' : ''}${a.hp <= 0 ? ' kill' : ''}`;
@@ -148,7 +148,7 @@ export class Hud {
     if (pr >= 0) { E.rg.style.strokeDashoffset = 264 * (1 - pr); const T = me.healT >= 0 && HEALS[me.item?.id] ? HEALS[me.item.id].time : d ? d.reload : 1; E.ring.lastElementChild.textContent = ((1 - pr) * T).toFixed(1); }
     // what can be used
     const n = M.player.near, P = this.app.input;
-    const us = !me.alive ? '' : me.mode === 'bus' ? (M.doors ? `${this.key('jump', 'A')} Jump` : '') : me.mode === 'dive' ? `${this.key('jump', 'A')} Open parachute` : me.mode === 'glide' ? `${this.key('jump', 'A')} Cut parachute` : me.mode === 'car' ? `${this.key('use', 'X')} Get out` : n ? n.item ? `${this.key('use', 'X')}<img alt="" src="${itemIcon(n.item.it)}"><span style="color:${RARITY[itemTier(n.item.it)].color}">${itemName(n.item.it)}<small>${RARITY[itemTier(n.item.it)].name}${n.item.it.n > 1 ? ` ×${n.item.it.n}` : ''}${n.item.it.kind === 'gun' && !me.slots.includes(null) ? ' · swaps held item' : ''}</small></span>` : n.box ? `${this.key('use', 'X')} Open ${n.box.kind === 'chest' ? 'chest' : n.box.kind === 'supply' ? 'supply drop' : 'ammo box'}` : `${this.key('use', 'X')} ${n.car.boat ? `Ride ${n.car.name}` : 'Drive'}` : '';
+    const us = !me.alive ? '' : me.mode === 'bus' ? (M.doors ? `${this.key('jump', 'A')} Jump` : '') : me.mode === 'dive' ? `${this.key('jump', 'A')} Open parachute` : me.mode === 'glide' ? `${this.key('jump', 'A')} Cut parachute` : me.mode === 'car' ? `${this.key('use', 'X')} Get out` : n && !me.aiming ? n.item ? `${this.key('use', 'X')}<img alt="" src="${itemIcon(n.item.it)}"><span style="color:${RARITY[itemTier(n.item.it)].color}">${itemName(n.item.it)}<small>${RARITY[itemTier(n.item.it)].name}${n.item.it.n > 1 ? ` ×${n.item.it.n}` : ''}${n.item.it.kind === 'gun' && !me.slots.includes(null) ? ' · swaps held item' : ''}</small></span>` : n.box ? `${this.key('use', 'X')} Open ${n.box.kind === 'chest' ? 'chest' : n.box.kind === 'supply' ? 'supply drop' : 'ammo box'}` : `${this.key('use', 'X')} ${n.car.boat ? `Ride ${n.car.name}` : 'Drive'}` : '';
     this.set('use', us, (v) => { E.use.innerHTML = v; E.use.hidden = !v; E.use.className = n && me.mode === 'ground' ? '' : 'low'; });
     this.set('mode', me.mode, (v) => { this.root.dataset.mode = v; });
     this.set('spd', me.car ? Math.round(Math.abs(me.car.sp) * 2.24) : '', (v) => { E.speed.innerHTML = v === '' ? '' : `${v}<small>mph</small><div><i style="width:${clamp((me.car.hp / me.car.top) * 100, 0, 100)}%"></i></div><div class="nit"><i></i></div><em>${this.key('sprint', 'B')} Boost ${this.key('crouch', 'LB')} Hop ${this.key('jump', 'A')} Drift</em>`; });

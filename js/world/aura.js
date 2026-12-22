@@ -1,4 +1,4 @@
-// What gives the island its presence: Skyhold hanging over the city with its turning rings, giant weapon holograms,
+// What gives the island its presence: Skyhold hanging over the city,
 // lit screens on the towers, and whatever drifts through the air in each region.
 import * as THREE from 'three';
 import { material, custom, Pool } from '../core/gfx.js';
@@ -30,7 +30,7 @@ export class Aura {
   constructor(gfx, land, world, towns) {
     this.gfx = gfx; this.land = land; this.world = world; this.towns = towns; this.roots = []; this.pools = []; this.t = 0; this.rng = makeRng(77); this.U = { uNoise: { value: A.tex.noise } };
     this.mat = material('prop', { MERGED: 1, VIVID: 1, PRIM: '.2' }, this.U, { side: THREE.DoubleSide }); this.mov = material('prop', { VIVID: 1, PRIM: '.2' }, this.U, { side: THREE.DoubleSide });
-    this.skyhold(); this.holograms(); this.screens(); this.air();
+    this.skyhold(); this.screens(); this.air();
   }
 
   put(g, mat, scene = this.gfx.over) { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); this.roots.push(m); return m; }
@@ -54,9 +54,7 @@ export class Aura {
     for (let k = 0; k < 5; k++) { const h = r * (0.96 - k * 0.012), w = r * Math.cos((k - 2) * 0.55) * 0.86, u = Math.sin((k - 2) * 0.55) * h * 0.9; void w; const hw = Math.sqrt(Math.max(4, r * r * 0.86 - u * u)); this.block(x - hw, y - 3, z + u - 6.2, x + hw, y, z + u + 6.2); }
     this.put(s.geo(), this.mat, this.gfx.scene);
     for (const [a, d] of [[0.2, 8.5], [2.3, 8.5], [4.4, 8.5]]) this.towns.chests.push({ x: x + Math.cos(a) * d, y, z: z + Math.sin(a) * d, rot: -a });
-    // three rings turning around it, the core above it, loose rocks
-    const ring = (R, c, w, gaps) => { const q = new Solid(), n = 72; for (let i = 0; i < n; i++) { if (i % (n / gaps) < 2) continue; const a = (i / n) * 6.28318, b = ((i + 0.94) / n) * 6.28318, P = (t, e, h) => [Math.cos(t) * e, h, Math.sin(t) * e], D = lin('#2a3140'); for (const [e0, e1, h, col, o] of [[R, R + w, 0.7, D, { me: 1, ro: 0.35 }], [R + w * 0.34, R + w * 0.66, 0.84, c, GLOW]]) { q.quad(P(a, e0, h), P(a, e1, h), P(b, e1, h), P(b, e0, h), col, o); q.quad(P(a, e0, -h), P(b, e0, -h), P(b, e1, -h), P(a, e1, -h), col, o); if (o !== GLOW) { q.quad(P(a, e1, -h), P(b, e1, -h), P(b, e1, h), P(a, e1, h), col, o); q.quad(P(a, e0, -h), P(a, e0, h), P(b, e0, h), P(b, e0, -h), i % 3 ? col : c, i % 3 ? o : GLOW); } } } return this.pool(q); };
-    this.r1 = ring(36, CYAN, 3.2, 6); this.r2 = ring(43, GOLD, 2.4, 4); this.r3 = ring(50, PINK, 1.8, 8);
+    // the core above it, loose rocks
     const g = new Solid(); g.gem([0, -5.2, 0], [0, 1, 0], 10.4, 2.1, [0.5, 1.5, 2.3], { ...GLOW, both: 1 }); g.ring([0, 0, 0], 4.2, 0.16, GOLD, GLOW, 'y', 40); this.core = this.pool(g);
     const b = new Solid(); b.ball([0, 0, 0], [1.5, 1.0, 1.3], R2, { ro: 0.95 }, 9); b.gem([0, -0.4, 0], [0.1, -1, 0.2], 1.7, 0.25, CYAN, GLOW); this.rocks = this.pool(b, 12);
     const beam = new THREE.CylinderGeometry(1.8, 2.8, 230, 24, 1, true).translate(0, 115, 0); const m = this.put(beam, this.light([0.35, 1.25, 2.2], 'void main() { vec3 V = normalize(cameraPosition - vW); float e = pow(abs(dot(normalize(vec3(vN.x, 0., vN.z)), normalize(vec3(V.x, .0001, V.z)))), 2.), n = texture2D(uNoise, vec2(vU.x * 2. + uTime * .05, vU.y * 2.4 - uTime * .22)).r; gl_FragColor = vec4(uC * e * pow(1. - vU.y, 1.4) * (.3 + n) * .75 * smoothstep(2., 14., length(cameraPosition.xz - vW.xz)), 0.); }')); m.matrixWorld.copy(m.matrix.copy(mv(x, y + 9, z)));
@@ -73,18 +71,6 @@ export class Aura {
   }
 
   block(x0, y0, z0, x1, y1, z1) { this.world.box(x0, y0, z0, x1, y1, z1, { type: 'fixed', mat: 'stone' }); }
-
-  // ---------- weapon holograms over the towns ----------
-  holograms() {
-    this.holo = []; const F = this.towns.fountain, H = (x, z) => this.land.heightAt(x, z), at = [[F ? F.x : 10, F ? F.y + 25 : H(10, 10) + 24, F ? F.z : 10, 'ar_h', [2.3, 1.25, 0.22], 19], ...[['gas', 'rocket', [2.2, 0.5, 0.18], 25], ['harbor', 'sniper', [0.25, 1.1, 2.3], 32], ['suburb', 'shotgun_h', [1.5, 0.35, 2.3], 25], ['yard', 'lmg', [2.2, 0.9, 0.2], 27], ['cove', 'smg_h', [2.2, 0.3, 1.3], 30]].map(([id, w, c, h]) => { const p = PLACES.find((q) => q.id === id); return [p.x, H(p.x, p.z) + h, p.z, w, c, 17]; })];
-    const frag = 'void main() { vec3 V = normalize(cameraPosition - vW); float f = 1. - abs(dot(normalize(vN), V)); float l = .55 + .45 * smoothstep(.35, .65, abs(fract(vW.y * 2.2 - uTime * .7) - .5) * 2.); float sw = exp(-pow((fract(uTime * .22) * 2.4 - 1.2 - vP.z) * 5., 2.)); float g = step(.04, fract(sin(floor(uTime * 14.) * 12.9 + floor(vW.y * 3.)) * 437.5)); float k = smoothstep(420., 200., length(cameraPosition - vW)); gl_FragColor = vec4(tone(uC * (.16 + pow(f, 1.6) * 1.1 + sw * .5) * l * mix(.7, 1., g)) * k, .62 * k); }';
-    const cone = 'void main() { vec3 V = normalize(cameraPosition - vW); float e = pow(abs(dot(normalize(vN), V)), 1.5); gl_FragColor = vec4(uC * e * pow(1. - vU.y, 1.6) * .16, 0.); }';
-    for (const [x, y, z, w, c, k] of at) {
-      const n = A.guns[w] ? w : w.replace('_h', ''), g = (A.guns[`${n}_1`] || A.guns[n]).clone(), box = (g.computeBoundingBox(), g.boundingBox), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-      g.translate(-mid.x, -mid.y, -mid.z); this.holo.push({ m: this.put(g, this.light(c, frag, { depthWrite: true, side: THREE.FrontSide, blendDst: THREE.OneMinusSrcAlphaFactor })), x, y, z, k: k / size.z, c });
-      const q = this.put(new THREE.CylinderGeometry(6, 0.6, 17, 24, 1, true), this.light(c, cone)); q.matrixWorld.copy(q.matrix.copy(mv(x, y - 11, z)));
-    }
-  }
 
   // ---------- big lit screens on the towers, playing the island's own adverts ----------
   screens() {
@@ -118,17 +104,15 @@ export class Aura {
     const t = (this.t += dt), { x, y, z } = SKY, c = cam.position, f = this.gfx.frustum, sp = (this._s ||= new THREE.Sphere(new THREE.Vector3(), 1)), seen = (a, b, d, r) => (sp.center.set(a, b, d), (sp.radius = r), f.intersectsSphere(sp));
     for (const p of this.pools) p.begin();
     if (seen(x, y, z, 62)) {
-      this.r1.add(mul(mv(x, y - 3, z), rx(0.20 + Math.sin(t * 0.2) * 0.05), ry(t * 0.16))); this.r2.add(mul(mv(x, y - 3, z), rz(0.34), rx(-0.18), ry(-t * 0.11))); this.r3.add(mul(mv(x, y - 3, z), rz(-0.30 + Math.sin(t * 0.13) * 0.06), rx(0.32), ry(t * 0.075)));
       this.core.add(mul(mv(x, y + 9 + Math.sin(t * 0.9) * 0.4, z), ry(t * 0.5)));
       for (let k = 0; k < 12; k++) { const a = k * 0.5236 + t * 0.04 * (1 + (k % 3) * 0.4), R = 28 + (k % 4) * 4, s = 0.7 + (k % 5) * 0.35; this.rocks.add(mul(mv(x + Math.cos(a) * R, y - 9 + ((k * 5) % 13) + Math.sin(t * 0.6 + k) * 0.9, z + Math.sin(a) * R), ry(t * 0.2 + k), rx(k), M4().makeScale(s, s, s))); }
       fx.quad(x, y + 9, z, 17 + Math.sin(t * 2), 0, 0.25, 0.8, 1.4, 0.42); fx.quad(x, y - 12, z, 24, 0, 0.12, 0.45, 0.8, 0.22);
     }
     for (const p of this.pools) p.end();
-    for (const h of this.holo) { const m = h.m; if (!(m.visible = Math.hypot(h.x - c.x, h.z - c.z) < 420 && seen(h.x, h.y, h.z, 12))) continue; m.matrixWorld.copy(m.matrix.copy(mul(mv(h.x, h.y + Math.sin(t * 0.8 + h.x) * 0.5, h.z), ry(t * 0.35 + h.z), rx(-0.12), M4().makeScale(h.k, h.k, h.k)))); }
     // which region is this?
     if ((this.look = (this.look || 0) - dt) < 0) { this.look = 0.4; const r = regionAt(c.x, c.z); let b = 'calm', v = 0.45; for (const [k, q] of [['cold', r.cold], ['rift', r.rift], ['cherry', r.cherry], ['autumn', r.autumn], ['desert', r.desert]]) if (q > v) { v = q; b = k; } this.want = c.y > 60 ? 'calm' : b; }
     if (this.want !== this.kind) { if ((this.fade -= dt * 1.4) <= 0) { this.fade = 0; this.kind = this.want; } } else this.fade = Math.min(1, this.fade + dt * 0.8);
-    const a = AIR[this.kind], v = this.drift; v.x += a.v[0] * dt; v.y += a.v[1] * dt; v.z += a.v[2] * dt; this.au.uD.value.copy(v); this.au.uC.value.set(...a.c); this.in = (this.in ?? 1) + ((inside < 0.9 && !a.add ? 0 : 1) - (this.in ?? 1)) * Math.min(1, dt * 3); this.au.uK.value.set(a.s, a.add, a.a * this.fade * this.in, 0);
+    const a = AIR[this.kind], v = this.drift; v.x += a.v[0] * dt; v.y += a.v[1] * dt; v.z += a.v[2] * dt; this.au.uD.value.copy(v); this.au.uC.value.set(...a.c); this.in = (this.in ?? 1) + ((inside < 0.9 && !a.add ? 0 : 1) - (this.in ?? 1)) * Math.min(1, dt * 14); this.au.uK.value.set(a.s, a.add, a.a * this.fade * this.in, 0);
   }
 
   dispose() { for (const m of this.roots) { m.parent?.remove(m); m.geometry.dispose(); } for (const p of this.pools) { p.mesh?.parent?.remove(p.mesh); p.geo.dispose(); } }

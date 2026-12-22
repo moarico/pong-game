@@ -8,7 +8,7 @@ export const PLAYER = {
   height: 1.8, crouch: 1.25, radius: 0.36, eye: 1.62, crouchEye: 1.05, step: 0.62,
   run: 5.6, sprint: 7.7, crouchSpeed: 3.0, aimMul: 0.62, swim: 3.8, jump: 1.45, gravity: 21,
   fallDown: 46, fallSide: 21, diveDown: 62, glideDown: 6.2, glideSide: 14.5, autoGlide: 62,
-  hp: 100, shield: 100, hurtSpeed: 20.5, hurtPer: 4.2,
+  hp: 100, shield: 100, hurtSpeed: 22, hurtPer: 3.0,
 };
 export const CAMERA = { right: 0.72, up: 0.34, back: 3.3, fov: 80, aimFov: 58, aimBack: 1.9, aimRight: 0.62 };
 

@@ -165,7 +165,7 @@ export class Loot {
         md.add('chest', m, null, null, d);
         r.makeRotationX(o.open * -1.9).setPosition(...A.geo.chest_lid.info.at);
         md.add('chest_lid', m.clone().multiply(r), null, null, d);
-        if (!o.opened) { const g = 0.75 + Math.sin(this.t * 3) * 0.2; fx.quad(o.x, o.y + 0.4, o.z, 1.1, 0, 1.5 * g, 0.85 * g, 0.18 * g, 0.34, 0); fx.quad(o.x, o.y + 0.03, o.z, 1.05, 7, 2.6 * g, 1.5 * g, 0.35 * g, 0.6, 0, this.t * 0.4); if (d < 25 && Math.random() < 0.12) fx.add({ x: o.x + (Math.random() - 0.5) * 1.1, y: o.y + 0.4, z: o.z + (Math.random() - 0.5) * 0.5, vx: 0, vy: 0.45, vz: 0, g: 0, drag: 0, life: 1.1, size: 0.02, sh: 0, c: [6, 4, 1], a: 0.9 }); } else if (o.open < 1) fx.quad(o.x, o.y + 0.5, o.z, 1.6, 0, 6, 4, 1.2, 0.8 * (1 - o.open), 0);
+        if (!o.opened) { const g = 0.75 + Math.sin(this.t * 3) * 0.2; fx.quad(o.x, o.y + 0.4, o.z, 1.1, 0, 1.5 * g, 0.85 * g, 0.18 * g, 0.34, 0); fx.quad(o.x, o.y + 0.03, o.z, 0.82, 7, 2.6 * g, 1.5 * g, 0.35 * g, 0.6, 0, this.t * 0.4); if (d < 25 && Math.random() < 0.12) fx.add({ x: o.x + (Math.random() - 0.5) * 1.1, y: o.y + 0.4, z: o.z + (Math.random() - 0.5) * 0.5, vx: 0, vy: 0.45, vz: 0, g: 0, drag: 0, life: 1.1, size: 0.02, sh: 0, c: [6, 4, 1], a: 0.9 }); } else if (o.open < 1) fx.quad(o.x, o.y + 0.5, o.z, 1.6, 0, 6, 4, 1.2, 0.8 * (1 - o.open), 0);
       } else if (o.kind === 'ammo') { if (!o.opened) md.add('ammobox', m, null, null, d); } else { if (!o.opened) md.add('supply', m, null, null, d); if (!o.opened && o.y > o.g + 0.3) { m.setPosition(o.x, o.y + 3.4, o.z); md.add('balloon', m, null, null, d); } if (!o.opened) fx.quad(o.x, o.y, o.z, 0.5, 6, 0.4, 1.2, 3, 0.5, 40); }
     }
   }
@@ -174,8 +174,11 @@ export class Loot {
   near(a) {
     let best = null, bd = 2.5;
     const f = [-Math.sin(a.yaw), -Math.cos(a.yaw)], score = (o, y) => { const dx = o.x - a.pos.x, dz = o.z - a.pos.z, d = Math.hypot(dx, dz); if (d > 2.5 || Math.abs(y - a.pos.y) > 1.7) return 9; return d - (dx * f[0] + dz * f[1]) / Math.max(d, 0.2) * 0.7 + 0.5; };
-    for (const o of this.items) if (o.rest && o.it.kind !== 'ammo' && o.it.kind !== 'mat') { const q = score(o, o.y); if (q < bd) { bd = q; best = { item: o }; } }
-    for (const o of this.boxes) if (!o.opened && !o.fall) { const q = score(o, o.y) - 0.5; if (q < bd) { bd = q; best = { box: o }; } }
+    for (const o of this.items) if (o.rest && o.it.kind !== 'ammo' && o.it.kind !== 'mat') { const q = score(o, o.y); if (q < bd && this.open(a, o, o.y)) { bd = q; best = { item: o }; } }
+    for (const o of this.boxes) if (!o.opened && !o.fall) { const q = score(o, o.y) - 0.5; if (q < bd && this.open(a, o, o.y)) { bd = q; best = { box: o }; } }
     return best;
   }
+
+  // nothing solid between the hand and the thing
+  open(a, o, y) { const e = { x: a.pos.x, y: a.pos.y + 1.3, z: a.pos.z }, d = { x: o.x - e.x, y: y + 0.45 - e.y, z: o.z - e.z }, l = Math.hypot(d.x, d.y, d.z) || 1; return !this.M.world.raycast(e.x, e.y, e.z, d.x / l, d.y / l, d.z / l, l - 0.2, (c) => !c.owner || c.owner.t === undefined || c.owner.t === 0); }
 }

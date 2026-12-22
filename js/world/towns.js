@@ -62,7 +62,7 @@ export class Towns {
     this.avoid = [];
     this.trees = [];
     this.jobs = [];
-    this.lamps = []; this.glows = [];
+    this.lamps = []; this.glows = []; this.fires = []; this.lit = [];
     this.signs = new Signs(gfx);
     const lay = this.layouts = [];
     for (const p of isl.pads) {
@@ -181,6 +181,7 @@ export class Towns {
     if (P.roof === 'flat' || P.roof === 'none') {
       const tops = rooms.filter((R) => R.f === floors.length - 1 && !R.stair && R.ch !== '_');
       for (const R of tops) if (P.roof === 'flat' && rng() < 0.3) this.prop(zone, rng.pick(['acunit', 'acunit', 'solar', 'crate', 'boxes']), R.i * T + 2.5, topL * L + 0.08, R.k * T + 2.5, rng.int(0, 3) * Math.PI / 2, { out: 1 });
+      if (P.sky && tops.length) for (let q = 0; q < 3; q++) { const R = tops[Math.floor((q + 0.5) * tops.length / 3)]; (q === 1 ? this.chests : this.floorLoot).push({ x: R.i * T + 3.4, y: topL * L + 0.1, z: R.k * T + 3.4, rot: 0, w: 1.5 }); }
       if (P.ups && tops.length) { const R = rng.pick(tops); spots.push({ x: R.i * T + 1.4, y: topL * L + 0.08, z: R.k * T + 1.4, rot: Math.PI, w: 1.5 }); }
     }
     shuffle(spots, rng);
@@ -279,6 +280,7 @@ export class Towns {
     const p = { type: 'prop', name, x, y, z, rot, zone, amb: zone?.indoor && !o.out ? 0.66 : 1, a: o.a, b: o.b, hp: HP[name] || 90, cell: o.cell, mat: METAL.has(name) ? 'metal' : STONE.has(name) ? 'stone' : 'wood', s: o.s || 1 };
     p.max = p.hp;
     zone.items.push(p);
+    if (A.flame[name]) { const f = A.flame[name], c = Math.cos(rot), s = Math.sin(rot); this.fires.push({ x: x + f.x * c + f.z * s, y: y + f.y, z: z - f.x * s + f.z * c, w: f.w, h: f.h, p, fire: 1 }); }
     if (name === 'bigsign') { // both faces of a billboard carry a poster
       const e = this.face ||= (() => { const a = A.geo.bigsign.attributes.position.array, q = [9, -9, 9, -9, 9, -9]; for (let i = 0; i < a.length; i += 3) if (a[i + 1] > 4.4) { q[4] = Math.min(q[4], a[i + 2]); q[5] = Math.max(q[5], a[i + 2]); } return q; })(), c = Math.cos(rot), s = Math.sin(rot), P = this.signs.poster[(this.bill = (this.bill ?? -1) + 1) % 6];
       for (const [d, m] of [[e[5] + 0.03, 1], [e[4] - 0.03, -1]]) this.signs.add(P, [x + s * d, y + 4.86, z + c * d], [c * m, -s * m], 6.1, 3.0, p);
@@ -377,7 +379,7 @@ export class Towns {
   meld(z, low, gear) {
     const G = [];
     let nv = 0, ni = 0;
-    for (const o of z.items) { if (o.gone || !!A.geo[o.name].gear !== gear) continue; if (low && /^(rug|pic|mirror|pendant|fan|nightstand|coffee)/.test(o.name)) continue; const heavy = o.name === 'shelf' || o.name === 'vending' || o.name === 'logpile' || o.name === 'haybale' || o.name === 'bookshelf', g = A.geo[(low || heavy) && A.geo[`${o.name}~`] ? `${o.name}~` : o.name]; G.push([o, g]); nv += g.attributes.position.count; ni += g.index.count; }
+    for (const o of z.items) { if (o.gone || !!A.geo[o.name].gear !== gear) continue; if (low && /^(rug|pic|mirror|pendant|fan|nightstand|coffee)/.test(o.name)) continue; const heavy = o.name === 'logpile' || o.name === 'haybale', g = A.geo[(low || heavy) && A.geo[`${o.name}~`] ? `${o.name}~` : o.name]; G.push([o, g]); nv += g.attributes.position.count; ni += g.index.count; }
     if (!nv) return null;
     const p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), u = new Uint16Array(nv * 2), c = new Uint8Array(nv * 4), ix = new Uint32Array(ni);
     let v = 0, q = 0;
@@ -427,8 +429,10 @@ export class Towns {
     const c = cam.position, L2 = [];
     this.glows.length = 0;
     for (const l of this.lamps) { const dx = l.x - c.x, dy = l.y - c.y, dz = l.z - c.z, d = dx * dx + dz * dz + dy * dy * 3; if (d > 900 || l.p.gone || l.up.gone) continue; this.glows.push(l); if (d < 320) L2.push([d, l]); }
+    this.lit.length = 0;
+    for (const l of this.fires) { const dx = l.x - c.x, dy = l.y - c.y, dz = l.z - c.z, d = dx * dx + dz * dz + dy * dy * 3; if (d > 3600 || l.p.gone) continue; this.lit.push(l); if (d < 320) L2.push([d * 0.6, l]); }
     L2.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < 2; i++) { const q = L2[i]; if (q) { const k = Math.min(1, (320 - q[0]) / 120); G.uPL.value[i + 2].set(q[1].x, q[1].y - 0.15, q[1].z, 6.2); G.uPC.value[i + 2].set(3.0 * k, 2.05 * k, 1.1 * k); } else G.uPL.value[i + 2].set(0, -99, 0, 0.01); }
+    for (let i = 0; i < 2; i++) { const q = L2[i]; if (q) { const k = Math.min(1, (320 - q[0]) / 120); G.uPL.value[i + 2].set(q[1].x, q[1].y - 0.15, q[1].z, 6.2); const t = G.uTime.value, f = q[1].fire ? 1.05 + 0.18 * Math.sin(t * 11 + q[1].x) + 0.12 * Math.sin(t * 23.7) : 0; if (f) { G.uPL.value[i + 2].y += 0.5; G.uPC.value[i + 2].set(3.6 * k * f, 1.5 * k * f, 0.36 * k * f); } else G.uPC.value[i + 2].set(3.0 * k, 2.05 * k, 1.1 * k); } else G.uPL.value[i + 2].set(0, -99, 0, 0.01); }
     const p = cam.position, near = (z) => Math.hypot(p.x - z.x, p.y - z.y, p.z - z.z) - z.r;
     for (const z of this.zones) {
       const d = near(z), full = d < (z.indoor ? 42 : 55), low = !full && d < (z.indoor ? 0 : 240);

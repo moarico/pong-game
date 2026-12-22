@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadPack, geometry, imagePixels, arrayTexture, progress } from './pack.js';
 import { G } from './gfx.js';
 import { OUTFITS } from '../config.js';
+import { Solid } from '../world/shape.js';
 
 export const A = { geo: {}, guns: {}, chars: [], tex: {}, anims: null };
 const TOTAL = 42160960;
@@ -56,7 +57,16 @@ export async function loadAll(onProgress) {
     const c = A.geo[k]?.attributes.acol.array; if (!c) continue;
     for (let i = 0; i < c.length; i += 4) if (c[i + 3] > 246) { const r = c[i], g = c[i + 1], b = c[i + 2]; if (Math.min(r, g, b) > 110) { c[i] = 9; c[i + 1] = 40; c[i + 2] = 165; } else if (r > 90 && g < r * 0.35) { c[i] = 255; c[i + 1] = 135; c[i + 2] = 12; } }
   }
+  // modelled flames are only markers: remember where they stand, then let moving fire take their place
+  A.flame = {};
+  for (const n in A.geo) {
+    const base = n.replace(/(_\d|_low|~)$/, ''); if (base !== 'fireplace' && base !== 'campfire') continue;
+    const g = A.geo[n], ix = g.index, uv = g.attributes.uv, ps = g.attributes.position, b = [9, 9, 9, -9, -9, -9]; if (!ix || !uv) continue;
+    for (let i = 0; i < ix.count; i += 3) { const id = Math.floor(uv.getX(ix.getX(i)) * 8 + 1e-3); if (id !== 4) continue; for (let q = 0; q < 3; q++) { const v = ix.getX(i + q), P = [ps.getX(v), ps.getY(v), ps.getZ(v)]; P.forEach((e, a) => { b[a] = Math.min(b[a], e); b[a + 3] = Math.max(b[a + 3], e); }); } for (let q = 0; q < 3; q++) ix.setX(i + q, 0); }
+    if (n === base && b[3] > b[0]) A.flame[n] = { x: (b[0] + b[3]) / 2, y: b[1], z: (b[2] + b[5]) / 2, w: (b[3] - b[0]) * 0.8, h: (b[4] - b[1]) * 1.35 };
+  }
   A.geo.glider = chute(); delete A.geo['glider~'];
+  A.geo.acunit = acUnit(); delete A.geo['acunit~'];
   A.geo.busballoon = busRig(); for (const n of ['busballoon~', 'busballoon_1', 'busballoon_2', 'busballoon_low']) delete A.geo[n];
   A.tex.cc = arrayTexture(col, 1024, n, true, { repeat: false, aniso: 4 });
   A.tex.cn = arrayTexture(nor, 512, n, false, { repeat: false, aniso: 2 });
@@ -91,4 +101,28 @@ function noiseTexture() {
   t.generateMipmaps = true;
   t.needsUpdate = true;
   return t;
+}
+
+// a rooftop air-conditioning unit: steel case on skids, slatted sides, a caged fan on top, pipes at the back
+function acUnit() {
+  const s = new Solid(), W = 0.62, D = 0.5, H = 0.98, CASE = [0.50, 0.50, 0.47], EDGE = [0.36, 0.37, 0.36], DARK = [0.03, 0.032, 0.036], M = { ro: 0.5, me: 1 }, P = { ro: 0.55 };
+  for (const z of [-0.34, 0.34]) s.box(-W - 0.04, 0, z - 0.05, W + 0.04, 0.1, z + 0.05, DARK, P);
+  s.box(-W, 0.1, -D, W, H, D, CASE, P);
+  for (const x of [-W, W]) for (const z of [-D, D]) s.box(x - 0.025, 0.1, z - 0.025, x + 0.025, H + 0.02, z + 0.025, EDGE, P);
+  s.box(-W - 0.02, H, -D - 0.02, W + 0.02, H + 0.05, D + 0.02, EDGE, P); s.box(-W - 0.012, 0.1, -D - 0.012, W + 0.012, 0.17, D + 0.012, EDGE, P);
+  // slats over a dark opening
+  s.box(-W + 0.08, 0.24, D, W - 0.36, H - 0.1, D + 0.004, DARK, P); s.box(W, 0.24, -D + 0.08, W + 0.004, H - 0.1, D - 0.08, DARK, P); s.box(-W - 0.004, 0.24, -D + 0.08, -W, H - 0.1, D - 0.08, DARK, P);
+  for (let i = 0; i < 9; i++) { const y = 0.25 + i * 0.07; s.box(-W + 0.08, y, D, W - 0.36, y + 0.03, D + 0.022, CASE, P); for (const q of [-1, 1]) s.box(q > 0 ? W : -W - 0.022, y, -D + 0.08, q > 0 ? W + 0.022 : -W, y + 0.03, D - 0.08, CASE, P); }
+  // service door, handle and warning plate
+  s.box(W - 0.31, 0.24, D, W - 0.05, H - 0.1, D + 0.014, [0.42, 0.42, 0.40], P); s.box(W - 0.28, 0.52, D + 0.014, W - 0.255, 0.64, D + 0.035, DARK, M); s.box(W - 0.21, 0.70, D + 0.014, W - 0.09, 0.80, D + 0.018, [0.78, 0.42, 0.02], P);
+  // the fan: a well, blades and a wire cage
+  const y = H + 0.05; s.spun([0, y, 0], [[0, 0.43], [0.07, 0.43], [0.07, 0.39], [0.005, 0.39], [0.005, 0.001]], 24, (i) => (i > 2 ? DARK : EDGE), P);
+  for (let i = 0; i < 5; i++) { const a = i * 1.2566, C = Math.cos(a), S = Math.sin(a), q = (r, t, h) => [C * r - S * t, y + h, S * r + C * t]; s.quad(q(0.06, 0.09, 0.02), q(0.36, 0.13, 0.02), q(0.36, -0.07, 0.05), q(0.06, -0.05, 0.05), [0.22, 0.23, 0.24], M); }
+  s.spun([0, y, 0], [[0.01, 0.075], [0.085, 0.075], [0.095, 0.001]], 12, EDGE, M);
+  for (const r of [0.17, 0.27, 0.36]) s.ring([0, y + 0.075, 0], r, 0.006, DARK, M, 'y', 20);
+  for (let i = 0; i < 4; i++) { const a = i * 0.7854, C = Math.cos(a) * 0.4, S = Math.sin(a) * 0.4; s.bar([-C, y + 0.078, -S], [C, y + 0.078, S], 0.007, DARK, M); }
+  for (const x of [-0.3, -0.18]) s.tube([[x, 0.05, -D - 0.32], [x, 0.05, -D - 0.12], [x, 0.12, -D - 0.06], [x, 0.4, -D - 0.06], [x, 0.44, -D + 0.02]], x < -0.2 ? 0.035 : 0.022, 7, x < -0.2 ? [0.05, 0.05, 0.055] : [0.55, 0.24, 0.1], M);
+  const g = new THREE.BufferGeometry(), f = s.geo(), q = (n, w, C, k, lift) => { const a = f.attributes[n], m = a.itemSize, o = new C(a.count * w); for (let i = 0; i < a.count; i++) for (let j = 0; j < m; j++) o[i * w + j] = Math.round(Math.max(lift, Math.min(1, a.array[i * m + j])) * k); g.setAttribute(n, new THREE.BufferAttribute(o, w, true)); };
+  g.setAttribute('position', f.attributes.position); q('normal', 4, Int8Array, 127, -1); q('uv', 2, Uint16Array, 65535, 0); q('acol', 4, Uint8Array, 255, 0);
+  g.setIndex(f.index); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }

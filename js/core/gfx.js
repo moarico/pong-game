@@ -7,9 +7,9 @@ export const G = {
   uTime: { value: 0 },
   uSun: { value: new V3(0.74, 0.47, 0.48).normalize() },
   uSunC: { value: new V3(6.6, 3.75, 1.65) },
-  uSkyC: { value: new V3(0.62, 0.62, 1.02) },
-  uGndC: { value: new V3(0.40, 0.27, 0.24) },
-  uHazeC: { value: new V3(0.98, 0.47, 0.62) },
+  uSkyC: { value: new V3(0.72, 0.79, 0.95) },
+  uGndC: { value: new V3(0.42, 0.33, 0.27) },
+  uHazeC: { value: new V3(0.95, 0.60, 0.58) },
   uZenC: { value: new V3(0.05, 0.07, 0.46) },
   uFog: { value: new THREE.Vector4(0.00060, 0.012, 40, 0.80) }, uSky: { value: null }, uNoise: { value: null },
   uMN: { value: new THREE.Matrix4() }, uMS: { value: new THREE.Matrix4() },
@@ -166,10 +166,10 @@ varying vec4 vA, vB;
 #endif
 void main() { float ly = floor(vC.a * 32.); vec4 t = texture(uTR, vec3(vU.xy, ly)); bool cut = ly > 6.5 && ly != 15.; bool leaf = cut && ly < 14.5; float al = 1.;
   // thin leaves would fade out in the small mips, so their mask is lifted there, then turned into soft multisampled edges
-  if (cut) { vec2 q = vU.xy * 1024.; float lod = max(0., .5 * log2(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))))); float m = t.a * (1. + lod * .28); al = clamp((m - .5) / max(fwidth(m), .0001) + .5, 0., 1.); if (al < .05) discard; }
+  if (cut) { vec2 q = vU.xy * 1024.; float lod = max(0., .5 * log2(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))))); float m = t.a * (1. + lod * .28); al = clamp((m - .5) / max(fwidth(m), .0001) + .5, 0., 1.); if (leaf) al *= smoothstep(1.1, 3.4, length(vW - cameraPosition)); /* branches in your face let you look through */ if (al < .05) discard; }
   vec3 a = t.rgb;
 #ifdef TINT
-  a *= leaf ? vA.rgb : vB.rgb;
+  a *= leaf ? mix(vec3(.62, .50, .42), vA.rgb, smoothstep(-.015, .03, t.g - t.r)) : vB.rgb; // twigs stay wood whatever the leaves are
 #endif
   vec3 N = normalize(vN); float ao = vC.r; float thru = leaf ? .85 : cut ? .6 : 0.;
   vec3 c = lit(a * (.45 + .55 * ao), N, vW, cut ? .78 : .9, 0., ao, thru, 0.); if (leaf) c += a * (uSkyC * .28 + uSunC * .045) * (.35 + .65 * ao); gl_FragColor = vec4(tone(haze(c, vW)), al); }`,

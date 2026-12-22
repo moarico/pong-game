@@ -148,14 +148,12 @@ export class Landmarks {
     this.pair = this.pool(s);
   }
 
-  // ---------- neon edges, masts and a floating ring on the skyscrapers ----------
+  // ---------- masts on the skyscrapers ----------
   tops() {
-    const s = new Solid(); this.halo = null; let n = 0; const T = [...(this.towns.towers || [])].sort((a, b) => b.y1 - a.y1);
-    for (const t of T) { const c = NEON[[1, 0, 2, 3][n % 4]], cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, y = t.y1; for (const [x, z] of [[t.x0, t.z0], [t.x1, t.z0], [t.x0, t.z1], [t.x1, t.z1]]) { const a = x < cx ? -0.3 : 0.3, b = z < cz ? -0.3 : 0.3; s.box(x + a - 0.09, t.y0 + 4.2, z + b - 0.09, x + a + 0.09, y + 1.6, z + b + 0.09, c, GLOW); }
-      for (const h of [y + 1.35]) { s.box(t.x0 - 0.34, h, t.z0 - 0.34, t.x1 + 0.34, h + 0.16, t.z0 - 0.22, c, GLOW); s.box(t.x0 - 0.34, h, t.z1 + 0.22, t.x1 + 0.34, h + 0.16, t.z1 + 0.34, c, GLOW); s.box(t.x0 - 0.34, h, t.z0 - 0.34, t.x0 - 0.22, h + 0.16, t.z1 + 0.34, c, GLOW); s.box(t.x1 + 0.22, h, t.z0 - 0.34, t.x1 + 0.34, h + 0.16, t.z1 + 0.34, c, GLOW); }
+    const s = new Solid(); let n = 0; const T = [...(this.towns.towers || [])].sort((a, b) => b.y1 - a.y1);
+    for (const t of T) { const y = t.y1; 
       const mh = n ? 9 : 15, mx = t.x1 - 3, mz = t.z0 + 3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { s.bar([mx + a, y, mz + b], [mx + a * 0.2, y + mh, mz + b * 0.2], 0.09, n ? WHITE : RED); for (let h = 0; h < 6; h++) { const k = 1 - h * 0.133, k2 = 1 - (h + 1) * 0.133; s.bar([mx + a * k, y + (mh * h) / 6, mz + b * k], [mx - b * k2, y + (mh * (h + 1)) / 6, mz + a * k2], 0.05, h % 2 ? WHITE : RED); } } s.bar([mx, y + mh, mz], [mx, y + mh + 4, mz], 0.06, WHITE); s.ball([mx, y + mh + 4, mz], 0.3, [2, 0.1, 0.05], GLOW, 6); this.block(mx - 0.6, y, mz - 0.6, mx + 0.6, y + mh, mz + 0.6);
-      if (!n) this.halo = { x: cx - 2, y: y + 9, z: cz + 1 }; n++; }
-    if (this.halo) { const r = new Solid(); r.ring([0, 0, 0], 5.2, 0.24, NEON[1], GLOW, 'z', 56); r.ring([0, 0, 0], 4.3, 0.12, NEON[0], GLOW, 'x', 48); r.gem([0, -2, 0], [0, 1, 0], 4, 0.9, [0.4, 1.0, 1.8], { ...GLOW, both: 1 }); this.ph = this.pool(r, 1, false); }
+      n++; }
     if (n) this.solid(s);
   }
 
@@ -222,7 +220,6 @@ export class Landmarks {
       const u = (t * 0.075) % 1, h = u < 0.55 ? smoothstep(0, 0.55, u) : u < 0.68 ? 1 : u < 0.78 ? 1 - ((u - 0.68) / 0.1) ** 2 * 0.93 : 0.07 * (1 - smoothstep(0.78, 0.95, u)); this.pdr.add(mv(D.x, D.y + 0.6 + h * (D.H - 4), D.z)); }
     for (const w of this.wind) if (seen(w.x, w.y, w.z, 14)) this.pb.add(mul(mv(w.x, w.y, w.z), rz(w.a + t * w.v)));
     const aa = t * 0.035 + 2; this.pair.add(mul(mv(10 + Math.cos(aa) * 118, 84 + Math.sin(t * 0.3) * 1.5, Math.sin(aa) * 118), ry(-aa), rx(Math.sin(t * 0.4) * 0.02)));
-    if (this.halo) this.ph.add(mul(mv(this.halo.x, this.halo.y + Math.sin(t) * 0.3, this.halo.z), ry(t * 0.5), rx(0.35)));
     const gy = this.gemY + Math.sin(t * 0.7) * 0.8; this.pg.add(mul(mv(RIFT.x, gy, RIFT.z), ry(t * 0.18), rz(0.12))); for (let k = 0; k < 14; k++) { const a = k * 0.4488 * 2 + t * (0.10 + (k % 3) * 0.03), R = 8 + (k % 5) * 2.6; this.pr.add(mul(mv(RIFT.x + Math.cos(a) * R, gy - 5 + ((k * 7) % 11) + Math.sin(t * 0.9 + k) * 0.6, RIFT.z + Math.sin(a) * R), ry(t * 0.3 + k), rx(k), M4().makeScale(0.5 + (k % 4) * 0.28, 0.5 + (k % 4) * 0.28, 0.5 + (k % 4) * 0.28))); }
     for (const p of this.pools) p.end();
     this.beam.matrix.copy(mul(mv(this.light.x, this.light.y, this.light.z), ry(t * 0.55), rz(-0.06))); this.beam.matrixWorld.copy(this.beam.matrix);

@@ -98,11 +98,14 @@ export function wallGeo(g, t, i, k, l, v, st, sideOut, o = {}) {
     box(h[0] - w, h[0] + 0.02, h[2], h[3] + w, -F, F, TL, trim, fa, 'b'); box(h[1] - 0.02, h[1] + w, h[2], h[3] + w, -F, F, TL, trim, fa, 'b'); box(h[0], h[1], h[3] - 0.02, h[3] + w, -F, F, TL, trim, fa, 'we');
     if (h[2] > 0) {
       box(h[0] - w - 0.05, h[1] + w + 0.05, h[2] - w, h[2] + 0.02, -F - 0.06, F + 0.06, TL, trim, fa);
-      const mw = h[1] - h[0], n = mw > 3.6 ? 3 : mw > 2.4 ? 3 : mw > 1.5 ? 2 : 1;
+      const m0 = g.g.map((a) => a.length), mw = h[1] - h[0], n = mw > 3.6 ? 3 : mw > 2.4 ? 3 : mw > 1.5 ? 2 : 1;
       for (let q = 1; q < n; q++) { const u = h[0] + (mw * q) / n; box(u - 0.03, u + 0.03, h[2], h[3], -0.03, 0.03, TL, trim, fa, 'tb'); }
       if (v !== 'shop' && v !== 'small') { const m = h[2] + (h[3] - h[2]) * 0.55; box(h[0], h[1], m - 0.03, m + 0.03, -0.03, 0.03, TL, trim, fa, 'we'); }
+      const m1 = g.g.map((a) => a.length);
       if (v !== 'shop' && st.shut && mw < 2) for (const e of [h[0] - 0.62, h[1] + 0.1]) box(e, e + 0.52, h[2], h[3], sideOut > 0 ? th : -th - 0.05, sideOut > 0 ? th + 0.05 : -th, 4, st.shut, fa, 'b');
+      const GLASS0 = g.g[0].length;
       if (sideOut) { g.b = 0; box(h[0], h[1], h[2], h[3], -0.02, 0.02, 22, [0.30, 0.36, 0.42], 1, 'tbwe' + (t === WX ? 'ns'.replace(/n|s/g, '') : '')); g.b = 1; }
+      if (sideOut) { const P = (g.pane ||= []); m1.forEach((e, b) => { if (e > m0[b]) P.push([b, m0[b], e - m0[b]]); }); const z = GLASS0; if (g.g[0].length > z) P.push([0, z, g.g[0].length - z]); }
     }
     if (v === 'door') { // the door itself, standing open on the inside
       const s = sideOut ? -sideOut : 1, a = pt(h[0] + 0.02, 0.05, s * (th + 0.02)), b = pt(h[0] + 0.08, 2.4, s * (th + 1.08));
@@ -262,12 +265,12 @@ export class Building {
     const g = new Geo(ox, oy, oz);
     for (const [p, fn] of parts) {
       const s = g.g.map((a) => a.length);
-      fn(g);
+      g.pane = null; fn(g); p.pane = g.pane;
       p.rng ||= [];
       g.g.forEach((a, b) => { if (a.length > s[b]) p.rng.push([b, s[b], a.length - s[b]]); });
     }
     const n0 = g.g[0].length, n1 = g.g[1].length, all = n0 + n1 + g.g[2].length, off = [0, n0, n0 + n1];
-    for (const [p] of parts) if (!p._o) { p._o = 1; p.rng = p.rng.map((r) => [off[r[0]] + r[1], r[2]]); p.bld = this; }
+    for (const [p] of parts) if (!p._o) { p._o = 1; p.rng = p.rng.map((r) => [off[r[0]] + r[1], r[2]]); p.bld = this; if (p.pane) p.pane = p.pane.map((r) => [off[r[0]] + r[1], r[2]]); }
     this.geo = g.build();
     this.far = n0 + n1;
     this.nearAt = n0;
@@ -279,9 +282,13 @@ export class Building {
     this.radius = this.geo.boundingSphere.radius;
   }
 
-  hide(p) {
+  // the glass and the bars across it
+  smash(p) { const r = p.pane; p.pane = null; if (r) this.blank(r); }
+  hide(p) { p.pane = null; this.blank(p.rng || []); }
+
+  blank(R) {
     const ix = this.geo.index;
-    for (const [s, n] of p.rng || []) { ix.array.fill(0, s, s + n); ix.addUpdateRange(s, n); }
+    for (const [s, n] of R) { ix.array.fill(0, s, s + n); ix.addUpdateRange(s, n); }
     ix.needsUpdate = true;
   }
 

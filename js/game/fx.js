@@ -14,11 +14,11 @@ export class Fx {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     const mk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
     this.a0 = mk('p0'); this.a1 = mk('p1'); this.a2 = mk('col');
-    // shape: 0 soft dot, 1 streak from p0 to p1, 2 smoke, 3 ring, 4 flash star, 5 leaf or chip, 6 pillar of light, 7 mark lying on the ground
+    // shape: 0 soft dot, 1 streak from p0 to p1, 2 smoke, 3 ring, 4 flash star, 5 leaf or chip, 6 pillar of light, 7 mark lying on the ground, 8 flame
     const m = custom(`attribute vec4 p0, p1, col; varying vec2 vQ; varying vec4 vC2; varying float vS; varying vec3 vW;
       void main() { vS = p1.w; vC2 = col; vQ = position.xy; vec3 c = p0.xyz; vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        if (vS == 1.) { vec3 d = p1.xyz - p0.xyz; vec3 m = (p0.xyz + p1.xyz) * .5; vec3 s = normalize(cross(d, m - cameraPosition) + 1e-5); float w = max(p0.w, length(m - cameraPosition) * .0011); vW = m + d * .5 * position.y + s * w * position.x; }
-        else if (vS == 6.) { vec3 s = normalize(vec3(r.x, 0., r.z)); vW = c + s * p0.w * position.x + vec3(0., (position.y + 1.) * p1.y, 0.); }
+        if (vS == 1.) { vec3 d = p1.xyz - p0.xyz; vec3 m = (p0.xyz + p1.xyz) * .5; vec3 s = normalize(cross(d, m - cameraPosition) + 1e-5); float w = max(p0.w, length(m - cameraPosition) * .0019); vW = m + d * .5 * position.y + s * w * position.x; }
+        else if (vS == 6. || vS == 8.) { vec3 s = normalize(vec3(r.x, 0., r.z)); vW = c + s * p0.w * position.x + vec3(0., (position.y + 1.) * p1.y, 0.); }
         else if (vS == 7.) { float a = p1.x, k = cos(a), n = sin(a); vec2 q = mat2(k, n, -n, k) * position.xy * p0.w; vW = c + vec3(q.x, 0., q.y); }
         else { float a = p1.x, k = cos(a), n = sin(a); vec2 q = mat2(k, n, -n, k) * position.xy * p0.w; vW = c + r * q.x + u * q.y; }
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `
@@ -27,7 +27,8 @@ export class Fx {
         if (sh == 0) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (sh == 1) { a = max(0., 1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
         else if (sh == 2) { float n = texture2D(uNoise, vQ * .22 + vC2.rg * 3. + vC2.a * .07).r; a = smoothstep(1., .25, r + (n - .5) * .9) * .85; c *= .55 + .45 * (vQ.y * .5 + .5) + (n - .5) * .5; c *= (uSkyC * .5 + uSunC * .28); }
         else if (sh == 3) { a = smoothstep(.12, 0., abs(r - .86)); add = 1.; } else if (sh == 4) { float t = atan(vQ.y, vQ.x); a = pow(max(0., 1. - r * (1.15 + .55 * sin(t * 5.) * sin(t * 3. + 1.))), 1.5) * 1.6; add = 1.; }
-        else if (sh == 5) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else if (sh == 7) { float t = atan(vQ.y, vQ.x); a = smoothstep(.07, .0, abs(r - .84)) * (.55 + .45 * smoothstep(-.2, .6, sin(t * 3.))) + smoothstep(.05, 0., abs(r - .66)) * .35 * step(.0, sin(t * 12.)) + pow(max(0., 1. - r), 1.4) * .5; add = 1.; }
+        else if (sh == 5) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .5 + uSunC * .12; } else if (sh == 7) { float t = atan(vQ.y, vQ.x); a = smoothstep(.07, .0, abs(r - .84)) * (.55 + .45 * smoothstep(-.2, .6, sin(t * 3.))) + smoothstep(.05, 0., abs(r - .66)) * .35 * step(.0, sin(t * 12.)) + pow(max(0., 1. - r), 1.4) * .5; add = 1.; }
+        else if (sh == 8) { float y = vQ.y * .5 + .5, t = uTime * 1.25 + vC2.a * 7.; vec2 q = vec2(vQ.x * .34 + vC2.a, y * .42 - t); float n = texture2D(uNoise, q * .55).r * .62 + texture2D(uNoise, q * 1.3 + .37).g * .38; float x = abs(vQ.x + (n - .5) * 1.1 * y) ; float w = mix(.72, .05, pow(y, .8)) * smoothstep(-.02, .12, y); float k = smoothstep(0., .42, w * 1.25 - x + (n - .52) * .75 * (1. - y * .3)); a = k * smoothstep(1., .55, y); c = mix(vec3(2.6, .42, .03), vec3(5.2, 2.6, .55), smoothstep(.35, 1., k * (1.25 - y))); gl_FragColor = vec4(tone(c) * a, a * .35); if (a < .01) discard; return; }
         else { a = pow(max(0., 1. - abs(vQ.x)), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
         a *= vC2.a; if (a < .004) discard; if (add < .5) c = haze(c, vW); gl_FragColor = vec4(tone(c) * a, a * (1. - add * .92)); }`, { uNoise: { value: A.tex.noise } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, m);
@@ -60,7 +61,7 @@ export class Fx {
     this.burst(p, 4 * big, { ...n, v: 3, life: 0.5, size: 0.035, sh: 5, c, spin: 8 });
   }
 
-  tracer(a, b, tier = 0, big = 1) { const c = ENERGY[tier]; const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 2.5) return; this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.20, d / 420 + 0.03), size: (0.011 + tier * 0.004) * big, c, a: 0.75 + tier * 0.05, sh: 1 }); if (tier > 1) this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.26, d / 380 + 0.05), size: (0.03 + tier * 0.012) * big, c, a: 0.22, sh: 1 }); }
+  tracer(a, b, tier = 0, big = 1) { const c = ENERGY[tier]; const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 2.5) return; this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.24, d / 330 + 0.05), size: (0.017 + tier * 0.004) * big, c, a: 0.95 + tier * 0.05, sh: 1 }); if (tier > 1) this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.26, d / 380 + 0.05), size: (0.03 + tier * 0.012) * big, c, a: 0.22, sh: 1 }); }
 
   // a round finding someone
   hit(p, tier, head) { const c = ENERGY[tier]; this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.09, size: head ? 0.34 : 0.22, sh: 4, c, a: 0.9 }); if (tier > 1) { this.burst(p, 2 + tier, { v: 3.4, life: 0.35, size: 0.028, sh: 0, c }); if (head || tier > 3) this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.22, size: 0.08, grow: 3.2, sh: 3, c, a: 0.55 }); } }
@@ -78,13 +79,17 @@ export class Fx {
   flash(p, d, big = 1, tier = 0) {
     const E = ENERGY[tier], c = tier ? E.map((q) => q * 0.62) : [3.6, 2.2, 0.8]; big *= 1 + tier * 0.05;
     if (tier > 1) this.burst(p, tier, { v: 2.2, nx: d.x * 1.6, ny: d.y * 1.6, nz: d.z * 1.6, life: 0.22, size: 0.016, sh: 0, c: E });
-    this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.04, size: 0.15 * big, sh: 4, c, a: 1 });
+    this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.065, size: 0.30 * big, sh: 4, c: [c[0] * 1.5, c[1] * 1.5, c[2] * 1.5], a: 1 });
+    for (let i = 1; i < 4; i++) this.add({ x: p.x + d.x * 0.15 * i, y: p.y + d.y * 0.15 * i, z: p.z + d.z * 0.15 * i, vx: d.x * 2, vy: d.y * 2, vz: d.z * 2, g: 0, life: 0.05, size: (0.15 - i * 0.03) * big, sh: 0, c: [c[0] * 1.3, c[1] * 1.2, c[2]], a: 0.9 });
     this.add({ x: p.x + d.x * 0.18, y: p.y + d.y * 0.18, z: p.z + d.z * 0.18, vx: d.x, vy: d.y, vz: d.z, g: 0, life: 0.035, size: 0.085 * big, sh: 0, c: [c[0] * 0.5 + 1.6, c[1] * 0.5 + 1.4, c[2] * 0.5 + 1], a: 0.8 });
-    this.add({ x: p.x + d.x * 0.1, y: p.y, z: p.z + d.z * 0.1, vx: d.x * 1.4, vy: 0.5, vz: d.z * 1.4, g: -0.5, drag: 2, life: 0.5, size: 0.07 * big, grow: 0.5, sh: 2, c: [0.7, 0.7, 0.7], a: 0.28 });
+    this.add({ x: p.x + d.x * 0.1, y: p.y, z: p.z + d.z * 0.1, vx: d.x * 1.4, vy: 0.5, vz: d.z * 1.4, g: -0.5, drag: 2, life: 0.4, size: 0.05 * big, grow: 0.4, sh: 2, c: [0.7, 0.7, 0.7], a: 0.14 });
     this.light(p, c, (6 + tier) * big, 0.05);
   }
 
   light(p, c, r, t) { const s = this.pl[0].t < this.pl[1].t ? 0 : 1; this.pl[s] = { t, T: t, c, r, p: { x: p.x, y: p.y, z: p.z } }; }
+
+  // glass falling out of a window
+  glass(p, w, h, along) { for (let i = 0; i < 26; i++) { const u = (Math.random() - 0.5) * w, v = (Math.random() - 0.5) * h; this.add({ x: p.x + (along ? 0 : u), y: p.y + v, z: p.z + (along ? u : 0), vx: (Math.random() - 0.5) * 2.4, vy: Math.random() * 1.6, vz: (Math.random() - 0.5) * 2.4, g: 11, drag: 0.4, life: 0.5 + Math.random() * 0.5, size: 0.025 + Math.random() * 0.05, sh: 5, c: [0.75, 0.95, 1.05], a: 0.75, spin: 12 }); } }
 
   boom(p, r = 4) {
     this.light(p, [20, 9, 3], r * 4, 0.3);

@@ -131,7 +131,7 @@ export class Actor {
     const d = this.def;
     g = this.gun;
     if (!d || this.reloadT >= 0) return;
-    if (g.ammo <= 0) { if (this.fireT <= 0) { if (I.press && !this.ammo[d.ammo]) { this.sound('empty', 0.6); if (this === M.me) M.hud.note('Out of ammo'); } if (this.fireT < -0.18) this.startReload(); } return; }
+    if (g.ammo <= 0) { if (this.fireT <= 0) { if (this.bot && !this.ammo[d.ammo]) { this.fireT = 0.3; this.brain.swapT = 0; } else if (I.press && !this.ammo[d.ammo]) { this.sound('empty', 0.6); if (this === M.me) M.hud.note('Out of ammo'); } if (this.fireT < -0.18) this.startReload(); } return; }
     if ((d.auto ? I.fire : I.press || (this.bot && I.fire) || (I.fire && this.fireT < -0.02 && d.rate < 2)) && this.fireT <= 0 && this.equipT <= 0) M.fire(this, g, d);
   }
 
@@ -141,7 +141,7 @@ export class Actor {
       const c = this.climb;
       c.t += dt / 0.34;
       const k = Math.min(1, c.t), up = Math.min(1, k * 1.5), f = Math.max(0, k * 1.5 - 0.5);
-      p.y = c.y0 + (c.y1 - c.y0) * up; p.x = c.x0 + (c.x1 - c.x0) * f; p.z = c.z0 + (c.z1 - c.z0) * f;
+      p.y = c.y0 + (c.y1 - c.y0) * up; p.x = c.x0 + (c.x1 - c.x0) * f; p.z = c.z0 + (c.z1 - c.z0) * f; this.M.through(c.x0, c.z0, p);
       if (k >= 1) { this.climb = null; v.y = 0; this.ground = true; }
       return;
     }
@@ -167,18 +167,22 @@ export class Actor {
     }
     if (I.jump && (this.ground || (!this.bot && this.air < 0.11 && v.y <= 0)) && !swim) { v.y = DOWNV; this.ground = false; this.slideT = 0; this.sound('jump', 0.25); if (this.healT >= 0 && !this.bot) this.healT = -1; }
     this.height = I.crouch || this.slideT > 0 ? P.crouch : P.height;
-    const vy = v.y, r = W.moveBody(this, v.x * dt, v.y * dt, v.z * dt, this.ground && v.y <= 0, this.M.ignoreCar);
+    if (this.height > P.crouch && p.y - under > 0.3 && W.ceilingAt(p.x, p.z, p.y + 1, 0.3) - p.y < P.height) this.height = P.crouch; // ducking under a window frame
+    const vy = v.y, X = p.x, Z = p.z, r = W.moveBody(this, v.x * dt, v.y * dt, v.z * dt, this.ground && v.y <= 0, this.M.ignoreCar);
+    if (r.hitWall && dt > 0) { const w = Math.hypot(v.x, v.z), nx = (p.x - X) / dt, nz = (p.z - Z) / dt, l = Math.hypot(nx, nz), k = l > w ? w / l : 1; v.x = nx * k; v.z = nz * k; } // pushing against a wall is standing still; being squeezed out of one never adds speed
+    this.M.through(X, Z, p);
     if (r.hitCeiling && v.y > 0) v.y = 0;
     // pull up onto ledges
     if (r.hitWall && Math.hypot(I.mx, I.mz) > 0.4 && (!this.ground || I.jump || I.sprint) && !swim) {
       const l = Math.hypot(I.mx, I.mz), x = p.x + (I.mx / l) * 0.8, z = p.z + (I.mz / l) * 0.8, g = W.groundAt(x, z, p.y + (this.ground ? 1.5 : 1.75), 0.12);
-      if (g - p.y > P.step && W.ceilingAt(x, z, g + 0.1, 0.2) - g > 1.75 && W.ceilingAt(p.x, p.z, p.y + 1.7, 0.2) > g + 1.7) { this.climb = { t: 0, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: g, z1: z }; this.act = { n: 'ClimbUp_1m', t: 0, T: 0.34, s: 1.9 }; v.y = 0; return; }
+      if (g - p.y > P.step && W.ceilingAt(x, z, g + 0.1, 0.2) - g > 1.35 && W.ceilingAt(p.x, p.z, p.y + 1.7, 0.2) > g + 1.7) { this.climb = { t: 0, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: g, z1: z }; this.act = { n: 'ClimbUp_1m', t: 0, T: 0.34, s: 1.9 }; v.y = 0; return; }
     }
     if (r.onGround) {
       if (!this.ground && vy < -6) {
         this.sound('land', Math.min(1, -vy / 22) * 0.6);
         if (-vy > P.hurtSpeed && !swim && under > -1) this.M.hurt(this, Math.round((-vy - P.hurtSpeed) * P.hurtPer), { fall: true });
-        this.body.land = Math.min(1, -vy / 20);
+        const hard = -vy > P.hurtSpeed - 3 && !swim; this.act = hard ? { n: 'Roll', t: 0, T: 0.62, s: 1.5, full: 1 } : { n: 'Jump_Land', t: 0, T: 0.22, s: 1.4 };
+        if (this === this.M.me) { this.M.camS.dip = Math.min(1, -vy / 24); if (hard) this.M.shake(0.35); }
       }
       this.ground = true; this.air = 0; this.flung = false; v.y = Math.max(v.y, -2);
     } else { this.ground = false; this.air += dt; }
@@ -222,9 +226,9 @@ export class Actor {
     // which way the ground tilts under the feet, seen from the body
     { let gx = 0, gz = 0; const L = this.M.land, p = this.pos; if (s.mode === 'ground' && Math.abs(p.y - L.heightAt(p.x, p.z)) < 0.2) { const n = L.normalAt(p.x, p.z), a = -n.x / n.y, b = -n.z / n.y, c = Math.cos(this.yaw), q = Math.sin(this.yaw); gz = -a * q - b * c; gx = -a * c + b * q; } const k = Math.min(1, dt * 10); s.gx = (s.gx || 0) + (gx - (s.gx || 0)) * k; s.gz = (s.gz || 0) + (gz - (s.gz || 0)) * k; }
     s.seat = this.car?.pose; s.steer = this.car?.steer || 0;
-    s.act = null; s.upper = false;
+    s.act = null; s.upper = s.full = false;
     if (!this.alive) s.actT = this.deadT;
-    else if (a) { s.act = a.n; s.actT = a.t * (a.s || 1); s.upper = a.upper; } else if (this.swing >= 0) { s.act = 'Sword_Attack'; s.actT = 0.12 + this.swing * 0.95; s.upper = true; } else if (this.healT >= 0) { s.act = 'Consume'; s.actT = 0.35 + Math.sin(this.healT * 9) * 0.2; s.upper = true; }
+    else if (a) { s.full = !!a.full; s.act = a.n; s.actT = a.t * (a.s || 1); s.upper = a.upper; } else if (this.swing >= 0) { s.act = 'Sword_Attack'; s.actT = 0.12 + this.swing * 0.95; s.upper = true; } else if (this.healT >= 0) { s.act = 'Consume'; s.actT = 0.35 + Math.sin(this.healT * 9) * 0.2; s.upper = true; }
     this.body.pose(s, dt);
   }
 }

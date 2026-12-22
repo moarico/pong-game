@@ -152,7 +152,7 @@ export class Body {
       if (w.swim > 0.01) { this.lay('Swim_Idle_Loop', this.idle, w.swim); this.lay('Swim_Fwd_Loop', this.idle, w.swim * clamp(v / 2, 0, 1)); }
       this.lay('Idle_Loop', this.idle, Math.max(w.glide, w.dive));
       this.lay('Driving_Loop', this.idle, w.sit);
-      if (s.act) this.lay(s.act, s.actT, s.actW ?? 1, sp > 0.6 || !ground || s.upper ? UPPER : null);
+      if (s.act) this.lay(s.act, s.actT, s.actW ?? 1, s.full ? null : sp > 0.6 || !ground || s.upper ? UPPER : null);
       if (w.hold > 0.02 || s.item) this.lay('Pistol_Idle_Loop', 0, 1, FINGER);
     }
     this.solve(s, dt);

@@ -11,7 +11,7 @@ import { makeIsland, PLACES } from '../world/island.js';
 import { Landmarks } from '../world/landmarks.js';
 import { Aura } from '../world/aura.js';
 import { Land, Nature } from '../world/land.js';
-import { Pieces, FLOOR, WX, WZ, RAMP, ROOF, DIRS, Geo, wallGeo, floorGeo, rampGeo, keyOf } from '../world/kit.js';
+import { Pieces, FLOOR, WX, WZ, RAMP, ROOF, DIRS, Geo, wallGeo, floorGeo, rampGeo, keyOf, HOLES } from '../world/kit.js';
 import { Towns } from '../world/towns.js';
 import { Actor, gunModel } from './actor.js';
 import { Brain } from './bots.js';
@@ -157,7 +157,7 @@ export class Match {
     if (a === this.me) { this.app.audio.play('whoosh', null, 0.8); this.intro?.stop(); this.phase = 'drop'; this.app.audio.play_music('drop', 0.55); }
   }
 
-  onLand() { this.phase = 'play'; this.app.audio.play_music(null); this.me.select(-1, true); }
+  onLand() { this.phase = 'play'; this.app.audio.play_music(null); if (!this.me.gun) this.me.select(-1, true); }
 
   hurt(a, dmg, o = {}) {
     if (!a.alive || this.over) return 0;
@@ -214,7 +214,7 @@ export class Match {
   footstep(a) {
     const p = a.pos, g = this.land.heightAt(p.x, p.z);
     let m = 'grass';
-    if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / MAP.size, i = (((p.z + MAP.half) * q) | 0) * S * 4 + (((p.x + MAP.half) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i] < 120) m = 'stone'; }
+    if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / MAP.size, i = (((p.z + MAP.half) * q) | 0) * S * 4 + (((p.x + MAP.half) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i + 1] < 120) m = 'stone'; }
     const me = a === this.me, q = a.crouched ? 0.35 : a.sprinting ? 1 : 0.72, A1 = this.app.audio;
     A1.play(`st_${m}`, me ? null : p, (me ? 0.24 : 1.15) * q * (0.85 + Math.random() * 0.3), 0.97 + Math.random() * 0.06);
     // a little dust kicked up behind a running foot
@@ -274,7 +274,9 @@ export class Match {
   fire(a, g, d) {
     const { o, d: dir } = this.aimRay(a), me = a === this.me, mz = this.muzzle(a);
     g.ammo--; a.fireT = 1 / d.rate; a.lastShot = this.time; a.healT = -1; a.pumpT = d.shell ? 0 : 1;
-    const sp = this.spread(a, d) * (a.bot ? 1.3 : 1) * Math.PI / 180, dmg = d.dmg * (1 + g.tier * TIER_DAMAGE);
+    // the opening shots of an ambush go wide: a warning before the damage
+    let wide = 1; if (a.bot && !a.boss && a.brain?.foe === this.me) { if (this.time - (this.threat ?? -99) > 5) this.warned = this.time + 0.45; this.threat = this.time; if (this.time < (this.warned || 0)) wide = 3.5; }
+    const sp = this.spread(a, d) * wide * (a.bot ? 1.3 : 1) * Math.PI / 180, dmg = d.dmg * (1 + g.tier * TIER_DAMAGE);
     a.bloom = Math.min(d.bloomMax, a.bloom + d.bloom);
     a.body.recoil = Math.min(1.4, a.body.recoil + (d.pellets || d.scope || d.splash ? 1.2 : 0.42));
     this.app.audio.play(`g_${d.snd}`, me ? null : a.pos, me ? 0.72 : 1);
@@ -300,7 +302,8 @@ export class Match {
       const v = dir.clone();
       if (sp > 0) { const an = Math.random() * 6.283, r = Math.tan(sp) * (d.pellets ? Math.sqrt((q + Math.random() * 0.6) / d.pellets) : Math.sqrt(Math.random())), up = Math.abs(v.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), x = V().crossVectors(v, up).normalize(), y = V().crossVectors(x, v); v.addScaledVector(x, Math.cos(an) * r).addScaledVector(y, Math.sin(an) * r).normalize(); }
       const w = this.world.raycast(o.x, o.y, o.z, v.x, v.y, v.z, d.range, (c) => (a.car && c.owner === a.car) || c.owner?.v === 'rail'), max = w ? w.t : d.range, h = this.rayActors(o, v, max, a), t = h ? h.t : max, e = o.clone().addScaledVector(v, t);
-      if (!d.pellets || q % 3 === 0) this.fx.tracer(mz, e, g.tier);
+      if (!d.pellets || q % 3 === 0) this.fx.tracer(mz, e, g.tier, a.bot && a.brain?.foe === this.me ? 2 : 1); // whoever shoots at you can be seen doing it
+      this.panes(o, v, t);
       const f = d.falloff, k = t <= f[0] ? 1 : t >= f[1] ? f[2] : lerp(1, f[2], (t - f[0]) / (f[1] - f[0]));
       if (h) { const r = hits.get(h.a) || { d: 0, head: false, e }; r.d += (dmg / (d.pellets || 1)) * k * (h.head ? d.head : 1); r.head ||= h.head; hits.set(h.a, r); if (h.a !== this.me) this.fx.hit(e, g.tier, h.head), this.fx.burst(e, d.pellets ? 2 : 5, { v: 2.4, life: 0.35, size: 0.05, sh: h.a.shield > 0 ? 0 : 5, c: h.a.shield > 0 ? [0.5, 2, 5] : [0.9, 0.85, 0.8] }); } else if (w) this.struck(w, a, (d.build / (d.pellets || 1)) * k, q % 3 === 0 || !d.pellets, d.pellets ? 0.35 : 1);
       if (!me && this.me.alive && !h) this.whiz(o, v, t);
@@ -309,6 +312,28 @@ export class Match {
   }
 
   whiz(o, v, t) { const m = this.me, px = m.pos.x - o.x, py = m.eyeY() - o.y, pz = m.pos.z - o.z, u = px * v.x + py * v.y + pz * v.z; if (u < 6 || u > t) return; const d = Math.hypot(px - v.x * u, py - v.y * u, pz - v.z * u); if (d < 2.2 && this.time - (this.wz || 0) > 0.09) { this.wz = this.time; this.app.audio.play('whiz', { x: o.x + v.x * u, y: o.y + v.y * u, z: o.z + v.z * u }, 0.8); } }
+
+  // windows: the first unbroken one a line crosses
+  pane(o, v, t, all) {
+    let best = t, hit = null; const P = this.pieces;
+    for (const [ty, a, b] of [[WX, 'x', 'z'], [WZ, 'z', 'x']]) {
+      if (Math.abs(v[a]) < 1e-4) continue;
+      const s = v[a] > 0 ? 1 : -1; let n = s > 0 ? Math.floor(o[a] / T) + 1 : Math.ceil(o[a] / T) - 1;
+      for (let c = 0; c < 50; c++, n += s) {
+        const q = (n * T - o[a]) / v[a]; if (q > (all ? t : best)) break;
+        const y = o.y + v.y * q, w = o[b] + v[b] * q, l = Math.floor(y / L), m = Math.floor(w / T), p = ty === WX ? P.get(ty, n, m, l) : P.get(ty, m, n, l);
+        if (!p?.pane || p.gone) continue; const u = w - m * T, h = y - l * L; if (!(HOLES[p.v] || []).some((e) => u > e[0] && u < e[1] && h > e[2] && h < e[3])) continue;
+        if (all) this.smash(p); else { best = q; hit = p; }
+      }
+    }
+    return hit && best;
+  }
+  panes(o, v, t) { this.pane(o, v, Math.min(t, 120), true); }
+  through(x, z, p) { // someone going through a window takes the glass with them
+    const l = Math.floor((p.y + 1.2) / L), i0 = Math.floor(x / T), i1 = Math.floor(p.x / T), k0 = Math.floor(z / T), k1 = Math.floor(p.z / T);
+    if (i0 !== i1) this.smash(this.pieces.get(WX, Math.max(i0, i1), k1, l)); if (k0 !== k1) this.smash(this.pieces.get(WZ, i1, Math.max(k0, k1), l));
+  }
+  smash(p) { if (!p?.pane || p.gone) return; p.bld.smash(p); for (const h of HOLES[p.v]) { const u = (h[0] + h[1]) / 2, c = p.t === WX ? { x: p.i * T, y: p.l * L + (h[2] + h[3]) / 2, z: p.k * T + u } : { x: p.i * T + u, y: p.l * L + (h[2] + h[3]) / 2, z: p.k * T }; this.fx.glass(c, h[1] - h[0], h[3] - h[2], p.t === WX); this.app.audio.play('glass', c, 0.8); } }
 
   matOf(w) { const o = w?.collider?.owner; return w?.terrain || !o ? 'dirt' : o.type === 'car' ? 'metal' : o.mat || 'wood'; }
 
@@ -511,7 +536,7 @@ export class Match {
     this.pathBudget = 2;
     const cp = this.cam.position;
     for (const a of this.actors) {
-      if (!a.alive) { a.deadT = (a.deadT || 0) + dt; continue; }
+      if (!a.alive) { a.deadT = (a.deadT || 0) + dt; a.flash = Math.max(0, a.flash - dt * 5); continue; }
       if (!a.bot) { a.update(dt); continue; }
       // bots far away think and move in bigger, cheaper steps
       const far = Math.hypot(a.pos.x - cp.x, a.pos.z - cp.z) > 130;
@@ -562,15 +587,25 @@ export class Match {
     const s = c.shake * c.shake * 0.035, sx = Math.sin(this.time * 61) * s, sy = Math.sin(this.time * 47 + 1) * s;
     cam.rotation.set(c.pitch + sy, c.yaw + sx, sx * 0.5, 'YXZ');
     const f = V(), r = V(1, 0, 0); r.set(1, 0, 0).applyEuler(cam.rotation); f.set(0, 0, 1).applyEuler(cam.rotation);
-    const o = V().set(p.x, c.y + c.up, p.z), W = this.world, ig = (x) => (a.car && x.owner === a.car) || (x.owner?.type === 'tree' && x.owner.mat === 'wood') || x.owner?.v === 'rail';
+    c.dip = Math.max(0, (c.dip || 0) - dt * 3.2);
+    const o = V().set(p.x, c.y + c.up - Math.sin(Math.min(1, c.dip) * Math.PI) * 0.22, p.z), W = this.world, ig = (x) => (a.car && x.owner === a.car) || (x.owner?.type === 'tree' && x.owner.mat === 'wood') || x.owner?.v === 'rail';
     const clear = (from, dir, len, pad) => { if (len < 0.01) return 0; const h = W.raycast(from.x, from.y, from.z, dir.x, dir.y, dir.z, len + pad, ig); return h ? Math.max(0, h.t - pad) : len; };
     if (a.mode !== 'bus') {
-      const rr = clear(o, r, c.right, 0.22);
+      // look over whichever shoulder has room; right against a trunk or an unbroken window the camera stays on this side of it
+      const O = V().copy(o), tree = (x) => !(x.owner?.type === 'tree' && x.owner.mat === 'wood');
+      const reach = (q) => { const g = V().copy(O).addScaledVector(r, q); let b = Math.min(clear(g, f, c.back, 0.25), clear(V().copy(g).addScaledVector(r, 0.15), f, c.back, 0.2)); const h = W.raycast(g.x, g.y, g.z, f.x, f.y, f.z, b + 0.3, tree); if (h && b - h.t < 1.3) b = Math.max(0, h.t - 0.3); if (a.mode === 'ground') { const w = this.pane(g, f, b); if (w) b = Math.max(0, w - 0.25); } return b; };
+      let want = clear(o, r, c.right, 0.22), top = reach(want);
+      if (top < Math.min(c.back, 1.7) && a.mode === 'ground' && !aim) for (const q of [0.3, 0, -0.45]) { const s = q < 0 ? -clear(o, V().copy(r).negate(), -q, 0.22) : Math.min(q, want), b = reach(s); if (b > top + 0.35) { top = b; want = s; } }
+      c.side = c.side === undefined || a.mode !== 'ground' ? want : c.side + (want - c.side) * (1 - Math.exp(-dt * 12)); const rr = Math.min(c.side, clear(O, r, Math.max(0, c.side), 0.22) || c.side);
       o.addScaledVector(r, rr);
-      let b = Math.min(clear(o, f, c.back, 0.25), clear(V().copy(o).addScaledVector(r, 0.15), f, c.back, 0.2));
+      let b = reach(rr);
       c.b = c.b === undefined || b < c.b ? b : c.b + (b - c.b) * (1 - Math.exp(-dt * 7)); b = Math.min(b, c.b);
       if (scope && c.scope > 0.6) b = 0;
       o.addScaledVector(f, b);
+      if (a.mode === 'ground' && c.scope < 0.6) { // squeezed against a wall: rise over the shoulder and keep clear of curtains and frames
+        if (b < 1 && !aim) o.y += clear(o, V(0, 1, 0).set(0, 1, 0), (1 - b) * 0.3, 0.2);
+        for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = W.raycast(o.x, o.y, o.z, x, 0, z, 0.34, ig); if (h && h.t < 0.34) { o.x -= x * (0.34 - h.t); o.z -= z * (0.34 - h.t); } }
+      }
       c.dist = b;
     } else { o.addScaledVector(f, c.back); c.dist = 9; }
     cam.position.copy(o);
@@ -592,7 +627,8 @@ export class Match {
     const up = Math.max(0, cam.position.y - this.land.heightAt(cam.position.x, cam.position.z));
     g.nearRange = 46;
     g.aimShadow(V().copy(cam.position).addScaledVector(f, 32).setY(Math.min(cam.position.y - 1, cam.position.y - Math.min(up, 60))));
-    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.42, 0, 5, 3.4, 1.7, 0.7, 0); this.nature.update(dt, cam); this.marksL.update(dt, cam, fx); this.aura.update(dt, cam, fx, this.me ? this.indoor(this.me) : 1);
+    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.30, 0, 2.0, 1.35, 0.7, 0.5, 0); for (const q of this.towns.lit) { const s = (q.x * 0.37 + q.z * 0.71) % 1; fx.quad(q.x, q.y - 0.02, q.z, q.w, 8, 1, 1, 1, 0.3 + s * 0.2, q.h * 0.62); fx.quad(q.x + 0.04, q.y - 0.02, q.z + 0.03, q.w * 0.6, 8, 1, 1, 1, 0.8 + s * 0.1, q.h * 0.42); fx.quad(q.x, q.y + q.h * 0.4, q.z, q.w * 1.5, 0, 1.5, 0.55, 0.1, 0.35, 0); if (Math.random() < dt * 3) fx.add({ x: q.x + (Math.random() - 0.5) * q.w, y: q.y + q.h * 0.6, z: q.z + (Math.random() - 0.5) * 0.1, vx: (Math.random() - 0.5) * 0.3, vy: 0.9 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.3, g: -0.5, drag: 0.6, life: 0.7 + Math.random() * 0.6, size: 0.012, sh: 0, c: [5, 1.8, 0.3], a: 1 }); }
+    if (this.phase === 'lobby') { const w = LOBBY.yaw - 0.7; G.uPL.value[2].set(me.pos.x + Math.sin(w) * 2.6, me.pos.y + 2.3, me.pos.z + Math.cos(w) * 2.6, 6.5); G.uPC.value[2].set(3.4, 2.9, 2.4); } this.nature.update(dt, cam); this.marksL.update(dt, cam, fx); this.aura.update(dt, cam, fx, this.me ? this.indoor(this.me) : 1);
     this.wall.visible = S.phase > 0 || S.state === 'move';
     this.drawBuilds();
     md.begin();
@@ -652,7 +688,7 @@ export class Match {
       const dive = a.body.w.dive;
       s.radius = 1.7;
       if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(a.car.seat[0], a.car.seat[1], a.car.seat[2])).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); const gl = a.body.w.glide; if (dive > 0.02 || gl > 0.02) { const hang = gl * 5.2 + 0.95; M4.multiply(R.makeTranslation(0, hang, 0)).multiply(R.makeRotationZ((a.bank || 0) * (dive * 0.55 + gl * 0.30))).multiply(R.makeRotationX(dive * (1.36 + (a.dart || 0) * 0.95) + gl * ((a.surge || 0) * 0.16 + Math.sin(this.time * 1.3 + a.pos.x) * 0.03 - Math.max(0, 0.7 - (a.chuteT || 0)) * 0.9))).multiply(R.makeTranslation(0, -hang, 0)); } M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); if (a.k !== 1) M4.multiply(R.makeScale(a.k, a.k, a.k)); }
-      const mine = a === this.me && !this.over, hide = mine && (dist < 0.75 || this.camS.scope > 0.6);
+      const mine = a === this.me && !this.over, hide = mine && (dist < 0.55 || this.camS.scope > 0.6);
       P.draw(a.body, a.outfit, M4, d * (this.camS.fov / 52), { flash: a.flash * 0.6, amb: this.indoor(a), visible: vis && !hide, shadow: shd });
       a.drawn = this.frame;
       if (hide || !a.alive || s.center.distanceTo(cam) > 230) { if (a.gun) a.body.hand(M4, a.body.held); continue; }
