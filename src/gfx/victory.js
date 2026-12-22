@@ -1,12 +1,14 @@
-// Victory cinematic, played when a local player's team wins the match:
-// the back of the opponent's goal flaps down, a road builds itself up into the sky, the
-// winner drives up it, falls off the end into a black hole and explodes. The hole swells
+// The finale, played after every match with a local player, win or lose: the back of the
+// opponent's goal flaps down, a road builds itself up into the sky, the player drives up it
+// and falls off the end into a black hole. In there a giant dunks the car (dunk.js) and it
+// explodes. The hole swells
 // and swallows the stadium and the city, the camera pulls out to space, the Earth is eaten
 // by a black hole far bigger than the planet, and then the whole universe explodes.
 import * as THREE from 'three';
 import { S, ARENA, TEAM_COLORS } from '../config.js';
 import { BlackHole } from './blackHole.js';
 import { SpaceScene } from './space.js';
+import { DunkScene } from './dunk.js';
 import { NOISE, ATMOS, LIGHT_UNIFORMS } from './glsl.js';
 
 const { halfZ: HZ, goalDepth: GD, goalH: GH, goalHalfW: GW } = ARENA;
@@ -140,11 +142,15 @@ function arenaRig(arena) {
 }
 
 export class VictoryCinematic {
-  constructor(match, champ, team) {
+  // champ: the local player who drives; win: the team that won the match
+  constructor(match, champ, win) {
+    const team = champ.car.team;
     this.match = match;
     this.app = match.app;
     this.champ = champ;
     this.team = team;
+    this.win = win;
+    this.won = win === team;
     this.target = 1 - team; // the goal we drive through
     this.s = this.target === 0 ? -1 : 1;
     this.t = 0;
@@ -182,8 +188,8 @@ export class VictoryCinematic {
     this.camLook = new THREE.Vector3();
     this.camUp = new THREE.Vector3(0, 1, 0);
     this.camInit = false;
-    this.caption(`${team === 0 ? 'BLUE' : 'ORANGE'} WINS!`, `${match.scores[0]} - ${match.scores[1]}`, team === 0 ? 'blue' : 'orange');
-    app.audio.cine('rise');
+    this.caption(`${win === 0 ? 'BLUE' : 'ORANGE'} WINS!`, this.won ? `${match.scores[0]} - ${match.scores[1]}` : `${match.scores[0]} - ${match.scores[1]}, and you're still going in`, win === 0 ? 'blue' : 'orange');
+    app.audio.cine(this.won ? 'rise' : 'lose');
   }
 
   P(x, y, z) { return new THREE.Vector3(x, y, this.s * z); }
@@ -532,7 +538,8 @@ export class VictoryCinematic {
     this.t += dt;
     if (skip && t > 1.0) { this.finish(true); return false; }
     this.updateFlashes(dt);
-    if (this.stage === 1) this.updateStadium(t, dt);
+    if (this.dunk) { this.t = t; this.updateDunk(dt); }
+    else if (this.stage === 1) this.updateStadium(t, dt);
     else this.updateSpace(t, dt);
     if (this.done) return false;
     this.app.gfx.render();
@@ -594,6 +601,9 @@ export class VictoryCinematic {
       model.root.scale.set(1 - stretch * 0.7, 1 - stretch * 0.7, 1 + stretch * 5).multiplyScalar(S);
       if (c2.boosting) match.effects.carTrail(c2, this.carPos, this.carQuat, dt, model.look);
       app.audio.updateEngine(this.engine, 2300, 0, false, false, u < 0.6);
+    } else if (this.once('dunk')) {
+      this.enterDunk();
+      return;
     } else if (this.once('boom')) {
       // the car explodes inside the hole, and the hole swells
       this.champ.model.root.visible = false;
@@ -652,6 +662,41 @@ export class VictoryCinematic {
       app.audio.cine('whoosh');
     }
     if (t > this.tSpace && this.once('space')) this.enterSpace();
+  }
+
+  // ------------------------------------------------------------------ inside the hole
+  enterDunk() {
+    const app = this.app;
+    app.audio.updateEngine(this.engine, 0, 0, false, false, false);
+    this.flash('#000000', 1, 0.001, 0.05, 0.4);
+    this.champ.model.root.visible = true;
+    this.dunk = new DunkScene(this.champ.model, this.quality, {
+      flash: (c, p, r, h, f) => this.flash(c, p, r, h, f),
+      text: () => this.caption('DUNKED ON!', 'by the greatest of all time', 'dunk'),
+      sound: (n) => app.audio.cine(n),
+    });
+    this.view.camera = this.dunk.camera;
+    this.view.hfov = 90;
+    app.gfx.overrideScene = this.dunk.scene;
+    app.gfx.setViews([this.view]);
+  }
+
+  updateDunk(dt) {
+    const d = this.dunk;
+    d.update(dt);
+    if (d.t > 6.7 && this.once('dunk-off')) this.hideCaption();
+    const want = d.fov * 1.45;
+    if (Math.abs(want - this.view.hfov) > 0.5) { this.view.hfov = want; this.app.gfx.updateCameras(); }
+    if (d.done) this.leaveDunk();
+  }
+
+  leaveDunk() {
+    this.dunk.dispose();
+    this.dunk = null;
+    this.view.camera = this.camera;
+    this.view.hfov = 82;
+    this.app.gfx.overrideScene = null;
+    this.app.gfx.setViews([this.view]);
   }
 
   updateSuck(ts) {
@@ -806,7 +851,7 @@ export class VictoryCinematic {
     app.audio.stopEngine(this.engine);
     const fx = {
       flash: (c, p, r, h, f) => this.flash(c, p, r, h, f),
-      text: () => this.caption(`${this.team === 0 ? 'BLUE' : 'ORANGE'} WINS!`, '...and blew up the universe', 'final ' + (this.team === 0 ? 'blue' : 'orange')),
+      text: () => this.caption(`${this.win === 0 ? 'BLUE' : 'ORANGE'} WINS!`, this.won ? '...and blew up the universe' : 'You took the whole universe with you', 'final ' + (this.win === 0 ? 'blue' : 'orange')),
       sound: (n) => app.audio.cine(n),
       shake: (a) => { this.space.shakeAmt = Math.max(this.space.shakeAmt, a); },
     };
@@ -852,6 +897,7 @@ export class VictoryCinematic {
     const app = this.app;
     const match = this.match;
     if (this.bloomWas && app.gfx.bloom) Object.assign(app.gfx.bloom, this.bloomWas);
+    if (this.dunk) { this.dunk.dispose(); this.dunk = null; }
     app.gfx.overrideScene = null;
     if (this.space) { this.space.dispose(); this.space = null; }
     this.cine.reset();

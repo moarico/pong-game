@@ -294,8 +294,9 @@ export class Match {
     this.app.arena.cheer(0.9);
     this.app.arena.celebrate(win);
     this.botTalk('end', 0.9);
-    // a local player won: roll the victory cinematic before the results
-    const champ = this.humans.filter((p) => p.car.team === win).sort((a, b) => b.car.stats.score - a.car.stats.score)[0];
+    // win or lose, a local player goes into the black hole before the results
+    const rank = (p) => (p.car.team === win ? 1e6 : 0) + p.car.stats.score;
+    const champ = [...this.humans].sort((a, b) => rank(b) - rank(a))[0];
     if (champ && this.app.settings.victoryFx !== false) {
       this.app.hud.hideBanner();
       this.effects.clear();

@@ -330,3 +330,6 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 }
 .cine.on .cine-skip { opacity: 1; }
 .cine.out .cine-skip { opacity: 0; transition-delay: 0s; }
+.cine-text.dunk { top: 18.5%; }
+.cine-text.dunk .cine-main { font-size: clamp(36px, 9vmin, 104px); }
+.cine-text.dunk .cine-main { color: #fff3e2; text-shadow: 0 0 34px #ff6a1a, 0 0 80px #c8210a, 0 6px 14px rgba(0,0,0,0.7); }
