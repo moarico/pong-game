@@ -21,10 +21,10 @@ export class Fx {
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `
       varying vec2 vQ; varying vec4 vC2; varying float vS; varying vec3 vW; uniform sampler2D uNoise;
       void main() { float r = length(vQ), a = 0., add = 0.; vec3 c = vC2.rgb;
-        if (vS == 0.) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (vS == 1.) { a = (1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
+        if (vS == 0.) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (vS == 1.) { a = max(0., 1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
         else if (vS == 2.) { float n = texture2D(uNoise, vQ * .22 + vC2.rg * 3. + vC2.a * .07).r; a = smoothstep(1., .25, r + (n - .5) * .9) * .85; c *= .55 + .45 * (vQ.y * .5 + .5) + (n - .5) * .5; c *= (uSkyC * .5 + uSunC * .28); }
         else if (vS == 3.) { a = smoothstep(.12, 0., abs(r - .86)); add = 1.; } else if (vS == 4.) { float t = atan(vQ.y, vQ.x); a = pow(max(0., 1. - r * (1.15 + .55 * sin(t * 5.) * sin(t * 3. + 1.))), 1.5) * 1.6; add = 1.; }
-        else if (vS == 5.) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else { a = pow(1. - abs(vQ.x), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
+        else if (vS == 5.) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else { a = pow(max(0., 1. - abs(vQ.x)), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
         a *= vC2.a; if (a < .004) discard; if (add < .5) c = haze(c, vW); gl_FragColor = vec4(tone(c) * a, a * (1. - add * .92)); }`, { uNoise: { value: A.tex.noise } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
