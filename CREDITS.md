@@ -16,7 +16,7 @@ Real car models by these artists, used under the [Creative Commons Attribution 4
 | [( FREE ) Dodge Challenger SRT](https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa) | [SDC PERFORMANCE™️](https://sketchfab.com/Lambo_SC04) |
 | [Mazda RX-7 FD](https://sketchfab.com/3d-models/none-d35ff630df614771b82e7b2f59035b1e) | [Lexyc16](https://sketchfab.com/Lexyc16) |
 
-Changes made for this game: turned and scaled, body widened by 8%, hidden parts removed, meshes simplified, textures repacked, paint made recolourable, wheels separated so they turn, and shading baked in.
+Changes made for this game: turned and scaled, hidden parts removed, meshes simplified, textures repacked, paint made recolourable, wheels separated so they turn, and shading baked in.
 
 The files come from the [carros](https://github.com/pedrosoandre/carros) collection by Pedro Andre, which gathers and catalogues them. To rebuild `src/gfx/car/real.js`, put its `.glb` files in a folder and run `node scripts/import-cars.mjs <folder>`.
 

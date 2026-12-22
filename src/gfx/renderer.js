@@ -118,7 +118,7 @@ void main() {
   c = aces(c * uExposure * 1.55);
   // grade: gentle S-curve, richer colour, warm lights against cool shadows
   float l = luma(c);
-  c = mix(vec3(l), c, 1.12);
+  c = mix(vec3(l), c, 0.97);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
   c += vec3(0.012, 0.003, -0.012) * smoothstep(0.35, 0.95, l) + vec3(-0.006, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.35, l));
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -331,7 +331,7 @@ export class GameRenderer {
   // objects to leave out (anything that moves).
   captureEnv(uniforms, hide = []) {
     if (!this.envRT) {
-      const size = this.quality === 'low' ? 128 : 256;
+      const size = this.quality === 'low' ? 128 : this.quality === 'high' ? 512 : 256;
       this.envRT = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
       this.envCam = new THREE.CubeCamera(0.5, 7000, this.envRT);
       this.envCam.position.set(0, 3, 0);

@@ -736,7 +736,7 @@ export class Match {
       fc.steerVisual = s[a + k + 11]; fc.wheelSpin = s[a + k + 12];
       p.model.update(fc, _p, _q, dt);
       fc.onGround = !!(fl & 8);
-      this.app.arena.ground(i, _p, ...this.facing(_q), 0.38, 0.72, 17, !fc.demolished);
+      this.app.arena.ground(i, _p, ...this.facing(_q), 0.44, 0.98, 17, !fc.demolished);
       this.effects.carTrail(fc, _p, _q, dt, p.model.look);
       if (i === this.goalScorer) { (this.scPos || (this.scPos = new THREE.Vector3())).copy(_p); (this.scQuat || (this.scQuat = new THREE.Quaternion())).copy(_q); }
       k += 13;
@@ -788,7 +788,7 @@ export class Match {
       p.ipos = (p.ipos || new THREE.Vector3()).copy(_p);
       p.iquat = (p.iquat || new THREE.Quaternion()).copy(_q);
       p.model.update(c, _p, _q, dt);
-      app.arena.ground(i, _p, ...this.facing(_q), 0.38, 0.72, 17, !c.demolished);
+      app.arena.ground(i, _p, ...this.facing(_q), 0.44, 0.98, 17, !c.demolished);
       const skid = this.state === 'replay' ? 0 : TireMarks.skid(c);
       this.tireMarks.update(c, _p, _q, skid);
       this.effects.dirt(c, _p, _q, skid, dt, app.arena.ice);

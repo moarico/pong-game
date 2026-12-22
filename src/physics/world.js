@@ -175,7 +175,7 @@ export function collideCars(a, b, time, events, bumpTimes) {
   if (a.demolished || b.demolished) return false;
   a.hitboxCenter(_ca);
   b.hitboxCenter(_cb);
-  if (_ca.distanceToSquared(_cb) > 250 * 250) return false;
+  if (_ca.distanceToSquared(_cb) > 270 * 270) return false;
   a.forward(_fa);
   b.forward(_fb);
   const rad = 36;

@@ -13,14 +13,14 @@ import { M } from '../src/gfx/car/materials.js';
 import { CAR } from '../src/config.js';
 
 const OUT = fileURLToPath(new URL('../src/gfx/car/real.js', import.meta.url));
-const LEN = 138, WIDE = 1.08, MID = 12, GROUND = -CAR.restHeight;
-const TRIS = { body: [20000, 8000], wheel: [4200, 1200] };
+const LEN = 138, WIDE = 1, MID = 12, GROUND = -CAR.restHeight;
+const TRIS = { body: [38000, 11000], wheel: [6500, 1800], glass: [4000, 1200] };
 
 // yaw: quarter turns that bring the nose to +z. The lists are material names: paint takes the team
-// colour, head/tail light up, lens is clear plastic in front of a lamp (left out), skip is left out.
+// colour, head/tail light up, lens is clear plastic in front of a lamp, skip is left out.
 const CARS = {
   skyline: { file: 'nissan-gt-r', yaw: 0, paint: ['Material.001'], tire: ['Material.010'], glass: ['Material.006'], tailtex: ['Material.009'], lens: ['Material'], tail: ['Material.015'], skip: ['Cofre do motor', 'Radiador', 'Bateria', 'Polo positivo', 'Reservatório', 'METAL', 'PLASTIC', 'RUBBER'] },
-  porsche: { file: 'porsche-911', yaw: 0, paint: ['Material.001'], tire: ['Material.008'], glass: ['Material.014'], lens: ['Material.013'], tail: ['Material.006'], amber: ['Material.011', 'Material.010'], clear: ['Material.012'] },
+  porsche: { file: 'porsche-911', yaw: 0, paint: ['Material.001'], tire: ['Material.008'], glass: ['Material.014'], head: ['Material.013'], tail: ['Material.006'], amber: ['Material.011', 'Material.010'], clear: ['Material.012'] },
   revuelto: { file: 'lamborghini-revuelto', yaw: 0, paint: ['Body'], tire: ['Tire'], glass: ['Windows'], caliper: ['Caliper'], head: ['Light', 'Headlight_light'], tail: ['Tail_light', 'Tail_light_brake', 'Taillight_rear'], lens: ['Headlight_glass.001', 'Headlight_glass', 'Taillight_glass', 'Turning_light_glass'], skip: ['Sphere'] },
   corvette: { file: 'chevrolet-corvette-c8', yaw: 2, paint: ['Body_Color'], tire: ['Tire_Treads', 'Tire_Sidewall'], glass: ['Windshield', 'Dark_Engine_View_Glass', 'Other_Glasses_than_Windshield'], head: ['Headlights'], glow: ['Day_Lights', 'Lights'], skip: ['License_Plate_Background', 'License_Plate'] },
   mustang: { file: 'ford-mustang', yaw: 0, paint: ['carpaint'], tire: ['tire'], glass: ['tinted_glass'], head: ['light', 'white_gloss'], tail: ['rearlight'], amber: ['orange'], caliper: ['brake'] },
@@ -48,7 +48,7 @@ async function load(key, dir) {
     if (mr) { const s = await sharp(mr.getImage()).stats(); o.rough *= s.channels[1].mean / 255; o.metal *= s.channels[2].mean / 255; }
     const t = m && m.getBaseColorTexture();
     if (t) { o.tex = t.getImage(); const s = await sharp(o.tex).stats(); o.avg = o.col.map((c, i) => c * Math.pow((s.channels[i] || s.channels[0]).mean / 255, 2.2)); }
-    o.id = has(cfg.skip, n) || has(cfg.lens, n) ? -1 : has(cfg.paint, n) ? M.PAINT : has(cfg.glass, n) ? M.GLASS : has(cfg.head, n) || has(cfg.clear, n) ? M.HEADTEX : has(cfg.tail, n) ? M.TAILTEX : has(cfg.caliper, n) ? M.CALIPER : has(cfg.tailtex, n) || has(cfg.glow, n) ? M.TAILTEX : M.TEX;
+    o.id = has(cfg.skip, n) ? -1 : has(cfg.lens, n) ? M.LENS : has(cfg.paint, n) ? M.PAINT : has(cfg.glass, n) ? M.GLASS : has(cfg.head, n) || has(cfg.clear, n) ? M.HEADTEX : has(cfg.tail, n) ? M.TAILTEX : has(cfg.caliper, n) ? M.CALIPER : has(cfg.tailtex, n) || has(cfg.glow, n) ? M.TAILTEX : M.TEX;
     const glow = has(cfg.tailtex, n) || has(cfg.glow, n);
     if (o.id === M.HEADTEX) { o.tex = null; o.col = [0.9, 0.9, 0.9]; }
     if (o.id === M.TAILTEX && !glow) { o.tex = null; o.col = [0.9, 0.02, 0.01]; }
@@ -118,11 +118,12 @@ function look(P, I, res, views, onView) {
   }
 }
 
-function cullAndShade(P, N, I, res) {
+// `clear`: windows in front of all this; they hide nothing, and only their outer layer is kept
+function cullAndShade(P, N, I, res, clear = null) {
   const nt = I.length / 3, front = new Float32Array(nt), back = new Float32Array(nt), open = new Float32Array(P.length / 3), sum = new Float32Array(P.length / 3);
   const G = new Float32Array(nt * 3);
   for (let t = 0; t < nt; t++) { const [a, b, c] = [I[t * 3] * 3, I[t * 3 + 1] * 3, I[t * 3 + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]); G[t * 3] = u[1] * v[2] - u[2] * v[1]; G[t * 3 + 1] = u[2] * v[0] - u[0] * v[2]; G[t * 3 + 2] = u[0] * v[1] - u[1] * v[0]; }
-  look(P, I, res, 90, ({ d, ID }) => { for (let o = 0; o < ID.length; o++) { const t = ID[o]; if (t < 0) continue; if (G[t * 3] * d[0] + G[t * 3 + 1] * d[1] + G[t * 3 + 2] * d[2] > 0) front[t]++; else back[t]++; } });
+  look(P, clear ? [...I, ...clear] : I, res, 90, ({ d, ID }) => { for (let o = 0; o < ID.length; o++) { const t = ID[o]; if (t < 0 || t >= nt) continue; if (G[t * 3] * d[0] + G[t * 3 + 1] * d[1] + G[t * 3 + 2] * d[2] > 0) front[t]++; else back[t]++; } });
   const keep = [];
   for (let t = 0; t < nt; t++) {
     if (front[t] + back[t] < 2) continue;
@@ -144,7 +145,7 @@ function pack(o, { P, N, UV, MT, mats, ao, scale }, idx, [t0, t1]) {
   order.forEach((i, j) => { for (let k = 0; k < 3; k++) { pos[j * 3 + k] = P[i * 3 + k]; attr[j * 5 + k] = N[i * 3 + k]; } attr[j * 5 + 3] = mats[MT[i]].use ? UV[i * 2] : 0; attr[j * 5 + 4] = mats[MT[i]].use ? UV[i * 2 + 1] : 0; });
   // materials must not bleed into each other: simplify each on its own, sharing the triangle budget by need
   const run = (src, target, w, err) => { const [r, e] = MeshoptSimplifier.simplifyWithAttributes(src, pos, 3, attr, 5, w, null, Math.min(src.length, target * 3), err, []); return [r, e]; };
-  const [hi, e0] = run(J, t0, [0.35, 0.35, 0.35, 0.6, 0.6], 0.012);
+  const [hi, e0] = run(J, t0, [0.35, 0.35, 0.35, 0.6, 0.6], 0.004);
   const [lo] = run(hi, t1, [0.08, 0.08, 0.08, 0.2, 0.2], 0.08);
   const map = new Map(), ord = [], rr = (ix) => Uint16Array.from(ix, (v) => { let r = map.get(v); if (r === undefined) { r = ord.length; ord.push(v); map.set(v, r); } return r; });
   const i0 = rr(hi), i1 = rr(lo);
@@ -192,9 +193,10 @@ async function convert(key, dir) {
     [['f', 1], ['r', 1], ['f', -1], ['r', -1]].forEach(([a, sg], q) => { const w = W[a]; if (Math.hypot(y - w.y, z - w.z) > w.r * 1.035 || Math.abs(x - sg * w.x) > w.w * 1.45) f &= ~(1 << q); });
     fit.set(r, f);
   }
-  const parts = { body: [], f: [], r: [] };
+  const parts = { body: [], f: [], r: [], glass: [] };
   for (let t = 0; t < I.length; t += 3) {
     const f = fit.get(find(I[t])), m = mats[MT[I[t]]], q = [I[t], I[t + 1], I[t + 2]];
+    if (m.id === M.GLASS || m.id === M.LENS) { parts.glass.push(...q); continue; }
     if (!f || (m.id === M.CALIPER) || m.id === M.PAINT && !(f && m.id === M.PAINT && I.length)) { if (!(f && m.id === M.CALIPER && W.f.steer && false)) parts.body.push(...q); continue; }
     if (f & 1) parts.f.push(...q); else if (f & 2) parts.r.push(...q); // the far side reuses the near side's wheels
   }
@@ -203,19 +205,20 @@ async function convert(key, dir) {
     for (const i of parts[nm]) { if (done.has(i)) continue; done.add(i); const x = P[i * 3] - w.x, z = P[i * 3 + 2] - w.z; P[i * 3] = x * c - z * s; P[i * 3 + 2] = x * s + z * c; P[i * 3 + 1] -= w.y; const a = N[i * 3], b = N[i * 3 + 2]; N[i * 3] = a * c - b * s; N[i * 3 + 2] = a * s + b * c; }
     if (!w.steer || Math.abs(w.steer) < 0.03) w.steer = 0;
   }
-  for (const i of new Set(parts.body)) { P[i * 3] *= WIDE; const l = Math.hypot(N[i * 3] / WIDE, N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= WIDE * l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; }
+  for (const i of new Set([...parts.body, ...parts.glass])) { P[i * 3] *= WIDE; const l = Math.hypot(N[i * 3] / WIDE, N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= WIDE * l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; }
   for (const nm of ['f', 'r']) if (!parts[nm].length) throw new Error('no wheel ' + nm + JSON.stringify(W));
-  const sh = {}; for (const nm of ['body', 'f', 'r']) sh[nm] = cullAndShade(P, N, parts[nm], nm === 'body' ? 1100 : 420);
+  const sh = {}; for (const nm of ['body', 'f', 'r']) sh[nm] = cullAndShade(P, N, parts[nm], nm === 'body' ? 1300 : 420);
+  sh.glass = cullAndShade(P, N, parts.glass, 900, parts.body);
   // texture sheet: pictures that are really visible, plus one flat swatch per plain material
-  const need = new Map(); for (const nm of ['body', 'f', 'r']) for (const i of sh[nm].idx) need.set(MT[i], (need.get(MT[i]) || 0) + 1);
+  const need = new Map(); for (const nm of ['body', 'f', 'r', 'glass']) for (const i of sh[nm].idx) need.set(MT[i], (need.get(MT[i]) || 0) + 1);
   const pics = new Map();
   for (const [mi, n] of need) { const m = mats[mi]; m.use = !!m.tex && (m.id === M.TEX || m.id === M.TAILTEX) && m.uvMax < 1.1; if (m.tex && !m.use) m.col = m.avg; if (m.use) { const p = pics.get(m.tex) || { n: 0, ms: [] }; p.n += n; p.ms.push(m); pics.set(m.tex, p); } }
-  const S = 1024, comp = [], list = [...pics].sort((a, b) => b[1].n - a[1].n), free = [];
-  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) free.push([x * 512, y * 512, 512]);
+  const S = 2048, H = S / 2, Q = S / 4, comp = [], list = [...pics].sort((a, b) => b[1].n - a[1].n), free = [];
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) free.push([x * H, y * H, H]);
   const swatch = free.pop(); // bottom right quarter: swatches and small pictures
-  const small = []; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) small.push([swatch[0] + x * 256, swatch[1] + y * 256, 256]);
+  const small = []; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) small.push([swatch[0] + x * Q, swatch[1] + y * Q, Q]);
   const flats = small.pop();
-  if (list.length > 3) while (free.length + small.length < list.length && free.length) { const [x, y] = free.pop(); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) small.push([x + a * 256, y + b * 256, 256]); }
+  if (list.length > 3) while (free.length + small.length < list.length && free.length) { const [x, y] = free.pop(); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) small.push([x + a * Q, y + b * Q, Q]); }
   for (const [img, p] of list) {
     const c = free.shift() || small.shift(); if (!c) { for (const m of p.ms) { m.use = false; m.col = m.avg; } continue; }
     const f = p.ms[0].col.map((v) => Math.pow(v, 1 / 2.2));
@@ -228,7 +231,7 @@ async function convert(key, dir) {
   for (const mi of need.keys()) { const m = mats[mi]; if (m.use) continue; const x = flats[0] + (q % 8) * 32, y = flats[1] + (q >> 3) * 32; q++; m.cell = [x / S, y / S, 32 / S, 32 / S]; const [r, g, b] = m.col.map((v) => Math.round(lin(v))); comp.push({ input: { create: { width: 32, height: 32, channels: 4, background: { r, g, b, alpha: 1 } } }, left: x, top: y }); }
   const sheet = await sharp({ create: { width: S, height: S, channels: 4, background: { r: 20, g: 20, b: 20, alpha: 1 } } }).composite(comp).webp({ quality: 82, alphaQuality: 80 }).toBuffer();
   const e = { t: sheet.toString('base64') }, log = [];
-  for (const nm of ['body', 'f', 'r']) { e[nm] = {}; log.push(nm + ' ' + pack(e[nm], { P, N, UV, MT, mats, ao: sh[nm].ao }, sh[nm].idx, nm === 'body' ? TRIS.body : TRIS.wheel)); }
+  for (const nm of ['body', 'f', 'r', 'glass']) { e[nm] = {}; log.push(nm + ' ' + pack(e[nm], { P, N, UV, MT, mats, ao: sh[nm].ao }, sh[nm].idx, TRIS[nm] || TRIS.wheel)); }
   const R = (x) => Math.round(x * 100) / 100, rim = [...new Set(sh.body.idx)];
   let roof = [-99, 0]; for (const i of rim) if (Math.abs(P[i * 3]) < 6 && P[i * 3 + 2] > -22 && P[i * 3 + 2] < 14 && P[i * 3 + 1] > roof[0]) roof = [P[i * 3 + 1], P[i * 3 + 2]];
   e.w = [W.f, W.r].map((w) => [R(w.x * WIDE), R(w.y), R(w.z), R(w.r)]); e.roof = roof.map(R); e.back = R(span(rim, (i) => P[i * 3 + 2])[0]);

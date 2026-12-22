@@ -66,7 +66,8 @@ export class Arena {
   ground(slot, pos, fx, fz, hw, hl, base, on = true) {
     const o = FIELD_UNIFORMS.uObj.value[slot];
     if (!on) { o.w = 0; return; }
-    o.set(pos.x * 0.01, pos.z * 0.01, Math.max(0, (pos.y - base) * 0.01), 1);
+    const ahead = hl > hw ? 0.18 : 0; // a car reaches further forward than back
+    o.set(pos.x * 0.01 + fx * ahead, pos.z * 0.01 + fz * ahead, Math.max(0, (pos.y - base) * 0.01), 1);
     FIELD_UNIFORMS.uObjDir.value[slot].set(fx, fz, hl, hw);
   }
   clearGround() { for (const o of FIELD_UNIFORMS.uObj.value) o.w = 0; }

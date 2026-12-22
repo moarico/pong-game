@@ -38,6 +38,8 @@ function loadSettings() {
       if (s.difficulty === 'pro') delete s.difficulty;
       s.playVersion = 1;
     }
+    // once: cars go back to factory paint
+    if (s.playVersion < 2) { for (const l of s.looks || []) if (l) { l.paint = 0; l.finish = 1; l.decal = 'none'; } s.playVersion = 2; }
     return tidy({ ...d, ...s });
   } catch (e) {
     return tidy(d);

@@ -75,18 +75,18 @@ export class Showroom {
     this.model.update(c, this.pos, _q, dt);
     this.effects.carTrail(c, this.pos, _q, dt, this.model.look);
     _v.set(0, 0, 1).applyQuaternion(_q);
-    app.arena.ground(0, this.pos, _v.x, _v.z, 0.38, 0.72, 17);
+    app.arena.ground(0, this.pos, _v.x, _v.z, 0.44, 0.98, 17);
 
     // camera: three-quarter view with the car on the right, clear of the menu
     const aspect = app.gfx.width / app.gfx.height, wide = Math.min(1, Math.max(0, (aspect - 0.9) / 0.7));
     const sway = Math.sin(this.time * 0.12) * (garage ? 0.05 : 0.3);
-    const a = this.camYaw = Math.PI + 1.0 + sway, d = 4.5 - 0.6 * this.close + (1 - wide) * 1.6;
+    const a = this.camYaw = Math.PI + 1.0 + sway, d = 5.3 - 0.7 * this.close + (1 - wide) * 1.6;
     this.camera.position.set(Math.sin(a) * d, 0.8 + 0.22 * this.close + 0.1 * Math.sin(this.time * 0.17), Math.cos(a) * d);
     // aim to the left of the car so it sits in the right half
     const off = this.side = wide;
-    _v.set(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(0.84 * off);
+    _v.set(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(1.12 * off);
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(_v.x, 0.42 - 0.35 * (1 - wide), _v.z);
+    this.camera.lookAt(_v.x, 0.46 - 0.35 * (1 - wide), _v.z);
     app.arena.setScreens(0, 0, 'ARENA', null);
     this.effects.update(dt, this.camera);
     app.arena.update(dt);

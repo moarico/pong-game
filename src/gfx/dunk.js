@@ -14,7 +14,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 const JUMP = 2.35, CATCH = 2.85, SLAM = 4.45, LAND = 4.72, BLOW = 6.9;
-const RIM = new THREE.Vector3(0, 3.05, 0), RIM_R = 0.3, CAR = 0.46;
+const RIM = new THREE.Vector3(0, 3.05, 0), RIM_R = 0.3, CAR = 0.36;
 const CRATER = [0.05, -0.25];
 
 const VERT = 'varying vec3 vW, vN, vP; varying vec2 vUv; void main() { vUv = uv; vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }';

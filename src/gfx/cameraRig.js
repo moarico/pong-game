@@ -105,7 +105,7 @@ export class CameraRig {
       _L.copy(toBall);
       // keep the car on screen (lower part of the view)
       const toCar = _n.copy(carPos).addScaledVector(up, 10).sub(this.pos).normalize();
-      const maxA = THREE.MathUtils.degToRad(this.camera.fov * 0.5 - 12.5); // leaves room for the whole car
+      const maxA = THREE.MathUtils.degToRad(this.camera.fov * 0.5 - 17); // leaves room for the whole car
       const ang = Math.acos(THREE.MathUtils.clamp(toCar.dot(_L), -1, 1));
       if (ang > maxA) slerpDir(_L, toCar, _L, maxA / ang);
       // never look down steeply

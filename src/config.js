@@ -74,15 +74,15 @@ export const BALL = {
 export const CAR = {
   mass: 180,
   restHeight: 17,
-  // a little roomier than Rocket League's Octane, to match the size the cars are drawn
-  hitboxHalf: { x: 46, y: 19.5, z: 67 },
-  hitboxOffset: { x: 0, y: 22.2, z: 13.88 },
-  drawScale: 1.17,
+  // much bigger than Rocket League's Octane, to match the size the cars are drawn
+  hitboxHalf: { x: 46, y: 26, z: 94 },
+  hitboxOffset: { x: 0, y: 29, z: 17 },
+  drawScale: 1.5,
   wheels: [
-    { x: 25.9, z: 51.25, r: 12.5, front: true },
-    { x: -25.9, z: 51.25, r: 12.5, front: true },
-    { x: 29.5, z: -33.75, r: 15, front: false },
-    { x: -29.5, z: -33.75, r: 15, front: false },
+    { x: 33, z: 68, r: 12.5, front: true },
+    { x: -33, z: 68, r: 12.5, front: true },
+    { x: 33, z: -48, r: 15, front: false },
+    { x: -33, z: -48, r: 15, front: false },
   ],
   maxSpeed: 2300,
   maxDriveSpeed: 1410,
@@ -113,7 +113,7 @@ export const CAR = {
 export const BOOST_START = 33;
 
 // Chase camera: how far behind and above the car (uu)
-export const CAMERAS = { close: { label: 'Close', dist: 180, height: 80 }, normal: { label: 'Normal', dist: 220, height: 92 }, far: { label: 'Far (Rocket League)', dist: 280, height: 108 } };
+export const CAMERAS = { close: { label: 'Close', dist: 188, height: 84 }, normal: { label: 'Normal', dist: 214, height: 96 }, far: { label: 'Far (Rocket League)', dist: 290, height: 114 } };
 
 // Rocket League soccar boost pad layout ([x, z]).
 export const BIG_PADS = [

@@ -98,12 +98,12 @@ float contactAO(vec2 p) {
     vec4 o = uObj[i];
     if (o.w <= 0.0) continue;
     vec2 d = p - o.xy;
-    if (dot(d, d) > 9.0) continue;
+    if (dot(d, d) > 12.0) continue;
     vec4 k = uObjDir[i];
     vec2 q = vec2(abs(dot(d, k.xy)), abs(dot(d, vec2(-k.y, k.x))));
     float dist = length(max(q - k.zw, 0.0)) - min(0.25, min(k.z, k.w));
     float soft = 0.28 + o.z * 0.9;
-    a *= 1.0 - 0.82 * o.w * exp(-o.z * 1.6) * (1.0 - smoothstep(-0.25, soft, dist));
+    a *= 1.0 - 0.93 * o.w * exp(-o.z * 1.6) * (1.0 - smoothstep(-0.25, soft, dist));
   }
   return a;
 }
@@ -176,7 +176,7 @@ vec3 grassColor(vec2 p, float h, float tone, vec3 V, float shadow, float ao, out
   float macro = vnoise(p * 0.16) * 0.6 + vnoise(p * 0.9 + 9.0) * 0.4;
   float wear = smoothstep(0.62, 0.9, vnoise(p * 0.55 + 31.0)) * smoothstep(9.0, 1.0, length(vec2(p.x * 0.45, abs(p.y) - HZ + 4.0)));
   vec3 root = vec3(0.012, 0.03, 0.006);
-  vec3 tip = mix(vec3(0.045, 0.175, 0.022), vec3(0.115, 0.24, 0.035), tone * 0.7 + macro * 0.3);
+  vec3 tip = mix(vec3(0.052, 0.14, 0.028), vec3(0.118, 0.198, 0.05), tone * 0.7 + macro * 0.3);
   vec3 alb = mix(root, tip, h * h * 0.55 + h * 0.45);
   alb = mix(alb, vec3(0.11, 0.085, 0.045) * (0.4 + 0.6 * h), wear * 0.55);
   // blades leaning away look lighter than blades leaning toward you

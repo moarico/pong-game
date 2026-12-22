@@ -55,8 +55,9 @@ const make = (mode, mut) => {
   run(w, 1.2, () => { a.input.throttle = 1; });
   ok(w.ball.attachedTo === a, 'ball sticks to the first car that touches it');
   a.input.throttle = 0; b.place(a.pos.x, a.pos.z + 500, Math.PI);
-  run(w, 1, () => { b.input.throttle = 1; });
-  ok(a.demolished && !w.ball.attachedTo, 'an opponent touching the carrier demolishes it');
+  let dropped = false; // looked at right then: the attacker may pick the loose ball up afterwards
+  run(w, 1, () => { b.input.throttle = 1; if (a.demolished && !w.ball.attachedTo) dropped = true; });
+  ok(a.demolished && dropped, 'an opponent touching the carrier demolishes it');
   const s = make('spikerush'); run(s.w, 2); s.a.place(0, -700, 0); run(s.w, 1.2, () => { s.a.input.throttle = 1; });
   s.a.input.useItem = true; run(s.w, 0.05);
   ok(!s.w.ball.attachedTo, 'item button drops the ball');

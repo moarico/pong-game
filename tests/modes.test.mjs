@@ -1,4 +1,5 @@
 // Game-mode rule tests: Heatseeker homing and Rumble power-ups.
+import { CAR } from '../src/config.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { World } from '../src/physics/world.js';
@@ -100,7 +101,7 @@ test('spikes carry the ball until a flip launches it', () => {
   run(w, 1.5);
   assert.equal(w.ball.attachedTo, a, 'ball stuck to car');
   const dist = a.pos.distanceTo(w.ball.pos);
-  assert.ok(dist < 200, 'ball rides with car ' + dist);
+  assert.ok(dist < CAR.hitboxHalf.z + CAR.hitboxOffset.z + 93 + 25, 'ball rides with car ' + dist);
   a.input.jump = true; run(w, 0.05); a.input.jump = false; run(w, 0.08);
   a.input.pitch = -1; a.input.jump = true; run(w, 0.05); a.input.jump = false; a.input.pitch = 0;
   run(w, 0.3);

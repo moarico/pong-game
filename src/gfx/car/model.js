@@ -6,8 +6,8 @@ import { U } from '../env.js';
 import { LAYER } from '../renderer.js';
 import { carGeometry, realCar, realGeometry, realSheet } from './geometry.js';
 import { decalTexture } from './decals.js';
-import { carMaterial, blankDecal, M } from './shader.js';
-import { PAINTS, ACCENTS, BOOSTS, cleanLook } from './looks.js';
+import { carMaterial, glassMaterial, blankDecal, M } from './shader.js';
+import { paintHex, ACCENTS, BOOSTS, cleanLook } from './looks.js';
 
 const _a = new THREE.Vector3(), _qi = new THREE.Quaternion(), _c = new THREE.Color();
 
@@ -81,7 +81,7 @@ export class CarModel {
     // drawn a little larger than life, still standing on its tyres
     this.body = new THREE.Group();
     this.body.scale.setScalar(CAR.drawScale);
-    this.body.position.y = CAR.restHeight * (CAR.drawScale - 1);
+    this.body.position.y = CAR.restHeight * (CAR.drawScale - 1) - 2.2; // tyres settle into the grass
     this.root.add(this.body);
     this.body.add(this.chassis);
     this.mat = carMaterial();
@@ -90,6 +90,10 @@ export class CarModel {
     this.bodyMesh.geometry.userData.shared = true;
     this.layers(this.bodyMesh);
     this.chassis.add(this.bodyMesh);
+    this.glassMat = glassMaterial(this.mat);
+    this.glass = new THREE.Mesh(this.bodyMesh.geometry, this.glassMat);
+    this.glass.renderOrder = 2;
+    this.chassis.add(this.glass);
     this.wheels = CAR.wheels.map((w) => {
       const sx = Math.sign(w.x);
       const pivot = new THREE.Group(), spin = new THREE.Group();
@@ -123,6 +127,7 @@ export class CarModel {
     const l = this.look = cleanLook(look);
     const real = realCar(l.body), lod = this.quality === 'low' ? 1 : 0;
     this.bodyMesh.geometry = realGeometry(l.body, 'body', lod);
+    this.glass.geometry = realGeometry(l.body, 'glass', lod);
     for (const w of this.wheels) {
       const [x, y, z, r] = real.w[w.front ? 0 : 1], stock = l.wheel === 'stock';
       w.r = r; w.baseY = y;
@@ -130,7 +135,7 @@ export class CarModel {
       w.mesh.geometry = stock ? realGeometry(l.body, w.front ? 'f' : 'r', lod) : carGeometry('wheel/' + l.wheel);
       w.mesh.scale.setScalar(stock ? 1 : r / 15);
     }
-    const paint = _c.setHex(PAINTS[l.paint][1 + this.team]).clone(), accent = new THREE.Color(ACCENTS[l.accent][1]);
+    const paint = _c.setHex(paintHex(l, this.team)).clone(), accent = new THREE.Color(ACCENTS[l.accent][1]);
     const tc = TEAM_COLORS[this.team];
     for (const m of [this.mat, this.wheelMat]) {
       const u = m.uniforms;
@@ -233,7 +238,7 @@ export class CarModel {
   }
 
   dispose() {
-    this.mat.dispose(); this.wheelMat.dispose(); this.jetMat.dispose();
+    this.mat.dispose(); this.glassMat.dispose(); this.wheelMat.dispose(); this.jetMat.dispose();
     if (this.spikeGeo) this.spikeGeo.dispose();
   }
 }

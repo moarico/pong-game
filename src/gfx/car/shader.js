@@ -25,7 +25,7 @@ vec3 envAt(vec3 w, vec3 R, float rough) {
     vec3 a = (vec3(50.0, 60.0, 72.0) - w) * iv, b = (vec3(-50.0, -0.05, -72.0) - w) * iv;
     vec3 m = max(a, b);
     float t = max(min(m.x, min(m.y, m.z)), 0.0);
-    d = w + R * t - vec3(0.0, 3.0, 0.0);
+    d = w + R * t - vec3(0.0, 3.0 * smoothstep(0.02, -0.12, R.y), 0.0); // what faces the sky never mirrors grass
   }
   return textureLod(uEnv, vec3(-d.x, d.y, d.z), rough * uEnvLod).rgb * uEnvGain;
 }
@@ -59,7 +59,7 @@ varying vec4 vM;
 varying vec2 vUv;
 uniform sampler2D tSheet;
 uniform vec3 uPaint, uAccent, uTeam;
-uniform float uFinish, uBrake, uHeat, uPower, uFlashHit, uSeed, uDecalOn, uWheel;
+uniform float uFinish, uBrake, uHeat, uPower, uFlashHit, uSeed, uDecalOn, uWheel, uGlassPass;
 uniform sampler2D tDecal;
 ${NOISE}
 ${ATMOS}
@@ -87,21 +87,27 @@ void main() {
   vec3 toP = vW - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
+  // some panels were modelled with their shading turned inside out: trust the surface itself
+  vec3 Ng = normalize(cross(dFdx(vW), dFdy(vW)));
+  if (dot(Ng, V) > 0.0) Ng = -Ng;
+  if (dot(N, Ng) < -0.05) N = -N;
+  bool inner = !gl_FrontFacing && (k == 0 || k == 20 || k == 21); // inside of the bodywork, seen through a window or an open arch
   if (dot(N, V) > 0.0) N = normalize(N - V * dot(N, V) * 1.02);
   float nv = max(dot(N, -V), 0.001);
   vec3 alb = vec3(0.02), em = vec3(0.0);
   float metal = 0.0, rough = 0.5, coat = 0.0, coatR = 0.03, diffuseOcc = 1.0;
   vec3 N2 = N;
-  if (k == ${M.PAINT} || k == ${M.ACCENT}) {
+  if (inner) { alb = vec3(0.018, 0.018, 0.02); rough = 0.9; ao *= 0.5; }
+  else if (k == ${M.PAINT} || k == ${M.ACCENT}) {
     vec4 d = uDecalOn > 0.5 ? decal(vP, vON) : vec4(0.0);
     vec3 base = k == ${M.PAINT} ? uPaint : uAccent;
     if (k == ${M.PAINT}) base = mix(base, uAccent, d.g);
     base = mix(base, vec3(0.86), d.b);
-    alb = base; coat = 1.0; rough = 0.42; metal = 0.35;
+    alb = base; coat = 1.0; coatR = 0.0; rough = 0.42; metal = 0.35;
     float fl = 0.0;
-    if (dist < 7.0) { vec3 c = floor(vP * 11.0); fl = hash12(c.xy + c.z * 17.0) * smoothstep(7.0, 2.0, dist); }
-    if (uFinish < 0.5) { metal = 0.12; rough = 0.5; }                       // gloss
-    else if (uFinish < 1.5) { metal = 0.72; rough = 0.36; alb *= 1.12; N2 = normalize(N + (vec3(fl, fract(fl * 7.3), fract(fl * 13.7)) - 0.5) * 0.07 * step(0.001, fl)); } // metallic flake
+    if (dist < 2.4) { vec3 c = floor(vP * 26.0); fl = hash12(c.xy + c.z * 17.0); }
+    if (uFinish < 0.5) { metal = 0.0; rough = 0.6; }                       // solid colour under lacquer
+    else if (uFinish < 1.5) { metal = 0.62; rough = 0.46; float face = nv * nv; alb *= mix(0.62, 1.3, face); N2 = normalize(N + (vec3(fl, fract(fl * 7.3), fract(fl * 13.7)) - 0.5) * 0.05 * step(0.001, fl) * smoothstep(2.4, 1.0, dist)); } // metallic: light when you face it, deep at the edges
     else if (uFinish < 2.5) { metal = 0.1; rough = 0.62; coat = 0.16; coatR = 0.42; }  // matte
     else if (uFinish < 3.5) { // pearl: hue slides with the viewing angle
       float f = pow(1.0 - nv, 1.4);
@@ -123,9 +129,10 @@ void main() {
     float gap = d.r;
     alb *= 1.0 - gap * 0.86; coat *= 1.0 - gap * 0.9; ao *= 1.0 - gap * 0.6; metal *= 1.0 - gap;
     // road dirt low on the body
-    float mud = smoothstep(4.0, -10.0, vP.y) * (0.25 + 0.75 * vnoise(vP.zy * 0.35 + uSeed)) * 0.3;
+    float mud = smoothstep(4.0, -10.0, vP.y) * (0.25 + 0.75 * vnoise(vP.zy * 0.35 + uSeed)) * 0.16;
     alb = mix(alb, vec3(0.06, 0.055, 0.03), mud); coat *= 1.0 - mud;
-  } else if (k == ${M.GLASS}) { alb = vec3(0.004, 0.006, 0.009); rough = 0.05; coat = 1.0; coatR = 0.0; }
+  } else if (k == ${M.GLASS}) { alb = vec3(0.004, 0.006, 0.007); rough = 0.05; coat = 1.0; coatR = 0.0; }
+  else if (k == ${M.LENS}) { alb = vec3(0.0); rough = 0.05; coat = 1.0; coatR = 0.0; }
   else if (k == ${M.GLOSS}) { alb = vec3(0.012, 0.013, 0.015); rough = 0.3; coat = 0.9; coatR = 0.05; }
   else if (k == ${M.PLASTIC}) { alb = vec3(0.022, 0.023, 0.026); rough = 0.62; coat = 0.12; coatR = 0.4; }
   else if (k == ${M.METAL}) { alb = vec3(0.42, 0.44, 0.48); metal = 1.0; rough = 0.34; }
@@ -177,10 +184,10 @@ void main() {
     if (t.a < 0.4) discard;
     alb = t.rgb + 0.004; rough = clamp(vM.z, 0.08, 0.95); metal = vM.w * 0.9;
     coat = smoothstep(0.45, 0.15, vM.z) * (1.0 - metal * 0.6); coatR = vM.z * 0.4;
-  } else if (k == ${M.HEADTEX}) {
+  } else if (!inner && k == ${M.HEADTEX}) {
     alb = vec3(0.5); metal = 0.6; rough = 0.2; coat = 1.0; coatR = 0.0;
-    em += vec3(1.0, 0.95, 0.87) * (0.9 + 5.0 * uNight);
-  } else if (k == ${M.TAILTEX}) {
+    em += vec3(1.0, 0.95, 0.87) * (0.9 + 5.0 * uNight) * (0.45 + 0.55 * nv * nv) * (0.8 + 0.2 * sin(vP.x * 9.0));
+  } else if (!inner && k == ${M.TAILTEX}) {
     alb = texture2D(tSheet, vUv).rgb; coat = 1.0; coatR = 0.0; rough = 0.3;
     float red = smoothstep(0.02, 0.2, alb.r - max(alb.g, alb.b));
     em += alb * mix(0.5 + 2.0 * uNight, 0.5 + 0.8 * uNight + uBrake * 5.0, red);
@@ -195,7 +202,9 @@ void main() {
   vec3 amb = ambient(N) * ao;
   float gnd = clamp(0.5 - N.y * 0.5, 0.0, 1.0);
   vec3 spill = boardGlow(vW.xz) * (0.35 + 0.65 * gnd) * smoothstep(9.0, 0.0, vW.y) + movingLights(vW, N) * 0.8;
-  vec3 col = dif * (uSun * nl * sh + amb * 1.35 + spill);
+  vec3 col = dif * (uSun * nl * sh + amb * 1.9 + spill);
+  // stadium floodlights from every side, so a car is never just a silhouette
+  col += alb * (0.35 + 0.65 * clamp(dot(N, normalize(-V + vec3(0.0, 0.7, 0.0))), 0.0, 1.0)) * ao * 0.11;
   // base layer reflection (blurry, tinted by the paint)
   vec3 R = reflect(V, N2);
   float occ = clamp(ao * 1.15 + 0.12 * max(R.y, 0.0), 0.0, 1.0);
@@ -208,9 +217,17 @@ void main() {
   if (coat > 0.0) {
     float Fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * coat;
     vec3 Rc = reflect(V, N);
-    vec3 ec = envAt(vW, Rc, coatR + 0.12);
+    vec3 ec = envAt(vW, Rc, coatR + 0.05);
     col = col * (1.0 - Fc) + ec * Fc * occ * mix(0.5, 1.0, under);
     col += uSun * sh * coat * 0.05 * specSun(N, V, L, coatR + 0.05);
+  }
+  if (uGlassPass > 0.5) {
+    // see-through: what it mirrors is added, what is behind it is tinted
+    float Fg = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+    bool lens = k == 22;
+    vec3 g = envAt(vW, reflect(V, N), 0.03) * Fg * 1.15 + uSun * sh * 0.05 * specSun(N, V, L, 0.05) + amb * (lens ? 0.004 : 0.012);
+    gl_FragColor = vec4(g, clamp((lens ? 0.06 : 0.42) + Fg, 0.0, 1.0));
+    return;
   }
   if (uWet > 0.01) col += envAt(vW, reflect(V, N), 0.1) * 0.05 * uWet * max(N.y, 0.0);
   em += uTeam * uPower * (0.35 + 0.65 * pow(1.0 - nv, 2.0));
@@ -227,12 +244,23 @@ export function blankDecal() {
 
 export function carMaterial() {
   return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
     vertexShader: VERT, fragmentShader: FRAG,
     uniforms: {
       ...LIGHT_UNIFORMS, ...SHADOW_UNIFORMS, ...FIELD_UNIFORMS, ...ENV_UNIFORMS,
       uPaint: { value: new THREE.Color(0.05, 0.2, 0.8) }, uAccent: { value: new THREE.Color(0.8, 0.8, 0.8) }, uTeam: { value: new THREE.Color(0.1, 0.3, 1) },
       uFinish: { value: 1 }, uBrake: { value: 0 }, uHeat: { value: 0 }, uPower: { value: 0 }, uFlashHit: { value: 0 }, uSeed: { value: 0 }, uWheel: { value: 0 },
-      uDecalOn: { value: 0 }, tDecal: { value: blankDecal() }, tSheet: { value: blankDecal() },
+      uDecalOn: { value: 0 }, uGlassPass: { value: 0 }, tDecal: { value: blankDecal() }, tSheet: { value: blankDecal() },
     },
   });
+}
+
+// windows and lamp covers: same light as the body, blended over the cabin behind them
+export function glassMaterial(body) {
+  const m = new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  m.uniforms = { ...body.uniforms, uGlassPass: { value: 1 } };
+  return m;
 }
