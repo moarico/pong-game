@@ -33,24 +33,24 @@ export const AMMO = {
   shells: { name: 'Shells', cap: 90, give: 10 }, rockets: { name: 'Rockets', cap: 12, give: 2 },
 };
 export const RARITY = [
-  { name: 'Common', color: '#9aa3ad' }, { name: 'Uncommon', color: '#54c43c' }, { name: 'Rare', color: '#2f9bff' }, { name: 'Epic', color: '#b659ff' }, { name: 'Legendary', color: '#ff9d2e' },
+  { name: 'Common', color: '#9aa3ad' }, { name: 'Uncommon', color: '#54c43c' }, { name: 'Rare', color: '#2f9bff' }, { name: 'Epic', color: '#b659ff' }, { name: 'Legendary', color: '#ff9d2e' }, { name: 'Mythic', color: '#ff4a55' },
 ];
 // Weapon bodies by rarity: [main, second, metallic?]. Epic and legendary also use a different, bulkier model.
 export const FINISH = [ // c: colour of the finish, k: cover (up to 1 is a camouflage pattern, above 1 is a full plating)
-  { c: '#9aa3ad', k: 0 }, { c: '#4fae3a', k: 0.5 }, { c: '#2a86f0', k: 0.62 }, { c: '#9a45ff', k: 0.6 }, { c: '#ffb21f', k: 0.85 },
+  { c: '#9aa3ad', k: 0 }, { c: '#4fae3a', k: 0.5 }, { c: '#2a86f0', k: 0.62 }, { c: '#9a45ff', k: 0.6 }, { c: '#ffb21f', k: 0.85 }, { c: '#ff2f3f', k: 0.9 },
 ];
 export const TIER_DAMAGE = 0.055; // each rarity step hits this much harder
 export const BOT_DAMAGE = [0.45, 0.62, 0.85];
 
 // falloff: [full damage to, lowest at, lowest multiplier]; kick: [up, sideways] degrees
 export const WEAPONS = {
-  ar: { name: 'KR-4 Rifle', model: 'ar', dmg: 30, head: 1.5, rate: 5.5, mag: 30, reload: 2.2, ammo: 'medium', range: 280, falloff: [55, 170, 0.7], hip: 2.1, aim: 0.42, bloom: 0.38, bloomMax: 2.6, move: 1.0, build: 30, tiers: [0, 4], kick: [0.55, 0.22], aimTime: 0.16, auto: true, snd: 'ar', zoom: 1.25 },
-  shotgun: { name: 'Mastiff Pump', model: 'shotgun', dmg: 84, head: 1.55, pellets: 10, rate: 0.95, mag: 5, reload: 0.62, shell: true, ammo: 'shells', range: 48, falloff: [6, 26, 0.18], hip: 4.4, aim: 3.5, bloom: 0, bloomMax: 0, move: 0.4, build: 60, tiers: [0, 4], kick: [2.6, 0.6], aimTime: 0.16, snd: 'shotgun', zoom: 1.12 },
-  smg: { name: 'Vespa SMG', model: 'smg', dmg: 17, head: 1.5, rate: 11, mag: 32, reload: 1.9, ammo: 'light', range: 130, falloff: [18, 65, 0.6], hip: 2.6, aim: 1.3, bloom: 0.17, bloomMax: 2.2, move: 0.7, build: 18, tiers: [0, 4], kick: [0.36, 0.26], aimTime: 0.12, auto: true, snd: 'smg', zoom: 1.15 },
-  pistol: { name: 'X9 Pistol', model: 'pistol', dmg: 25, head: 1.7, rate: 6.2, mag: 16, reload: 1.4, ammo: 'light', range: 150, falloff: [28, 95, 0.65], hip: 1.7, aim: 0.7, bloom: 0.45, bloomMax: 2.4, move: 0.7, build: 25, tiers: [0, 4], kick: [0.85, 0.24], aimTime: 0.1, snd: 'pistol', zoom: 1.15 },
-  sniper: { name: 'Kodiak Sniper', model: 'sniper', dmg: 105, head: 2.4, rate: 0.7, mag: 1, reload: 2.6, ammo: 'heavy', range: 900, speed: 320, drop: 9, hip: 5, aim: 0, bloom: 0, bloomMax: 0, move: 1.4, build: 105, tiers: [2, 4], kick: [3.2, 0.6], aimTime: 0.24, scope: true, snd: 'sniper', zoom: 4 },
-  rocket: { name: 'Boomer Launcher', model: 'rocket', dmg: 110, head: 1, rate: 0.75, mag: 1, reload: 2.8, ammo: 'rockets', range: 400, speed: 46, drop: 0, splash: 4.6, hip: 1, aim: 0.3, bloom: 0, bloomMax: 0, move: 0.6, build: 350, tiers: [3, 4], kick: [3.6, 0.5], aimTime: 0.2, snd: 'rocket', zoom: 1.2 },
-  lmg: { name: 'Brute LMG', model: 'lmg', dmg: 26, head: 1.5, rate: 8, mag: 80, reload: 4, ammo: 'medium', range: 260, falloff: [45, 150, 0.7], hip: 2.8, aim: 0.8, bloom: 0.22, bloomMax: 2.6, move: 1.2, build: 30, tiers: [1, 4], kick: [0.5, 0.34], aimTime: 0.24, auto: true, snd: 'lmg', zoom: 1.2 },
+  ar: { name: 'KR-4 Rifle', model: 'ar', dmg: 30, head: 1.5, rate: 5.5, mag: 30, reload: 2.1, ammo: 'medium', range: 420, falloff: [75, 230, 0.72], hip: 1.35, aim: 0.22, bloom: 0.2, bloomMax: 1.5, move: 0.7, build: 30, tiers: [0, 4], kick: [0.4, 0.13], aimTime: 0.16, auto: true, snd: 'ar', zoom: 1.5 },
+  shotgun: { name: 'Mastiff Pump', model: 'shotgun', dmg: 86, head: 1.55, pellets: 10, rate: 0.95, mag: 5, reload: 0.58, shell: true, ammo: 'shells', range: 70, falloff: [9, 34, 0.2], hip: 3.6, aim: 2.8, bloom: 0, bloomMax: 0, move: 0.3, build: 60, tiers: [0, 4], kick: [2.2, 0.4], aimTime: 0.16, snd: 'shotgun', zoom: 1.2 },
+  smg: { name: 'Vespa SMG', model: 'smg', dmg: 17, head: 1.5, rate: 11, mag: 32, reload: 1.8, ammo: 'light', range: 200, falloff: [26, 90, 0.6], hip: 1.8, aim: 0.75, bloom: 0.1, bloomMax: 1.4, move: 0.5, build: 18, tiers: [0, 4], kick: [0.27, 0.17], aimTime: 0.12, auto: true, snd: 'smg', zoom: 1.3 },
+  pistol: { name: 'X9 Pistol', model: 'pistol', dmg: 26, head: 1.7, rate: 6.2, mag: 16, reload: 1.3, ammo: 'light', range: 240, falloff: [38, 130, 0.65], hip: 1.1, aim: 0.35, bloom: 0.26, bloomMax: 1.6, move: 0.5, build: 25, tiers: [0, 4], kick: [0.6, 0.16], aimTime: 0.1, snd: 'pistol', zoom: 1.35 },
+  sniper: { name: 'Kodiak Sniper', model: 'sniper', dmg: 105, head: 2.4, rate: 0.7, mag: 1, reload: 2.4, ammo: 'heavy', range: 900, speed: 480, drop: 7, hip: 3.5, aim: 0, bloom: 0, bloomMax: 0, move: 1.2, build: 105, tiers: [2, 4], kick: [2.8, 0.4], aimTime: 0.22, scope: true, snd: 'sniper', zoom: 4 },
+  rocket: { name: 'Boomer Launcher', model: 'rocket', dmg: 110, head: 1, rate: 0.75, mag: 1, reload: 2.6, ammo: 'rockets', range: 500, speed: 62, drop: 0, splash: 4.8, hip: 0.8, aim: 0.2, bloom: 0, bloomMax: 0, move: 0.4, build: 350, tiers: [3, 4], kick: [3, 0.4], aimTime: 0.2, snd: 'rocket', zoom: 1.35 },
+  lmg: { name: 'Brute LMG', model: 'lmg', dmg: 26, head: 1.5, rate: 8, mag: 80, reload: 3.8, ammo: 'medium', range: 380, falloff: [65, 200, 0.7], hip: 1.9, aim: 0.45, bloom: 0.12, bloomMax: 1.6, move: 0.9, build: 30, tiers: [1, 4], kick: [0.38, 0.22], aimTime: 0.22, auto: true, snd: 'lmg', zoom: 1.45 },
 };
 export const SPAWN = { ar: 28, shotgun: 25, smg: 20, pistol: 12, lmg: 5, sniper: 7, rocket: 3 };
 export const ODDS = { floor: [44, 32, 17, 6, 1], chest: [16, 32, 32, 15, 5], supply: [0, 0, 0, 55, 45] };
@@ -58,8 +58,16 @@ export const ODDS = { floor: [44, 32, 17, 6, 1], chest: [16, 32, 32, 15, 5], sup
 export const CAR = { max: 28, boost: 43, reverse: 10, accel: 14, boostAccel: 30, boostTime: 3.4, brake: 28, turn: 2.0, hp: 800, gravity: 15 };
 
 export const OUTFITS = [
-  { id: 'rookie', name: 'Rookie', rarity: 0 }, { id: 'track', name: 'Trackstar', rarity: 0 }, { id: 'scout', name: 'Trail Scout', rarity: 1 }, { id: 'ops', name: 'Night Ops', rarity: 2 }, { id: 'nova', name: 'Nova', rarity: 2 },
-  { id: 'ranger', name: 'Greenwood', rarity: 2 }, { id: 'striker', name: 'Striker', rarity: 3 }, { id: 'huntress', name: 'Huntress', rarity: 3 }, { id: 'bolt', name: 'Bolt', rarity: 4 }, { id: 'hex', name: 'Hex', rarity: 4 },
+  { id: 'engineer', name: 'Fuse', rarity: 1 }, { id: 'specops', name: 'Shade', rarity: 1 }, { id: 'astro', name: 'Orbit', rarity: 2 }, { id: 'robot', name: 'Glitch', rarity: 2 },
+  { id: 'fknight', name: 'Rosethorn', rarity: 3 }, { id: 'cyborg', name: 'Arclight', rarity: 3 }, { id: 'sknight', name: 'Iron Vow', rarity: 4 }, { id: 'cyhunter', name: 'Stormwing', rarity: 4 },
+  { id: 'bossrobot', name: 'Goldhide', rarity: 5, boss: true },
+];
+export const SKINS = OUTFITS.filter((o) => !o.boss); // what people can wear; always first in the list
+// at: which place they guard. gun: the name of the mythic weapon they drop.
+export const BOSSES = [
+  { id: 'king', name: 'The Iron King', at: 'castle', outfit: 'sknight', scale: 1.28, hp: 350, shield: 350, w: 'shotgun', gun: "King's Verdict", off: [0, 12] },
+  { id: 'gold', name: 'Goldhide', at: 'yard', outfit: 'bossrobot', scale: 1.36, hp: 450, shield: 300, w: 'lmg', gun: 'Scrapstorm' },
+  { id: 'arc', name: 'Admiral Arc', at: 'harbor', outfit: 'cyborg', scale: 1.24, hp: 300, shield: 400, w: 'ar', gun: 'Tidebreaker' },
 ];
 export const GLIDERS = [{ id: 0, name: 'Standard', a: '#2f7ff0', b: '#ffffff', rarity: 0 }, { id: 1, name: 'Sunset', a: '#ff7a2e', b: '#ffd04a', rarity: 1 }, { id: 2, name: 'Mint', a: '#1fc79a', b: '#0d3b52', rarity: 2 }, { id: 3, name: 'Royal', a: '#7a3df0', b: '#ffca3a', rarity: 4 }];
 export const PICKS = [{ id: 0, name: 'Default', a: '#8b939c', b: '#4a515a', m: 1, rarity: 0 }, { id: 1, name: 'Coral', a: '#ff5a5f', b: '#ffe0d0', m: 1, rarity: 1 }, { id: 2, name: 'Deep Sea', a: '#18a0d8', b: '#0d2f52', m: 1, rarity: 2 }, { id: 3, name: 'Gilded', a: '#ffb22a', b: '#7a3df0', m: 2, rarity: 4 }];

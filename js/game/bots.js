@@ -60,7 +60,7 @@ export class Brain {
     M.loot.take(o, a);
   }
 
-  worth(s) { return !s ? -1 : s.kind === 'heal' ? 3.2 : ({ ar: 5, shotgun: 4.6, smg: 4, lmg: 4, sniper: 3.4, rocket: 3.4, pistol: 2 }[s.w] + s.tier) - (this.a.slots.filter((q) => q && q !== s && q.w === s.w).length ? 2.5 : 0); }
+  worth(s) { return !s ? -1 : s.kind === 'heal' ? 3.2 : ({ ar: 5.01, shotgun: 4.6, smg: 4, lmg: 4, sniper: 3.4, rocket: 3.4, pistol: 2 }[s.w] + s.tier) - (this.a.slots.filter((q) => q && q !== s && q.w === s.w).length ? 2.5 : 0); }
 
   next() {
     const a = this.a, M = this.M, guns = a.slots.filter((s) => s && s.kind === 'gun').length, full = guns >= 2 && !a.slots.includes(null);
@@ -97,6 +97,7 @@ export class Brain {
       if (d > (armed ? 130 : 3)) continue;
       const rel = Math.abs(wrapAngle(angleTo(a.pos.x, a.pos.z, o.pos.x, o.pos.z) - a.yaw)), loud = M.time - o.lastShot < 1.2 ? 80 : o.sprinting ? 12 : 5, mad = a.hitBy === o && M.time - a.lastHit < 4;
       if (!mad && d > loud && (rel > 1.05 || d > (o.crouched ? 45 : 95) * this.skill * (o.bot ? 0.6 : 1))) continue;
+      if (o.boss && !mad && (d > 14 || !armed)) continue; if (a.boss && d > 62) continue;
       const s = d - (mad ? 60 : 0) + (o === M.me && M.hunters() >= (M.diff + 2) ? 200 : 0);
       if (s < bs) { bs = s; b = o; }
     }

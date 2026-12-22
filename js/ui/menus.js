@@ -1,5 +1,5 @@
 // Title, lobby, locker, settings, pause, results, bag and big map. Works with mouse, keys and controller.
-import { OUTFITS, GLIDERS, PICKS, RARITY, TIPS, AMMO, MATS, WEAPONS, MAP } from '../config.js';
+import { OUTFITS, SKINS, GLIDERS, PICKS, RARITY, TIPS, AMMO, MATS, WEAPONS, MAP } from '../config.js';
 import { itemIcon, propIcon } from './icons.js';
 import { itemName, itemTier } from '../game/loot.js';
 import { esc } from './hud.js';
@@ -43,7 +43,7 @@ export class Menus {
   }
 
   locker() {
-    const s = this.app.settings, T = this.tab, L = T === 'outfit' ? OUTFITS.map((o) => [o.id, o.name, o.rarity, `assets/ui/${o.id}.webp`]) : T === 'pick' ? PICKS.map((o) => [o.id, o.name, o.rarity, propIcon('pickaxe', [...lin(o.a), 1], [...lin(o.b), 1])]) : GLIDERS.map((o) => [o.id, o.name, o.rarity, propIcon('glider', [...lin(o.a), 1], [...lin(o.b), 1])]);
+    const s = this.app.settings, T = this.tab, L = T === 'outfit' ? SKINS.map((o) => [o.id, o.name, o.rarity, `assets/ui/${o.id}.webp`]) : T === 'pick' ? PICKS.map((o) => [o.id, o.name, o.rarity, propIcon('pickaxe', [...lin(o.a), 1], [...lin(o.b), 1])]) : GLIDERS.map((o) => [o.id, o.name, o.rarity, propIcon('glider', [...lin(o.a), 1], [...lin(o.b), 1])]);
     return `${this.bar('locker')}<section class="lock"><div class="seg">${[['outfit', 'Outfits'], ['pick', 'Pickaxes'], ['glider', 'Gliders']].map(([k, t]) => `<button id="t-${k}" class="${T === k ? 'on' : ''}" data-do="tab" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="grid">${L.map(([id, n, r, im]) => `<button id="i-${id}" class="card${String(s[T]) === String(id) ? ' on' : ''}" style="--c:${RARITY[r].color}" data-do="wear" data-v="${id}"><img alt="" src="${im}"><span>${n}</span></button>`).join('')}</div></section>`;
   }

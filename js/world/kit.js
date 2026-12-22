@@ -77,7 +77,7 @@ export function wallGeo(g, t, i, k, l, v, st, sideOut, o = {}) {
   for (const h of holes) { us.push(h[0], h[1]); vs.push(h[2], h[3]); }
   const uq = (a) => [...new Set(a)].sort((x, y) => x - y), U = uq(us), V = uq(vs);
   for (const s of [-1, 1]) {
-    const out = s === sideOut, look = out ? st.out : st.in, d = s * th;
+    const out = s === sideOut, look = out ? st.out : (o.looks && o.looks[s < 0 ? 0 : 1]) || st.in, d = s * th;
     g.b = out ? 1 : 2;
     const ao = (y) => (out ? (o.ground && y < 0.1 ? 0.62 : 1) : y < 0.05 ? 0.52 : y > H - 0.05 ? 0.55 : 0.86);
     for (let a = 0; a < U.length - 1; a++) for (let b = 0; b < V.length - 1; b++) {

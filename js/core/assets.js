@@ -20,7 +20,7 @@ export async function loadAll(onProgress) {
   jobs.push((async () => { const p = await loadPack('guns'); for (const k in p.meshes) A.guns[k] = geometry(p, k); })());
   // photographed guns, boats, crates and the bus: name, name_1 and name_2 are the same thing with less detail
   jobs.push((async () => { const p = await loadPack('gear'); A.gunInfo = p.meshes; for (const k in p.meshes) (/^(jetski|speedboat|ammobox|supply|bus)/.test(k) ? A.geo : A.guns)[k] = Object.assign(geometry(p, k), { gear: k !== 'bus_glass' }); })());
-  const GL = 17, ga = new Uint8Array(1024 * 1024 * 4 * GL), gm = new Uint8Array(512 * 512 * 4 * GL);
+  const GL = 23, ga = new Uint8Array(1024 * 1024 * 4 * GL), gm = new Uint8Array(512 * 512 * 4 * GL);
   for (let i = 0; i < GL; i++) for (const [k, to, z] of [['c', ga, 1024], ['n', gm, 512]]) jobs.push((async () => { to.set(await layered(`assets/textures/gear/${String(i).padStart(2, '0')}_${k}.webp`, z, z), i * z * z * 4); })());
   jobs.push((async () => { A.anims = await loadPack('anims'); })());
   jobs.push((async () => { A.sfx = await loadPack('sfx'); })());
@@ -39,12 +39,13 @@ export async function loadAll(onProgress) {
     for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) dst[o + y * 1024 + x] = (src[y * 2048 + x] & 0xffffff) | ((src[y * 2048 + x + 1024] & 255) << 24);
   })());
   jobs.push((async () => { const p = await loadPack('cars'); A.cars = p.cars; for (const k in p.meshes) A.geo[`car_${k}`] = geometry(p, k); })());
+  jobs.push((async () => { const p = await loadPack('home'); for (const k in p.meshes) A.geo[k] = Object.assign(geometry(p, k), { gear: true }); })());
   const CL = 19, ca = new Uint8Array(1024 * 1024 * 4 * CL), cm = new Uint8Array(512 * 512 * 4 * CL);
   for (let i = 0; i < CL; i++) for (const [k, to, z] of [['c', ca, 1024], ['n', cm, 512]]) jobs.push((async () => { to.set(await layered(`assets/textures/cars/${String(i).padStart(2, '0')}_${k}.webp`, z, z), i * z * z * 4); })());
   // people
   const n = OUTFITS.length, col = new Uint8Array(1024 * 1024 * 4 * n), nor = new Uint8Array(512 * 512 * 4 * n);
   OUTFITS.forEach((o, i) => {
-    jobs.push((async () => { const p = await loadPack(o.id); A.chars[i] = { sex: p.sex, lod: ['lod0', 'lod1', 'lod2'].map((k) => geometry(p, k)) }; })());
+    jobs.push((async () => { const p = await loadPack(o.id); A.chars[i] = { sex: p.sex, sh: p.sh || 1, lod: ['lod0', 'lod1', 'lod2'].map((k) => geometry(p, k)) }; })());
     jobs.push((async () => { col.set(await layered(`assets/textures/${o.id}_c.webp`, 1024, 1024), i * 1024 * 1024 * 4); })());
     jobs.push((async () => { nor.set(await layered(`assets/textures/${o.id}_n.webp`, 512, 512), i * 512 * 512 * 4); })());
   });

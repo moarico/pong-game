@@ -8,7 +8,7 @@ import { gunModel } from './actor.js';
 const lin = (h) => new THREE.Color(h).toArray();
 export const RC = RARITY.map((r) => lin(r.color));
 export const FIN = FINISH.map((f) => [...lin(f.c), f.k]);
-export const itemName = (it) => (it.kind === 'gun' ? WEAPONS[it.w].name : it.kind === 'heal' ? HEALS[it.id].name : it.kind === 'ammo' ? AMMO[it.id].name : `${it.id[0].toUpperCase()}${it.id.slice(1)}`);
+export const itemName = (it) => (it.kind === 'gun' ? it.myth || WEAPONS[it.w].name : it.kind === 'heal' ? HEALS[it.id].name : it.kind === 'ammo' ? AMMO[it.id].name : `${it.id[0].toUpperCase()}${it.id.slice(1)}`);
 export const itemTier = (it) => (it.kind === 'gun' ? it.tier : it.kind === 'heal' ? HEALS[it.id].rarity : 0);
 
 // coarse copy of a mesh for things seen from afar
@@ -33,7 +33,7 @@ export class Models {
     if (!q) {
       let g = A.guns[n] || A.geo[n];
       const mat = g.gear ? this.gear : this.mat;
-      if (low && g.gear) g = A.guns[`${n}_${low}`] || A.geo[`${n}_${low}`] || g;
+      if (low && g.gear) g = A.guns[`${n}_${low}`] || A.geo[`${n}_${low}`] || A.geo[`${n}~`] || g;
       else if (low) g = A.guns[n] ? (this.low.get(n) || this.low.set(n, simplify(g, 0.016)).get(n)) : A.geo[`${n}~`] || g;
       this.p.set(k, (q = new Pool(this.gfx, g, mat, this.dep, 8, { tint: true })));
       q.begin();
@@ -47,9 +47,10 @@ export class Models {
   end() { for (const q of this.p.values()) q.end(); }
 }
 
+const TILT = new THREE.Matrix4().makeRotationX(0.16);
 const PROP = { bandage: 'bandage', medkit: 'medkit', mini: 'mini', big: 'big', light: 'ammo_light', medium: 'ammo_medium', heavy: 'ammo_heavy', shells: 'ammo_shells', rockets: 'ammo_rockets', wood: 'mat_wood', stone: 'mat_stone', metal: 'mat_metal' };
 export class Loot {
-  constructor(M) { this.M = M; this.items = []; this.boxes = []; this.t = 0; this.drops = []; }
+  constructor(M) { this.M = M; this.items = []; this.boxes = []; this.t = 0; this.drops = []; this.fly = []; }
 
   roll(where) {
     const r = this.M.rng, w = r.weighted(Object.values(SPAWN)), k = Object.keys(SPAWN)[w], d = WEAPONS[k];
@@ -102,7 +103,9 @@ export class Loot {
     const i = this.items.indexOf(o);
     if (i < 0) return;
     this.items.splice(i, 1);
-    const old = a.give(o.it);
+    const old = a.give(o.it), t = itemTier(o.it);
+    if (a === this.M.me) this.fly.push({ it: { ...o.it }, x: o.x, y: o.y + 0.4, z: o.z, t: 0, a, rot: o.rot });
+    if (t > 0 || o.it.kind === 'gun') { const c = RC[t]; this.M.fx.burst({ x: o.x, y: o.y + 0.45, z: o.z }, 6 + t * 5, { v: 1.8 + t * 0.3, life: 0.6, size: 0.035, sh: 0, c: c.map((v) => v * 5 + 0.2), g: -1.5, drag: 2.5 }); }
     if (old) this.spawn(old, a.pos.x, a.pos.y + 0.9, a.pos.z, true);
     if (a === this.M.me) { this.M.app.audio.play(o.it.kind === 'gun' ? 'pickgun' : 'pickup', null, 0.5); if (o.it.kind === 'gun' && o.it.tier >= 3) this.M.app.audio.play('rare', null, 0.4); this.M.hud.got(o.it); } else a.sound('pickup', 0.4);
   }
@@ -110,6 +113,7 @@ export class Loot {
   update(dt) {
     this.t += dt;
     const M = this.M, W = M.world;
+    for (let i = this.fly.length - 1; i >= 0; i--) if ((this.fly[i].t += dt * 4.2) >= 1) this.fly.splice(i, 1);
     for (const o of this.items) {
       if (o.rest) { if (((this.t * 2) | 0) !== o.chk && (o.chk = (this.t * 2) | 0) % 2 === 0) { const g = W.groundAt(o.x, o.z, o.y + 0.3, 0.05); if (o.y - g > 0.25) { o.rest = false; o.vx = o.vz = o.vy = 0; } } continue; }
       o.vy -= 15 * dt;
@@ -135,10 +139,20 @@ export class Loot {
       if (d > 95) continue;
       s.center.set(o.x, o.y + 0.4, o.z);
       if (!fr.intersectsSphere(s)) continue;
-      const t = itemTier(o.it), c = RC[t], y = o.y + 0.42 + Math.sin(this.t * 2.2 + o.rot) * 0.05, a = o.rot + this.t * 0.9;
+      const t = itemTier(o.it), c = RC[t], y = o.y + 0.5 + Math.sin(this.t * 2.2 + o.rot) * 0.06, a = o.rot + this.t * 0.9;
       m.makeRotationY(a);
-      if (o.it.kind === 'gun') { r.makeScale(1.28, 1.28, 1.28); m.multiply(r).setPosition(o.x, y, o.z); md.gun(o.it, m, d); } else { const n = PROP[o.it.id], k = o.it.kind === 'mat' ? 1.1 : o.it.kind === 'ammo' ? 1 : 1.35; r.makeScale(k, k, k); m.multiply(r).setPosition(o.x, y - 0.24, o.z); md.add(n, m, null, null, d); }
-      if (o.rest && (o.it.kind === 'gun' || o.it.kind === 'heal')) { const k = 0.5 + t * 0.45; fx.quad(o.x, o.y + 0.02, o.z, 0.34, 0, c[0] * k, c[1] * k, c[2] * k, 0.35, 0); fx.quad(o.x, o.y, o.z, 0.16 + t * 0.02, 6, c[0] * 2 * k, c[1] * 2 * k, c[2] * 2 * k, 0.55, 0.8 + t * 0.28); }
+      if (o.it.kind === 'gun') { r.makeScale(1.3, 1.3, 1.3); m.multiply(r).multiply(TILT).setPosition(o.x, y, o.z); md.gun(o.it, m, d); } else { const n = PROP[o.it.id], k = o.it.kind === 'mat' ? 1.1 : o.it.kind === 'ammo' ? 1 : 1.35; r.makeScale(k, k, k); m.multiply(r).setPosition(o.x, y - 0.24, o.z); md.add(n, m, null, null, d); }
+      if (o.rest && (o.it.kind === 'gun' || o.it.kind === 'heal')) { // a mark on the floor in the rarity's colour, a faint shaft from rare up, slow sparks from epic up
+        const gun = o.it.kind === 'gun', p1 = 0.85 + Math.sin(this.t * 2.6 + o.rot) * 0.15, k = (gun ? 0.75 : 0.5) + t * 0.22;
+        fx.quad(o.x, o.y + 0.045, o.z, gun ? 0.62 : 0.4, 7, c[0] * k * 1.7, c[1] * k * 1.7, c[2] * k * 1.7, 0.75 * p1, 0, this.t * 0.7 + o.rot);
+        if (t >= 2 && gun) fx.quad(o.x, o.y + 0.03, o.z, 0.10 + t * 0.03, 6, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0.12 + (t - 2) * 0.09, 0.8 + (t - 2) * 0.9);
+        if (t >= 3 && d < 40 && Math.random() < 0.10 * (t - 1)) { const q = Math.random() * 6.28, rr = 0.25 + Math.random() * 0.35; fx.add({ x: o.x + Math.cos(q) * rr, y: o.y + 0.1, z: o.z + Math.sin(q) * rr, vx: 0, vy: 0.5 + Math.random() * 0.4, vz: 0, g: 0, drag: 0, life: 1.3, size: 0.022, sh: 0, c: [c[0] * 6 + 0.4, c[1] * 6 + 0.4, c[2] * 6 + 0.4], a: 0.9 }); }
+      }
+    }
+    for (const o of this.fly) { // what was just picked up flies into the bag
+      const k = o.t * o.t * (3 - 2 * o.t), q = o.a.chest(), s2 = 1.3 * (1 - k * 0.75);
+      m.makeRotationY(o.rot + this.t * 0.9 + k * 5).multiply(r.makeScale(s2, s2, s2)).setPosition(o.x + (q.x - o.x) * k, o.y + (q.y - o.y) * k + Math.sin(k * 3.14) * 0.35, o.z + (q.z - o.z) * k);
+      if (o.it.kind === 'gun') md.gun(o.it, m, 3); else md.add(PROP[o.it.id], m, null, null, 3);
     }
     for (const o of this.boxes) {
       const d = Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z);
@@ -149,9 +163,9 @@ export class Loot {
       m.makeRotationY(o.rot).setPosition(o.x, o.y, o.z);
       if (o.kind === 'chest') {
         md.add('chest', m, null, null, d);
-        r.makeRotationX(o.open * -1.75).setPosition(0, 0.46, 0.33);
+        r.makeRotationX(o.open * -1.9).setPosition(...A.geo.chest_lid.info.at);
         md.add('chest_lid', m.clone().multiply(r), null, null, d);
-        if (!o.opened) { const g = 0.75 + Math.sin(this.t * 3) * 0.2; fx.quad(o.x, o.y + 0.45, o.z, 0.95, 0, 2.4 * g, 1.5 * g, 0.4 * g, 0.42, 0); } else if (o.open < 1) fx.quad(o.x, o.y + 0.5, o.z, 1.6, 0, 6, 4, 1.2, 0.8 * (1 - o.open), 0);
+        if (!o.opened) { const g = 0.75 + Math.sin(this.t * 3) * 0.2; fx.quad(o.x, o.y + 0.4, o.z, 1.1, 0, 1.5 * g, 0.85 * g, 0.18 * g, 0.34, 0); fx.quad(o.x, o.y + 0.03, o.z, 1.05, 7, 2.6 * g, 1.5 * g, 0.35 * g, 0.6, 0, this.t * 0.4); if (d < 25 && Math.random() < 0.12) fx.add({ x: o.x + (Math.random() - 0.5) * 1.1, y: o.y + 0.4, z: o.z + (Math.random() - 0.5) * 0.5, vx: 0, vy: 0.45, vz: 0, g: 0, drag: 0, life: 1.1, size: 0.02, sh: 0, c: [6, 4, 1], a: 0.9 }); } else if (o.open < 1) fx.quad(o.x, o.y + 0.5, o.z, 1.6, 0, 6, 4, 1.2, 0.8 * (1 - o.open), 0);
       } else if (o.kind === 'ammo') { if (!o.opened) md.add('ammobox', m, null, null, d); } else { if (!o.opened) md.add('supply', m, null, null, d); if (!o.opened && o.y > o.g + 0.3) { m.setPosition(o.x, o.y + 3.4, o.z); md.add('balloon', m, null, null, d); } if (!o.opened) fx.quad(o.x, o.y, o.z, 0.5, 6, 0.4, 1.2, 3, 0.5, 40); }
     }
   }

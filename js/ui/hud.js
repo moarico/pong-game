@@ -21,7 +21,7 @@ export class Hud {
       <div id="scope"><div></div></div><div id="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><circle id="rg" cx="50" cy="50" r="42"/></svg><b></b></div>
       <div id="dirs"></div><div id="nums"></div><div id="tags"></div>
       <div id="tgt"><div><i></i></div></div>
-      <div id="use"></div>
+      <div id="use"></div><div id="boss" hidden><b></b><div class="sh"><i></i></div><div class="hp"><i></i></div></div>
       <div id="bl"><div class="bar sh"><i></i><b></b></div><div class="bar hp"><em></em><i></i><b></b></div></div>
       <div id="br"><div id="ammo"></div><div id="mats"></div><div id="slots"></div><div id="pieces"></div></div>
       <div id="speed"></div><div id="pick"></div><div id="spec"></div><div id="keys"></div>`;
@@ -51,7 +51,7 @@ export class Hud {
   got(it) { const e = $(`<div style="--c:${RARITY[itemTier(it)].color}"><img alt="" src="${itemIcon(it)}"><span>${itemName(it)}${it.n > 1 ? ` <b>+${it.n}</b>` : ''}</span></div>`); this.e.pick.prepend(e); while (this.e.pick.children.length > 4) this.e.pick.lastChild.remove(); setTimeout(() => e.remove(), 2600); }
   gain(m, n) { const s = this.e.mats.querySelector(`[data-m=${m}]`), e = $(`<em>+${n}</em>`); s.append(e); setTimeout(() => e.remove(), 800); }
   feed(by, a, o) {
-    const me = this.M.me, n = (x) => `<b class="${x === me ? 'me' : ''}">${esc(x.name)}</b>`, w = WEAPONS[o.how] ? `<img alt="" src="${gunIcon(o.how, 0)}">` : o.how === 'pickaxe' ? 'pickaxed' : o.how === 'truck' ? 'ran over' : 'eliminated';
+    const me = this.M.me, n = (x) => `<b class="${x === me ? 'me' : ''}">${esc(x.name)}</b>`, w = WEAPONS[o.how] ? `<img alt="" src="${gunIcon(o.how, 0)}">` : o.how === 'pickaxe' ? 'pickaxed' : o.how === 'truck' || o.how === 'boat' ? 'ran over' : o.how === 'slam' ? 'flattened' : 'eliminated';
     const e = $(`<div>${by ? `${n(by)} ${w}${o.head ? '<s></s>' : ''} ${n(a)}` : `${n(a)} ${o.storm ? 'was lost to the storm' : o.fall ? 'fell too far' : 'is out'}`}</div>`);
     this.e.feed.append(e);
     while (this.e.feed.children.length > 5) this.e.feed.firstChild.remove();
@@ -105,6 +105,7 @@ export class Hud {
     if (B.d < B.len) { x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 2.4 * u; x.setLineDash([10, 7]); x.beginPath(); x.moveTo(X(B.x0 + B.dx * B.d), Z(B.z0 + B.dz * B.d)); x.lineTo(X(B.x0 + B.dx * B.len), Z(B.z0 + B.dz * B.len)); x.stroke(); x.setLineDash([]); x.fillStyle = '#ffd83a'; x.beginPath(); x.arc(X(B.x0 + B.dx * B.d), Z(B.z0 + B.dz * B.d), 6 * u, 0, 7); x.fill(); }
     if (big) { x.textAlign = 'center'; x.lineJoin = 'round'; for (const p of PLACES) { x.font = `${Math.round(w / 40)}px "Luckiest Guy", Impact, sans-serif`; x.lineWidth = w / 170; x.strokeStyle = 'rgba(10,20,50,.85)'; x.strokeText(p.name, X(p.x), Z(p.z)); x.fillStyle = '#fff'; x.fillText(p.name, X(p.x), Z(p.z)); } }
     for (const o of M.loot.drops) if (!o.opened) { x.fillStyle = '#38a8ff'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.rect(X(o.x) - 5 * u, Z(o.z) - 5 * u, 10 * u, 10 * u); x.fill(); x.stroke(); }
+    for (const b of M.bosses || []) if (b.alive) { const X0 = X(b.brain.home.x), Z0 = Z(b.brain.home.z), r = 8 * u; x.fillStyle = '#d92a3a'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(X0, Z0, r, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(X0 - r * 0.6, Z0 + r * 0.4); x.lineTo(X0 - r * 0.65, Z0 - r * 0.4); x.lineTo(X0 - r * 0.28, Z0); x.lineTo(X0, Z0 - r * 0.55); x.lineTo(X0 + r * 0.28, Z0); x.lineTo(X0 + r * 0.65, Z0 - r * 0.4); x.lineTo(X0 + r * 0.6, Z0 + r * 0.4); x.fill(); }
     if (this.pin) { x.fillStyle = '#ff4fa0'; x.strokeStyle = '#fff'; x.lineWidth = 2; const a = X(this.pin.x), b = Z(this.pin.z); x.beginPath(); x.moveTo(a, b); x.lineTo(a - 7 * u, b - 13 * u); x.arc(a, b - 14 * u, 7 * u, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); }
     x.save(); x.translate(X(me.pos.x), Z(me.pos.z)); x.rotate(-M.camS.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#17325e'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -9 * u); x.lineTo(6.5 * u, 7 * u); x.lineTo(0, 3.5 * u); x.lineTo(-6.5 * u, 7 * u); x.closePath(); x.fill(); x.stroke(); x.restore();
   }
@@ -130,7 +131,7 @@ export class Hud {
     });
     this.set('slotam', me.slots.map((s) => (s && s.kind === 'gun' ? s.ammo : '')).join(), () => { [...E.slots.children].forEach((c, i) => { const b = c.querySelector('.am'); if (b) b.textContent = me.slots[i - 1]?.ammo ?? ''; }); });
     const g = me.gun, d = me.def;
-    this.set('am', g ? `${g.ammo}/${me.ammo[d.ammo]}${g.w}${g.tier}` : me.item ? me.item.id + me.item.n : '', () => { E.ammo.innerHTML = g ? `<span style="color:${RARITY[g.tier].color}">${d.name}</span><b class="${g.ammo <= d.mag * 0.25 ? 'low' : ''}">${g.ammo}</b><i>${me.ammo[d.ammo]}</i>` : me.item ? `<span>${itemName(me.item)}</span>` : ''; });
+    this.set('am', g ? `${g.ammo}/${me.ammo[d.ammo]}${g.w}${g.tier}` : me.item ? me.item.id + me.item.n : '', () => { E.ammo.innerHTML = g ? `<span style="color:${RARITY[g.tier].color}">${esc(itemName(g))}</span><b class="${g.ammo <= d.mag * 0.25 ? 'low' : ''}">${g.ammo}</b><i>${me.ammo[d.ammo]}</i>` : me.item ? `<span>${itemName(me.item)}</span>` : ''; });
     for (const m of MATS) this.set(`m${m}`, me.mats[m], (v) => { E.mats.querySelector(`[data-m=${m}] b`).textContent = v; });
     this.set('bm', `${me.building}${me.mat}${me.sel}${pad}`, () => {
       E.br.classList.toggle('build', me.building);
@@ -153,6 +154,8 @@ export class Hud {
     // broken thing's health
     if (this.tg && (this.tgT -= dt) > 0 && !this.tg.gone && !this.tg.dead && this.tg.hp > 0) { E.tgt.hidden = false; const o = this.tg, mx = o.max || (o.top = Math.max(o.top || 0, o.hp + 50)); E.tgt.firstChild.firstChild.style.width = `${clamp((o.hp / mx) * 100, 0, 100)}%`; } else E.tgt.hidden = true;
     this.floating(dt, C);
+    // the boss you are fighting
+    if (f % 4 === 0) { let b = null, bd = 60; for (const q of M.bosses || []) if (q.alive) { const D = Math.hypot(q.pos.x - me.pos.x, q.pos.z - me.pos.z), on = q.brain.foe === me || (q.hitBy === me && M.time - q.lastHit < 6); if (on && D < 90 && D < bd + 30) { bd = D; b = q; } } this.set('boss', b ? `${b.name}|${Math.ceil(b.hp)}|${Math.ceil(b.shield)}` : '', () => { E.boss.hidden = !b; if (!b) return; E.boss.children[0].textContent = b.name; E.boss.children[1].firstChild.style.width = `${(b.shield / b.maxShield) * 100}%`; E.boss.children[2].firstChild.style.width = `${(b.hp / b.maxHp) * 100}%`; }); }
     if (f % 2 === 0) this.compass(C, S, me);
     if (f % 3 === 0) { const x = this.mx; this.drawMap(x, 360, 360, me.pos.x, me.pos.z, me.mode === 'ground' ? 1.7 : 0.9, false); }
     if (M.over && M.watch && M.over.t > 2.5 && !M.over.win) this.set('spec', M.watch.name, (v) => { E.spec.innerHTML = `Spectating <b>${esc(v)}</b>`; });

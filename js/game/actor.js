@@ -12,14 +12,14 @@ export class Actor {
     this.M = M; this.name = name; this.outfit = outfit; this.bot = bot; this.type = 'actor';
     this.pos = { x: 0, y: 200, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.yaw = 0; this.pitch = 0;
     this.radius = P.radius; this.height = P.height; this.step = P.step;
-    this.mode = 'bus'; this.hp = 100; this.shield = 0; this.alive = true; this.kills = 0; this.dealt = 0; this.chests = 0;
+    this.k = 1; this.maxHp = this.maxShield = 100; this.mode = 'bus'; this.hp = 100; this.shield = 0; this.alive = true; this.kills = 0; this.dealt = 0; this.chests = 0;
     this.slots = [null, null, null, null, null]; this.cur = -1; this.last = 0;
     this.ammo = { light: 0, medium: 0, heavy: 0, shells: 0, rockets: 0 };
     this.mats = { wood: 0, stone: 0, metal: 0 }; this.mat = 'wood';
     this.building = false; this.sel = 'wall';
     this.I = { mx: 0, mz: 0, jump: false, crouch: false, sprint: false, fire: false, press: false, aim: false };
     this.fireT = 0; this.equipT = 0; this.bloom = 0; this.reloadT = -1; this.healT = -1; this.swing = -1; this.air = 0; this.slideT = 0; this.climb = null; this.flash = 0; this.lastHit = -99; this.lastShot = -99; this.kick = 0; this.stepT = 0; this.act = null; this.ground = false; this.pumpT = 1; this.killer = null;
-    this.body = new Body(A.chars[outfit].sex);
+    this.body = new Body(A.chars[outfit]);
     this.glider = bot ? (Math.random() * 4) | 0 : 0; this.pickSkin = bot ? (Math.random() * 4) | 0 : 0;
   }
 
@@ -29,8 +29,8 @@ export class Actor {
   get crouched() { return this.I.crouch && this.mode === 'ground' && !this.sprinting; }
   get sprinting() { return this.I.sprint && !this.aiming && this.healT < 0 && Math.hypot(this.I.mx, this.I.mz) > 0.5 && this.mode === 'ground'; }
   get aiming() { return this.I.aim && this.gun && this.mode === 'ground' && this.reloadT < 0 && this.equipT <= 0.12; }
-  eyeY() { return this.pos.y + (this.mode === 'car' ? 1.45 : this.crouched || this.slideT > 0 ? P.crouchEye : P.eye); }
-  chest() { return { x: this.pos.x, y: this.pos.y + (this.crouched ? 0.8 : 1.15), z: this.pos.z }; }
+  eyeY() { return this.pos.y + (this.mode === 'car' ? 1.45 : (this.crouched || this.slideT > 0 ? P.crouchEye : P.eye) * this.k); }
+  chest() { return { x: this.pos.x, y: this.pos.y + (this.crouched ? 0.8 : 1.15) * this.k, z: this.pos.z }; }
 
   select(i, quiet) {
     if (i === this.cur && !this.building) return;

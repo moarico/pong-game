@@ -12,11 +12,12 @@ export class Fx {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     const mk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
     this.a0 = mk('p0'); this.a1 = mk('p1'); this.a2 = mk('col');
-    // shape: 0 soft dot, 1 streak from p0 to p1, 2 smoke, 3 ring, 4 flash star, 5 leaf or chip, 6 pillar of light
+    // shape: 0 soft dot, 1 streak from p0 to p1, 2 smoke, 3 ring, 4 flash star, 5 leaf or chip, 6 pillar of light, 7 mark lying on the ground
     const m = custom(`attribute vec4 p0, p1, col; varying vec2 vQ; varying vec4 vC2; varying float vS; varying vec3 vW;
       void main() { vS = p1.w; vC2 = col; vQ = position.xy; vec3 c = p0.xyz; vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         if (vS == 1.) { vec3 d = p1.xyz - p0.xyz; vec3 m = (p0.xyz + p1.xyz) * .5; vec3 s = normalize(cross(d, m - cameraPosition) + 1e-5); float w = max(p0.w, length(m - cameraPosition) * .0011); vW = m + d * .5 * position.y + s * w * position.x; }
         else if (vS == 6.) { vec3 s = normalize(vec3(r.x, 0., r.z)); vW = c + s * p0.w * position.x + vec3(0., (position.y + 1.) * p1.y, 0.); }
+        else if (vS == 7.) { float a = p1.x, k = cos(a), n = sin(a); vec2 q = mat2(k, n, -n, k) * position.xy * p0.w; vW = c + vec3(q.x, 0., q.y); }
         else { float a = p1.x, k = cos(a), n = sin(a); vec2 q = mat2(k, n, -n, k) * position.xy * p0.w; vW = c + r * q.x + u * q.y; }
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `
       varying vec2 vQ; varying vec4 vC2; varying float vS; varying vec3 vW; uniform sampler2D uNoise;
@@ -24,7 +25,8 @@ export class Fx {
         if (vS == 0.) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (vS == 1.) { a = max(0., 1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
         else if (vS == 2.) { float n = texture2D(uNoise, vQ * .22 + vC2.rg * 3. + vC2.a * .07).r; a = smoothstep(1., .25, r + (n - .5) * .9) * .85; c *= .55 + .45 * (vQ.y * .5 + .5) + (n - .5) * .5; c *= (uSkyC * .5 + uSunC * .28); }
         else if (vS == 3.) { a = smoothstep(.12, 0., abs(r - .86)); add = 1.; } else if (vS == 4.) { float t = atan(vQ.y, vQ.x); a = pow(max(0., 1. - r * (1.15 + .55 * sin(t * 5.) * sin(t * 3. + 1.))), 1.5) * 1.6; add = 1.; }
-        else if (vS == 5.) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else { a = pow(max(0., 1. - abs(vQ.x)), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
+        else if (vS == 5.) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else if (vS == 7.) { float t = atan(vQ.y, vQ.x); a = smoothstep(.07, .0, abs(r - .84)) * (.55 + .45 * smoothstep(-.2, .6, sin(t * 3.))) + smoothstep(.05, 0., abs(r - .66)) * .35 * step(.0, sin(t * 12.)) + pow(max(0., 1. - r), 1.4) * .5; add = 1.; }
+        else { a = pow(max(0., 1. - abs(vQ.x)), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
         a *= vC2.a; if (a < .004) discard; if (add < .5) c = haze(c, vW); gl_FragColor = vec4(tone(c) * a, a * (1. - add * .92)); }`, { uNoise: { value: A.tex.noise } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;

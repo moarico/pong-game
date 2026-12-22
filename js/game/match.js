@@ -1,6 +1,6 @@
 // One match from the bus to the last one standing: rules, shooting, building, storm and drawing.
 import * as THREE from 'three';
-import { MAP, PLAYER, CAMERA, STORM, STORM_START, BUILD, PICK, WEAPONS, NAMES, MATS, TILE as T, LVL as L, BOT_DAMAGE, TIER_DAMAGE, GLIDERS, PICKS, OUTFITS, HEALS } from '../config.js';
+import { MAP, PLAYER, CAMERA, STORM, STORM_START, BUILD, PICK, WEAPONS, NAMES, MATS, TILE as T, LVL as L, BOT_DAMAGE, TIER_DAMAGE, GLIDERS, PICKS, OUTFITS, SKINS, HEALS } from '../config.js';
 import { G, matPool, material, depthMaterial, custom, Pool } from '../core/gfx.js';
 import { A } from '../core/assets.js';
 import { CollisionWorld } from '../core/physics.js';
@@ -15,6 +15,7 @@ import { Brain } from './bots.js';
 import { Nav } from './nav.js';
 import { Loot, Models } from './loot.js';
 import { Cars } from './cars.js';
+import { makeBosses } from './boss.js';
 import { Stunts } from '../world/stunts.js';
 import { Fx } from './fx.js';
 import { makeRng, shuffle, clamp, lerp, wrapAngle, smoothstep } from '../core/util.js';
@@ -36,7 +37,7 @@ class Storm {
       if (this.t <= 0) { this.phase++; this.warned = false; const N = STORM[this.phase]; if (N) { this.state = 'wait'; this.t = N.wait; this.next = { ...this.pick(this.cur, N.r), r: N.r }; if (this.phase < 5) M.supplyDrop(); M.hud.banner('New safe zone marked on your map', 'info'); } else { this.state = 'done'; this.t = 0; } }
     }
     this.acc = (this.acc || 0) + dt;
-    if (this.acc >= 1) { this.acc -= 1; const d = STORM[Math.max(0, Math.min(this.phase - (this.state === 'wait' ? 1 : 0), STORM.length - 1))].dps; for (const a of M.actors) if (a.alive && a.mode !== 'bus' && this.outside(a.pos.x, a.pos.z)) M.hurt(a, d, { storm: true }); }
+    if (this.acc >= 1) { this.acc -= 1; const d = STORM[Math.max(0, Math.min(this.phase - (this.state === 'wait' ? 1 : 0), STORM.length - 1))].dps; for (const a of M.actors) if (a.alive && !a.boss && a.mode !== 'bus' && this.outside(a.pos.x, a.pos.z)) M.hurt(a, d, { storm: true }); }
   }
   outside(x, z) { return Math.hypot(x - this.cur.x, z - this.cur.z) > this.cur.r; }
   outsideNext(x, z) { return this.phase > 0 || this.state === 'move' ? Math.hypot(x - this.next.x, z - this.next.z) > this.next.r : false; }
@@ -102,7 +103,7 @@ export class Match {
     this.bus = { x0: 0, z0: 0, dx: 1, dz: 0, d: 1e4, len: 1, y: 190, yaw: 0 };
   }
 
-  dress() { const s = this.app.settings, i = Math.max(0, OUTFITS.findIndex((o) => o.id === s.outfit)), a = this.me; a.outfit = i; a.glider = s.glider; a.pickSkin = s.pick; if (a.body.sex !== A.chars[i].sex) a.body = new Body(A.chars[i].sex); }
+  dress() { const s = this.app.settings, i = Math.max(0, OUTFITS.findIndex((o) => o.id === s.outfit)), a = this.me; a.outfit = i; a.glider = s.glider; a.pickSkin = s.pick; a.body = new Body(A.chars[i]); }
 
   // everyone boards the bus
   begin() {
@@ -110,11 +111,12 @@ export class Match {
     this.me = new Actor(this, s.name || 'You', Math.max(0, OUTFITS.findIndex((o) => o.id === s.outfit)), false);
     this.me.glider = s.glider; this.me.pickSkin = s.pick;
     this.actors = [this.me];
-    for (let i = 1; i < n; i++) this.actors.push(new Actor(this, names[(i - 1) % names.length], this.rng.int(0, OUTFITS.length - 1), true));
+    for (let i = 1; i < n; i++) this.actors.push(new Actor(this, names[(i - 1) % names.length], this.rng.int(0, SKINS.length - 1), true));
     this.total = n;
     const a = this.rng() * 6.283, off = this.rng.range(-60, 60), dx = Math.cos(a), dz = Math.sin(a), len = MAP.run;
     this.bus = { x0: -dx * len - dz * off, z0: -dz * len + dx * off, dx, dz, d: 0, len: len * 2, y: MAP.bus, yaw: Math.atan2(-dx, -dz) };
     for (const b of this.actors) if (b.bot) this.planDrop(b);
+    this.bosses = makeBosses(this); this.actors.push(...this.bosses);
     this.camS.yaw = this.bus.yaw;
     this.player = new Player(this);
     this.phase = 'bus'; this.time = 0;
@@ -137,7 +139,7 @@ export class Match {
   }
 
   // ---------- rules ----------
-  get alive() { let n = 0; for (const a of this.actors) if (a.alive) n++; return n; }
+  get alive() { let n = 0; for (const a of this.actors) if (a.alive && !a.boss) n++; return n; }
   hunters() { let n = 0; for (const a of this.actors) if (a.alive && a.bot && a.brain.foe === this.me) n++; return n; }
   shake(k) { this.camS.shake = Math.min(1.2, this.camS.shake + k); }
   addXp(n) { this.xp = (this.xp || 0) + n; }
@@ -153,7 +155,7 @@ export class Match {
 
   hurt(a, dmg, o = {}) {
     if (!a.alive || this.over) return 0;
-    if (o.by && o.by.bot && a === this.me) dmg *= BOT_DAMAGE[this.diff]; else if (o.by?.bot && a.bot) dmg *= 0.42;
+    if (o.by && o.by.bot && a === this.me) dmg *= BOT_DAMAGE[this.diff]; else if (o.by?.bot && a.bot) dmg *= a.boss ? 0.12 : 0.42;
     dmg = Math.max(1, Math.round(dmg));
     let sh = 0;
     if (!o.storm && !o.fall) { sh = Math.min(a.shield, dmg); a.shield -= sh; }
@@ -185,17 +187,18 @@ export class Match {
     a.mode = 'ground';
     const by = o.by && o.by !== a ? o.by : null;
     if (by) { by.kills++; a.killer = by; if (by.bot) { by.brain.foe = null; by.shield = Math.min(100, by.shield + 25); } }
+    if (a.boss) { a.place = 0; a.slots[0].ammo = WEAPONS[a.boss.w].mag; a.slots[1] = { kind: 'heal', id: 'big', n: 2 }; a.slots[2] = { kind: 'heal', id: 'medkit', n: 1 }; a.ammo = { [WEAPONS[a.boss.w].ammo]: 40 }; this.hud.banner(`${a.name} is defeated`, 'gold'); this.app.audio.play('rare', null, 0.9); this.fx.boom(a.chest(), 3); if (by === this.me) this.addXp(300); }
     this.loot.dropAll(a);
     this.app.audio.play('death', a.pos, 0.9);
     this.hud.feed(by, a, o);
     if (by === this.me) { this.app.audio.play('elim', null, 0.9); this.hud.elim(a); this.addXp(100); this.app.input.rumble(0.8, 0.8, 200); }
-    if (a === this.me) { this.app.audio.play('knock', null, 0.8); this.finish(false, by); } else if (this.alive === 1 && this.me.alive) this.finish(true);
+    if (a === this.me) { this.app.audio.play('knock', null, 0.8); this.finish(false, by); } else if (!a.boss && this.alive === 1 && this.me.alive) this.finish(true);
   }
 
   finish(win, by) {
     if (this.over) return;
     this.over = { win, place: win ? 1 : this.me.place, by, t: 0 };
-    if (win) { this.app.audio.play_music('victory', 1, true); this.me.emote = 60; this.addXp(500); } else { this.app.audio.play_music(null); this.watch = by || this.actors.find((a) => a.alive && a.bot); }
+    if (win) { this.app.audio.play_music('victory', 1, true); this.me.emote = 60; this.addXp(500); } else { this.app.audio.play_music(null); this.watch = by || this.actors.find((a) => a.alive && a.bot && !a.boss); }
     this.app.onFinish(this.over);
   }
 
@@ -206,6 +209,15 @@ export class Match {
     let m = 'grass';
     if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / MAP.size, i = (((p.z + MAP.half) * q) | 0) * S * 4 + (((p.x + MAP.half) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i] < 120) m = 'stone'; }
     this.app.audio.play(`st_${m}`, a === this.me ? null : p, a === this.me ? 0.22 : a.sprinting ? 0.9 : 0.6);
+  }
+
+  // a boss landing from its leap
+  slam(b) {
+    const p = b.pos;
+    this.fx.boom({ x: p.x, y: p.y + 0.2, z: p.z }, 2.4); this.app.audio.play('explode', p, 0.8, 0.7);
+    for (let i = 0; i < 30; i++) { const a = (i / 30) * 6.283, c = Math.cos(a), s = Math.sin(a); this.fx.add({ x: p.x + c, y: p.y + 0.25, z: p.z + s, vx: c * 11, vy: 0.6, vz: s * 11, g: 0, drag: 2.2, life: 0.9, size: 0.5, grow: 1.6, sh: 2, c: [0.62, 0.54, 0.42], a: 0.55 }); }
+    for (const a of this.actors) { if (a === b || !a.alive || a.mode !== 'ground') continue; const dx = a.pos.x - p.x, dz = a.pos.z - p.z, d = Math.hypot(dx, dz); if (d > 6.5 || Math.abs(a.pos.y - p.y) > 2.2) continue; this.hurt(a, 38 * (1 - d / 9), { by: b, how: 'slam' }); a.vel.x += (dx / (d || 1)) * 9; a.vel.z += (dz / (d || 1)) * 9; a.vel.y = 6; a.ground = false; }
+    if (Math.hypot(this.me.pos.x - p.x, this.me.pos.z - p.z) < 25) this.shake(0.7);
   }
 
   // ---------- shooting ----------
@@ -234,15 +246,15 @@ export class Match {
     let best = null;
     for (const a of this.actors) {
       if (!a.alive || a === skip || a.mode === 'bus') continue;
-      const px = a.pos.x - o.x, pz = a.pos.z - o.z, py = a.pos.y - o.y, tc = px * d.x + (py + 0.9) * d.y + pz * d.z;
+      const K = a.k, big = skip === this.me ? 1.1 : 1, rh = 0.0324 * K * K * big * big, px = a.pos.x - o.x, pz = a.pos.z - o.z, py = a.pos.y - o.y, tc = px * d.x + (py + 0.9 * K) * d.y + pz * d.z;
       if (tc < -1 || tc > max + 1) continue;
-      const low = a.crouched || a.slideT > 0 ? 0.52 : 0, hy = 1.63 - low;
+      const low = a.crouched || a.slideT > 0 ? 0.52 : 0, hy = (1.63 - low) * K;
       // head
       const hx = px + (-Math.sin(a.yaw)) * 0.06, hz = pz - Math.cos(a.yaw) * 0.06, th = hx * d.x + (py + hy) * d.y + hz * d.z, ex = hx - d.x * th, ey = py + hy - d.y * th, ez = hz - d.z * th, e2 = ex * ex + ey * ey + ez * ez;
       let t = null, head = false;
-      if (e2 < 0.0324 && th > 0) { t = th - Math.sqrt(0.0324 - e2); head = true; } else {
-        const A2 = d.x * d.x + d.z * d.z, B = px * d.x + pz * d.z, C = px * px + pz * pz - 0.115;
-        if (A2 > 1e-6) { const q = B * B - A2 * C; if (q > 0) { const u = Math.max(0, (B - Math.sqrt(q)) / A2), y = d.y * u - py; if (y > 0 && y < 1.52 - low) t = u; } }
+      if (e2 < rh && th > 0) { t = th - Math.sqrt(rh - e2); head = true; } else {
+        const A2 = d.x * d.x + d.z * d.z, B = px * d.x + pz * d.z, C = px * px + pz * pz - 0.115 * K * K * big * big;
+        if (A2 > 1e-6) { const q = B * B - A2 * C; if (q > 0) { const u = Math.max(0, (B - Math.sqrt(q)) / A2), y = d.y * u - py; if (y > 0 && y < (1.52 - low) * K) t = u; } }
       }
       if (t !== null && t > 0 && t < max && (!best || t < best.t)) best = { a, t, head };
     }
@@ -252,7 +264,7 @@ export class Match {
   fire(a, g, d) {
     const { o, d: dir } = this.aimRay(a), me = a === this.me, mz = this.muzzle(a);
     g.ammo--; a.fireT = 1 / d.rate; a.lastShot = this.time; a.healT = -1; a.pumpT = d.shell ? 0 : 1;
-    const sp = this.spread(a, d) * Math.PI / 180, dmg = d.dmg * (1 + g.tier * TIER_DAMAGE);
+    const sp = this.spread(a, d) * (a.bot ? 1.3 : 1) * Math.PI / 180, dmg = d.dmg * (1 + g.tier * TIER_DAMAGE);
     a.bloom = Math.min(d.bloomMax, a.bloom + d.bloom);
     a.body.recoil = Math.min(1.4, a.body.recoil + (d.pellets || d.scope || d.splash ? 1.2 : 0.42));
     this.app.audio.play(`g_${d.snd}`, me ? null : a.pos, me ? 0.55 : 0.95, d.auto ? 1 : 1);
@@ -320,6 +332,7 @@ export class Match {
 
   pieceGone(p, by, quiet) {
     const x = p.i * T + (p.t === WX ? 0 : 2.5), z = p.k * T + (p.t === WZ ? 0 : 2.5), y = p.l * L + (p.t === FLOOR ? 0 : L / 2), d = Math.hypot(x - this.cam.position.x, z - this.cam.position.z);
+    if (p.signs) this.towns.signs.hide(p.signs);
     if (p.own) { const i = this.own.indexOf(p); if (i >= 0) this.own.splice(i, 1); }
     if (p.t === FLOOR && !p.own) for (const o of this.towns.floorGone(p.key)) this.propGone(o);
     if (d > 150) return;
@@ -517,13 +530,13 @@ export class Match {
       this.camS.fov = 40; this.camS.dist = 4;
       return;
     }
-    const c = this.camS, a = this.over && this.watch && this.watch.alive && this.over.t > 2.5 ? this.watch : this.me, cam = this.cam, d = a.def, k = 1 - Math.exp(-dt * 13), aim = a === this.me && a.aiming;
+    const c = this.camS, a = this.over && this.watch && this.watch.alive && this.over.t > 2.5 ? this.watch : this.me, cam = this.cam, d = a.def, k = 1 - Math.exp(-dt * 15), aim = a === this.me && a.aiming;
     if (this.over) this.over.t += dt;
     c.shake = Math.max(0, c.shake - dt * 2.4);
     if (a !== this.me) { c.yaw = wrapAngle(c.yaw + wrapAngle(a.yaw - c.yaw) * Math.min(1, dt * 4)); c.pitch += (-0.12 - c.pitch) * Math.min(1, dt * 2); }
     if (this.over?.win) { c.yaw += dt * 0.35; c.pitch += (-0.05 - c.pitch) * dt; }
     let back = CAMERA.back, right = CAMERA.right, up = CAMERA.up, fov = 52;
-    if (a.mode === 'bus') { back = 24; right = 0; up = 1; fov = 58; } else if (a.mode === 'dive') { back = 5.4; right = 0; up = 1; fov = 62; } else if (a.mode === 'glide') { back = 6.6; right = 0; up = 1.5; fov = 56; } else if (a.mode === 'car') { back = (a.car.kind === 'speedboat' ? 9 : 7.2) + (a.car.boosting ? 1.1 : 0); right = 0; up = 1.4; fov = 54 + Math.abs(a.car.sp) * 0.34 + (a.car.boosting ? 7 : 0); if (a.car.boosting) c.shake = Math.max(c.shake, 0.32); } else if (aim) { back = CAMERA.aimBack; right = CAMERA.aimRight; up = 0.2; fov = 52 / d.zoom; } else if (a.sprinting) fov = 55;
+    if (a.mode === 'bus') { back = 24; right = 0; up = 1; fov = 58; } else if (a.mode === 'dive') { back = 5.4; right = 0; up = 1; fov = 62; } else if (a.mode === 'glide') { back = 6.6; right = 0; up = 1.5; fov = 56; } else if (a.mode === 'car') { back = (a.car.kind === 'speedboat' ? 9 : 7.2) + (a.car.boosting ? 1.1 : 0); right = 0; up = 1.4; fov = 54 + Math.abs(a.car.sp) * 0.34 + (a.car.boosting ? 7 : 0); if (a.car.boosting) c.shake = Math.max(c.shake, 0.32); } else if (aim) { back = CAMERA.aimBack / (1 + (d.zoom - 1) * 0.35); right = CAMERA.aimRight; up = 0.2; fov = 52 / d.zoom; } else if (a.sprinting) fov = 55;
     if (this.over?.win) { back = 4.6; right = 0; }
     const scope = aim && d.scope && a.equipT <= 0 ? 1 : 0;
     c.scope += (scope - c.scope) * (1 - Math.exp(-dt * 16));
@@ -566,7 +579,7 @@ export class Match {
     const up = Math.max(0, cam.position.y - this.land.heightAt(cam.position.x, cam.position.z));
     g.nearRange = 46;
     g.aimShadow(V().copy(cam.position).addScaledVector(f, 32).setY(Math.min(cam.position.y - 1, cam.position.y - Math.min(up, 60))));
-    this.land.update(cam); this.towns.update(cam); this.nature.update(dt, cam);
+    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.42, 0, 5, 3.4, 1.7, 0.7, 0); this.nature.update(dt, cam);
     this.wall.visible = S.phase > 0 || S.state === 'move';
     this.drawBuilds();
     md.begin();
@@ -617,7 +630,8 @@ export class Match {
       a.lod = (a.lod || 0) + dt;
       if (d > 90 && a.lod < 0.045 && a.drawn) { /* keep the last pose */ } else { a.look(a.lod); a.lod = 0; }
       const dive = a.body.w.dive;
-      if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(a.car.seat[0], a.car.seat[1], a.car.seat[2])).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); if (dive > 0.02) M4.multiply(R.makeTranslation(0, 0.9, 0)).multiply(R.makeRotationX(dive * 1.15)).multiply(R.makeTranslation(0, -0.9, 0)); M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); }
+      s.radius = 1.7;
+      if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(a.car.seat[0], a.car.seat[1], a.car.seat[2])).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); if (dive > 0.02) M4.multiply(R.makeTranslation(0, 0.9, 0)).multiply(R.makeRotationX(dive * 1.15)).multiply(R.makeTranslation(0, -0.9, 0)); M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); if (a.k !== 1) M4.multiply(R.makeScale(a.k, a.k, a.k)); }
       const mine = a === this.me && !this.over, hide = mine && (dist < 0.75 || this.camS.scope > 0.6);
       P.draw(a.body, a.outfit, M4, d * (this.camS.fov / 52), { flash: a.flash * 0.6, amb: this.indoor(a), visible: vis && !hide, shadow: shd });
       a.drawn = this.frame;

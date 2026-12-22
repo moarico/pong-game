@@ -16,15 +16,15 @@ export const G = {
   uSN: { value: null }, uSS: { value: null },
   uShP: { value: new THREE.Vector4(1 / 2048, 1 / 4096, 1, 1) },
   uStorm: { value: new THREE.Vector4(0, 0, 9999, 0) },
-  uPL: { value: [new THREE.Vector4(0, -99, 0, 1), new THREE.Vector4(0, -99, 0, 1)] },
-  uPC: { value: [new V3(), new V3()] },
+  uPL: { value: [new THREE.Vector4(0, -99, 0, 0.01), new THREE.Vector4(0, -99, 0, 0.01), new THREE.Vector4(0, -99, 0, 0.01), new THREE.Vector4(0, -99, 0, 0.01)] },
+  uPC: { value: [new V3(), new V3(), new V3(), new V3()] },
   uCut: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
 const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
 uniform float uTime; uniform vec3 uSun, uSunC, uSkyC, uGndC, uHazeC, uZenC; uniform vec4 uFog, uShP, uStorm; uniform mat4 uMN, uMS;
-uniform vec4 uPL[2]; uniform vec3 uPC[2]; uniform sampler2D uSky;
+uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform sampler2D uSky;
 `;
 const LIGHT = /* glsl */`
 uniform sampler2DShadow uSN; uniform sampler2DShadow uSS;
@@ -58,7 +58,7 @@ vec3 lit(vec3 alb, vec3 N, vec3 w, float rough, float metal, float ao, float thr
   float up = N.y * .5 + .5; vec3 amb = mix(uGndC, uSkyC, up * up * .6 + up * .4) + uSunC * .045 * (1. - up); amb *= 1. + .28 * dot(N.xz, normalize(uSun.xz)) * vec3(1., .8, .5);
   c += df * amb * ao; vec3 R = reflect(-V, N); vec3 env = mix(envAt(R, rough), amb, smoothstep(.55, 1., rough)); vec3 Fe = F0 + (max(vec3(1. - rough), F0) - F0) * pow(max(1. - nv, 0.), 5.);
   c += env * Fe * ao * mix(.7, 1., metal); c += rim * .38 * pow(max(1. - nv, 0.), 4.) * (uSkyC * .55 + uSunC * .18 * (.4 + .6 * sh)) * (.35 + .65 * up) * ao;
-  for (int i = 0; i < 2; i++) { vec3 q = uPL[i].xyz - w; float r = length(q); if (r < uPL[i].w) { float t = 1. - r / uPL[i].w; c += df * uPC[i] * t * t * (.35 + .65 * max(dot(N, q / max(r, .01)), 0.)); } }
+  for (int i = 0; i < 4; i++) { vec3 q = uPL[i].xyz - w; float r = length(q); if (r < uPL[i].w) { float t = 1. - r / uPL[i].w; c += df * uPC[i] * t * t * (.35 + .65 * max(dot(N, q / max(r, .01)), 0.)); } }
   return c;
 }
 vec3 bump(vec3 N, vec3 w, vec2 uv, vec2 g) { vec3 dx = dFdx(w), dy = dFdy(w); vec2 u1 = dFdx(uv), u2 = dFdy(uv); vec3 a = cross(dy, N), b = cross(N, dx); vec3 T = a * u1.x + b * u2.x, B = a * u1.y + b * u2.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); return normalize(N + (T * g.x + B * g.y) * m); }
@@ -187,9 +187,14 @@ void main() { float ly = floor(vC.a * 32.); vec3 a = texture(uCT, vec3(vU.xy, ly
   // iB.a: how much of the rarity finish covers it, iB.rgb its colour
   gear: /* glsl */`
 uniform sampler2DArray uCT, uCM; uniform sampler2D uNoise;
+#ifdef MERGED
+const vec4 vB = vec4(0.);
+#define vA vec4(1., 1., 1., vC.r * .99)
+#else
 varying vec4 vA, vB;
+#endif
 void main() { float ly = floor(vC.a * 32.); bool flatC = ly > 29.5; vec3 a, nr; vec3 V = normalize(cameraPosition - vW), M = normalize(vN) * (gl_FrontFacing ? 1. : -1.), N = M; float met, ro, coat = 0.;
-  vec3 tc = texture(uCT, vec3(vU.xy, min(ly, 16.))).rgb; nr = texture(uCM, vec3(vU.xy, min(ly, 16.))).xyz;
+  vec3 tc = texture(uCT, vec3(vU.xy, min(ly, 29.))).rgb; nr = texture(uCM, vec3(vU.xy, min(ly, 29.))).xyz;
   if (flatC) { a = ly > 30.5 ? vC.rgb : vA.rgb; ro = vU.x; met = step(.4, vU.y); if (ly < 30.5) { coat = 1.; ro = .35; met = 0.; } }
   else { a = tc; N = bump(M, vW, vU.xy, (nr.xy - .5) * vec2(2., -2.)); met = step(.5, nr.z); ro = met > .5 ? (nr.z - .55) / .45 : nr.z / .45; }
   vec3 em = vec3(0.); float k = vB.a;
@@ -247,7 +252,7 @@ export function material(kind, defs = {}, uniforms = {}, extra = {}) {
   if (kind === 'char') { defines.SKIN = 1; defines.HASUV = 1; }
   if (kind === 'nature') { defines.ACOL = 1; defines.HASUV = 1; }
   if (kind === 'build') { defines.ACOL = 1; defines.ARRAYUV = 1; }
-  if (kind === 'car' || kind === 'gear') { defines.ACOL = 1; defines.HASUV = 1; defines.TINT = 1; }
+  if (kind === 'car' || kind === 'gear') { defines.ACOL = 1; defines.HASUV = 1; if (!defs.MERGED) defines.TINT = 1; }
   if (kind === 'road') { defines.ACOL = 1; defines.ARRAYUV = 1; }
   const m = new THREE.ShaderMaterial({
     defines, uniforms: { ...G, ...uniforms }, vertexShader: COMMON + VERT,

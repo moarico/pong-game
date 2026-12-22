@@ -25,12 +25,12 @@ const basis = (d, n) => { // columns: d, n (made square to d), d x n
 };
 
 class Rig {
-  constructor(sex) {
+  constructor(sex, sh = 1) { // sh: how broad the shoulders are
     const S = A.anims.skel[sex], B = A.anims.bones;
     this.par = S.parent;
     this.T = new Float32Array(NB * 3);
     this.Q = new Float32Array(NB * 4);
-    for (let i = 0; i < NB; i++) { this.T.set(S.t[i], i * 3); this.Q.set(S.q[i], i * 4); }
+    for (let i = 0; i < NB; i++) { this.T.set(/^upperarm/.test(B[i]) ? S.t[i].map((v) => v * sh) : S.t[i], i * 3); this.Q.set(S.q[i], i * 4); }
     this.id = {};
     B.forEach((b, i) => (this.id[b] = i));
     const wq = (this.wq = new Float32Array(NB * 4)), wp = (this.wp = new Float32Array(NB * 3));
@@ -75,8 +75,8 @@ function clip(n) {
 
 // The pose of one character. set(state) every frame, then People draws it.
 export class Body {
-  constructor(sex = 'm') {
-    this.rig = Body.rigs[sex] ||= new Rig(sex);
+  constructor(c = { sex: 'm', sh: 1 }) {
+    this.rig = Body.rigs[c.sex + c.sh] ||= new Rig(c.sex, c.sh);
     this.q = new Float32Array(NB * 4);
     this.wq = new Float32Array(NB * 4);
     this.wp = new Float32Array(NB * 3);
