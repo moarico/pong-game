@@ -84,6 +84,7 @@ export class Car {
     this.input = emptyInput();
     this.hitPower = 1; // Rumble power hitter raises this
     this.handling = 'easy'; // 'easy' (arcade grip, default) or 'realistic' (Rocket League values)
+    this.assist = false; // easy handling for people: hits bend a little toward the goal
     this.prevJump = false;
     this.boost = BOOST_START;
     this.onGround = false;
@@ -315,7 +316,7 @@ export class Car {
     const vf2 = this.vel.dot(_fwd);
     let curv = curvature(vf2);
     // easy handling: tighter turning at speed so high-speed corrections don't feel sluggish
-    if (easy) curv *= 1 + 0.55 * Math.min(1, Math.max(0, (Math.abs(vf2) - 400) / 1600));
+    if (easy) curv *= 1 + 0.85 * Math.min(1, Math.max(0, (Math.abs(vf2) - 300) / 1300));
     let targetYaw = -inp.steer * curv * vf2;
     if (inp.powerslide) targetYaw *= 1.35;
     this.yawRate += (targetYaw - this.yawRate) * (1 - Math.exp(-dt * (easy ? 26 : 18)));

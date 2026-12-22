@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S } from '../config.js';
+import { S, CAMERAS } from '../config.js';
 import { arenaDist, arenaNormal } from '../arena.js';
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -21,7 +21,7 @@ function slerpDir(out, a, b, t) {
   return out.copy(a).applyQuaternion(_id);
 }
 
-// Rocket League style chase camera (distance 270, height 100, ball cam).
+// Rocket League style chase camera with ball cam, closer in by default.
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -32,8 +32,8 @@ export class CameraRig {
     this.ballCam = true;
     this.shake = 0;
     this.first = true;
-    this.distance = 280;
-    this.height = 105;
+    this.distance = CAMERAS.normal.dist;
+    this.height = CAMERAS.normal.height;
     this.lookYaw = 0;
   }
 
@@ -83,7 +83,7 @@ export class CameraRig {
     if (Math.abs(this.lookYaw) > 0.001) viewDir.applyAxisAngle(up, -this.lookYaw);
 
     const speed = car.vel.length();
-    const dist = this.distance + Math.min(60, speed * 0.02);
+    const dist = this.distance + Math.min(40, speed * 0.015);
     const desired = _t.copy(carPos).addScaledVector(viewDir, -dist).addScaledVector(up, this.height + lookY * -60);
     if (this.first) this.pos.copy(desired);
     else this.pos.lerp(desired, 1 - Math.exp(-dt * 14));
@@ -105,7 +105,7 @@ export class CameraRig {
       _L.copy(toBall);
       // keep the car on screen (lower part of the view)
       const toCar = _n.copy(carPos).addScaledVector(up, 10).sub(this.pos).normalize();
-      const maxA = THREE.MathUtils.degToRad(this.camera.fov * 0.5) * 0.82;
+      const maxA = THREE.MathUtils.degToRad(this.camera.fov * 0.5 - 12.5); // leaves room for the whole car
       const ang = Math.acos(THREE.MathUtils.clamp(toCar.dot(_L), -1, 1));
       if (ang > maxA) slerpDir(_L, toCar, _L, maxA / ang);
       // never look down steeply

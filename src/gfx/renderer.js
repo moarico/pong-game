@@ -148,7 +148,7 @@ export const REFLECT_UNIFORMS = {
 export class GameRenderer {
   constructor(container, quality) {
     this.quality = quality;
-    this.q = QUALITY[quality] || QUALITY.high;
+    this.q = { ...(QUALITY[quality] || QUALITY.high) };
     this.container = container;
     const r = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NoToneMapping;
@@ -453,6 +453,15 @@ export class GameRenderer {
         this.setScale(this.scale * (ms > 28 ? 0.76 : 0.87));
         p.slow = 0;
         p.sinceDrop = 0;
+      }
+    } else if (ms > 21 && this.q.msaa) {
+      // already at the lowest resolution: give up the costly extras instead
+      if (++p.slow >= 2) {
+        this.q.msaa = 0; this.q.shafts = false; this.q.reflect = 0; this.q.minScale = Math.min(this.q.minScale, 0.5);
+        this.finalMat.uniforms.uFxaa.value = 1;
+        p.slow = 0; p.sinceDrop = 0;
+        this.freeTargets(); this.sceneRT = null;
+        this.allocate();
       }
     } else {
       p.slow = 0;

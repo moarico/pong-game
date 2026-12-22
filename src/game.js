@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, DT, BALL, BALL_R, RULES, KICKOFF_SPOTS, TEAM_COLORS, ARENA, setRules } from './config.js';
+import { S, DT, BALL, BALL_R, RULES, KICKOFF_SPOTS, TEAM_COLORS, ARENA, setRules, CAMERAS } from './config.js';
 import { World } from './physics/world.js';
 import { Car } from './physics/car.js';
 import { predictBall, restY } from './physics/ball.js';
@@ -79,6 +79,7 @@ export class Match {
         const h = humans[i];
         const car = this.world.addCar(new Car(team, h ? h.name : names.pop()));
         car.handling = app.settings.handling === 'realistic' ? 'realistic' : 'easy';
+        car.assist = !!h && car.handling === 'easy'; // gentle shot help for people
         const model = new CarModel(team, carNumbers.pop(), q, h ? h.look : randomLook());
         this.group.add(model.root);
         const p = { car, model, human: !!h, device: h ? h.device : null, bot: h ? null : new Bot(car, cfg.difficulty), name: car.name };
@@ -103,7 +104,9 @@ export class Match {
         if (n === 2) rect = cfg.split === 'vertical' ? [i * 0.5, 0, 0.5, 1] : [0, i * 0.5, 1, 0.5];
         const rig = new CameraRig(cam);
         rig.ballCam = app.settings.ballCam;
-        if (n === 2 && cfg.split !== 'vertical') { rig.distance = 310; rig.height = 120; }
+        const view0 = CAMERAS[app.settings.camera] || CAMERAS.normal;
+        const k0 = n === 2 && cfg.split !== 'vertical' ? 1.14 : 1; // short, wide views need a touch more room
+        rig.distance = view0.dist * k0; rig.height = view0.height * k0;
         const view = { camera: cam, rect, hfov: app.settings.fov, rig, player: p, label: p.name, team: p.car.team };
         p.view = view;
         p.viewIndex = i;
@@ -732,7 +735,7 @@ export class Match {
       fc.steerVisual = s[a + k + 11]; fc.wheelSpin = s[a + k + 12];
       p.model.update(fc, _p, _q, dt);
       fc.onGround = !!(fl & 8);
-      this.app.arena.ground(i, _p, ...this.facing(_q), 0.33, 0.62, 17, !fc.demolished);
+      this.app.arena.ground(i, _p, ...this.facing(_q), 0.38, 0.72, 17, !fc.demolished);
       this.effects.carTrail(fc, _p, _q, dt, p.model.look);
       if (i === this.goalScorer) { (this.scPos || (this.scPos = new THREE.Vector3())).copy(_p); (this.scQuat || (this.scQuat = new THREE.Quaternion())).copy(_q); }
       k += 13;
@@ -784,7 +787,7 @@ export class Match {
       p.ipos = (p.ipos || new THREE.Vector3()).copy(_p);
       p.iquat = (p.iquat || new THREE.Quaternion()).copy(_q);
       p.model.update(c, _p, _q, dt);
-      app.arena.ground(i, _p, ...this.facing(_q), 0.33, 0.62, 17, !c.demolished);
+      app.arena.ground(i, _p, ...this.facing(_q), 0.38, 0.72, 17, !c.demolished);
       const skid = this.state === 'replay' ? 0 : TireMarks.skid(c);
       this.tireMarks.update(c, _p, _q, skid);
       this.effects.dirt(c, _p, _q, skid, dt, app.arena.ice);

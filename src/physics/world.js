@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL, BALL_R, RULES, CAR, BIG_PADS, SMALL_PADS, RESPAWN_SPOTS } from '../config.js';
+import { ARENA, BALL, BALL_R, RULES, CAR, BIG_PADS, SMALL_PADS, RESPAWN_SPOTS } from '../config.js';
 import { Ball } from './ball.js';
 import { closestOnPuck, puckInvInertia } from './puck.js';
 
@@ -27,6 +27,19 @@ function hitScale(dv) {
   if (dv <= 500) return 0.65;
   if (dv <= 2300) return 0.65 - (0.1 * (dv - 500)) / 1800;
   return Math.max(0.3, 0.55 - (0.25 * (dv - 2300)) / 2300);
+}
+
+// Bends a hit that is already heading roughly at the other goal a little closer to it.
+function aimAssist(car, ball) {
+  const gx = 0 - ball.pos.x, gz = (car.team === 0 ? 1 : -1) * ARENA.halfZ - ball.pos.z;
+  const sp = Math.hypot(ball.vel.x, ball.vel.z);
+  if (sp < 300) return;
+  const a = Math.atan2(ball.vel.x, ball.vel.z);
+  let d = Math.atan2(gx, gz) - a;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  if (Math.abs(d) > 1.05) return; // clears and passes go where they were hit
+  const b = a + d * 0.45;
+  ball.vel.x = Math.sin(b) * sp; ball.vel.z = Math.cos(b) * sp;
 }
 
 export function collideCarBall(car, ball, time, events) {
@@ -111,6 +124,7 @@ export function collideCarBall(car, ball, time, events) {
     _dir.normalize();
     ball.vel.addScaledVector(_dir, dvHit * hitScale(dvHit) * (car.hitPower || 1));
     strength = Math.max(strength, dvHit);
+    if (car.assist) aimAssist(car, ball);
   }
   car.lastBallHit = time;
   const sp = ball.vel.length();

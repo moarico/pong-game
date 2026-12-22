@@ -78,7 +78,12 @@ export class CarModel {
     this.root = new THREE.Group();
     this.root.scale.setScalar(S);
     this.chassis = new THREE.Group();
-    this.root.add(this.chassis);
+    // drawn a little larger than life, still standing on its tyres
+    this.body = new THREE.Group();
+    this.body.scale.setScalar(CAR.drawScale);
+    this.body.position.y = CAR.restHeight * (CAR.drawScale - 1);
+    this.root.add(this.body);
+    this.body.add(this.chassis);
     this.mat = carMaterial();
     this.wheelMat = carMaterial();
     this.bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
@@ -93,7 +98,7 @@ export class CarModel {
       mesh.scale.setScalar(w.r / 15);
       if (sx < 0) mesh.rotation.y = Math.PI;
       this.layers(mesh);
-      spin.add(mesh); pivot.add(spin); this.root.add(pivot);
+      spin.add(mesh); pivot.add(spin); this.body.add(pivot);
       return { pivot, spin, mesh, sx, front: w.front, r: w.r, baseY: pivot.position.y };
     });
     this.jetMat = new THREE.ShaderMaterial({
@@ -193,7 +198,7 @@ export class CarModel {
     this.root.quaternion.copy(quat);
     for (let i = 0; i < 4; i++) {
       const w = this.wheels[i];
-      w.spin.rotation.x = car.wheelSpin * (12.5 / w.r);
+      w.spin.rotation.x = car.wheelSpin * (12.5 / (w.r * CAR.drawScale));
       if (w.front) w.pivot.rotation.y = -car.steerVisual * 0.42;
       const d = car.wheelDist[i];
       const target = d >= 0 ? w.baseY + (CAR.restHeight - d) * 0.6 : w.baseY - 4;

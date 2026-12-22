@@ -20,8 +20,8 @@ function defaultQuality() {
 
 function loadSettings() {
   const d = {
-    quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 100, replays: true, showFps: false,
-    timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'pro',
+    quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 95, camera: 'normal', replays: true, showFps: false,
+    timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'rookie',
     teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, handling: 'easy', gameMode: 'soccar', items: 'all', victoryFx: true, mutators: {}, looks: [],
   };
   try {
@@ -31,6 +31,12 @@ function loadSettings() {
       delete s.world;
       s.timeOfDay = 'sunset'; s.weather = 'clear';
       s.worldVersion = 4;
+    }
+    // once: the closer camera and easier opponents replace the old defaults
+    if (!s.playVersion) {
+      if (s.fov === 100) delete s.fov;
+      if (s.difficulty === 'pro') delete s.difficulty;
+      s.playVersion = 1;
     }
     return tidy({ ...d, ...s });
   } catch (e) {

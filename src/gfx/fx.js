@@ -374,7 +374,7 @@ export class Effects {
       this.ribbons.add(slot * 2 + sx, _e, on, [0.5 + tc.flame[0] * 0.8, 0.5 + tc.flame[1] * 0.8, 0.5 + tc.flame[2] * 0.8], 0.055, 0.42, b.style === 3);
     }
     if (car.demolished || !car.boosting) return;
-    _e.copy(pos).addScaledVector(_f, -56).addScaledVector(_u, 4).multiplyScalar(S);
+    _e.copy(pos).addScaledVector(_f, -64).addScaledVector(_u, 6).multiplyScalar(S);
     const cv = _v.copy(car.vel).multiplyScalar(S);
     this.boostLight = this.boostLight || [];
     this.boostLight.push({ x: _e.x - _f.x * 0.4, y: _e.y - _f.y * 0.4 + 0.15, z: _e.z - _f.z * 0.4, c: b.mid });

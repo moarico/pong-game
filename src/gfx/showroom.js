@@ -75,7 +75,7 @@ export class Showroom {
     this.model.update(c, this.pos, _q, dt);
     this.effects.carTrail(c, this.pos, _q, dt, this.model.look);
     _v.set(0, 0, 1).applyQuaternion(_q);
-    app.arena.ground(0, this.pos, _v.x, _v.z, 0.33, 0.62, 17);
+    app.arena.ground(0, this.pos, _v.x, _v.z, 0.38, 0.72, 17);
 
     // camera: three-quarter view with the car on the right, clear of the menu
     const aspect = app.gfx.width / app.gfx.height, wide = Math.min(1, Math.max(0, (aspect - 0.9) / 0.7));
