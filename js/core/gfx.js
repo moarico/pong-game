@@ -6,11 +6,11 @@ const V3 = THREE.Vector3;
 export const G = {
   uTime: { value: 0 },
   uSun: { value: new V3(0.74, 0.47, 0.48).normalize() },
-  uSunC: { value: new V3(4.75, 3.95, 2.95) },
-  uSkyC: { value: new V3(0.62, 0.78, 1.02) },
-  uGndC: { value: new V3(0.42, 0.34, 0.25) },
-  uHazeC: { value: new V3(0.46, 0.80, 1.22) },
-  uZenC: { value: new V3(0.05, 0.27, 0.95) },
+  uSunC: { value: new V3(6.6, 3.75, 1.65) },
+  uSkyC: { value: new V3(0.62, 0.62, 1.02) },
+  uGndC: { value: new V3(0.40, 0.27, 0.24) },
+  uHazeC: { value: new V3(0.98, 0.47, 0.62) },
+  uZenC: { value: new V3(0.05, 0.07, 0.46) },
   uFog: { value: new THREE.Vector4(0.00060, 0.012, 40, 0.80) }, uSky: { value: null }, uNoise: { value: null },
   uMN: { value: new THREE.Matrix4() }, uMS: { value: new THREE.Matrix4() },
   uSN: { value: null }, uSS: { value: null },
@@ -29,7 +29,7 @@ uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform sampler2D uSky;
 const LIGHT = /* glsl */`
 uniform sampler2DShadow uSN; uniform sampler2DShadow uSS;
 // the photographed sky, sun in the middle column; higher lods are blurrier
-vec3 skyTex(vec3 d, float lod) { vec2 s = normalize(uSun.xz); float c = dot(d.xz, s), k = d.z * s.x - d.x * s.y; vec2 u = vec2(atan(k, c) / 6.2832 + .5, asin(clamp(d.y, 0., 1.)) / 1.5708); float e = exp2(lod) / 1024.; u.y = clamp(u.y, e * .5, 1. - e * .5); vec3 t = textureLod(uSky, vec2(u.x, 1. - u.y), lod).rgb; t *= t; return t / max(1. - t, vec3(.03)); }
+vec3 skyTex(vec3 d, float lod) { vec2 s = normalize(uSun.xz); float c = dot(d.xz, s), k = d.z * s.x - d.x * s.y; vec2 u = vec2(atan(k, c) / 6.2832 + .5, asin(clamp(d.y, 0., 1.)) / 1.5708); float e = exp2(lod) / 1024.; u.y = clamp(u.y, e * .5, 1. - e * .5); vec3 t = textureLod(uSky, vec2(u.x, 1. - u.y), lod).rgb; t *= t; t = t / max(1. - t, vec3(.03)); float g = c / max(length(d.xz), .001) * .5 + .5; g *= g; return t * mix(vec3(.50, .40, .72), vec3(1.22, .80, .50), g * (1. - .45 * clamp(d.y, 0., 1.))); }
 vec3 skyAt(vec3 d) { return skyTex(d, 0.); }
 vec3 envAt(vec3 d, float ro) { vec3 c = skyTex(vec3(d.x, abs(d.y), d.z), 1.5 + ro * 5.5); return mix(uGndC * .55, c, smoothstep(-.12, .10 + ro * .3, d.y)); }
 float sunShadow(vec3 w, vec3 n) {
@@ -199,10 +199,12 @@ void main() { float ly = floor(vC.a * 32.); bool flatC = ly > 29.5; vec3 a, nr; 
   else { a = tc; N = bump(M, vW, vU.xy, (nr.xy - .5) * vec2(2., -2.)); met = step(.5, nr.z); ro = met > .5 ? (nr.z - .55) / .45 : nr.z / .45; }
   vec3 em = vec3(0.); float k = vB.a;
   if (k > 0. && !flatC) { float l = dot(a, vec3(.3, .59, .11)); vec2 q = vU.xy * 9.; float n = texture2D(uNoise, q * .11).r; float mask = k > 1. ? 1. : smoothstep(.56, .575, n); a = mix(a, vec3(l) * vec3(.80, .84, .92), .82); a = mix(a, vB.rgb * (.10 + sqrt(l) * 1.0), mask * min(k, 1.)); met = mix(met, 1., mask * .8 * min(k, 1.)); ro = mix(ro, .28, mask * .7); }
+  if (k > .4 && !flatC) { // energy running through cracks in the finish, brighter the rarer it is
+    vec2 q = vU.xy * 5.; float w = texture2D(uNoise, q * .23 + uTime * .010).r, n1 = texture2D(uNoise, q * .30 + w * .10).g; float st = smoothstep(.45, .9, k); float line = 1. - smoothstep(.0, .012 + .016 * st, abs(n1 - .5)); float halo = 1. - smoothstep(.0, .075, abs(n1 - .5)); float run = .30 + .70 * smoothstep(.35, .75, sin(uTime * 2.6 - (vU.x + vU.y) * 26. + w * 7.) * .5 + .5); vec3 E = vB.rgb / max(max(vB.r, vB.g), max(vB.b, .01)); E = E * E * 1.1 + .03; em = E * (line * 7. + halo * .55) * run * (.30 + st * 1.0); }
   float fl = floor(vA.a), amb = vA.a - fl; amb = amb < .01 ? 1. : amb;
   vec3 c = lit(a, N, vW, clamp(ro, .1, 1.), met, amb, 0., .55) + em;
   if (coat > 0.) { float fr = .04 + .96 * pow(max(1. - max(dot(M, V), 0.), 0.), 5.); vec3 H = normalize(V + uSun); c = mix(c, envAt(reflect(-V, M), .03), fr) + uSunC * sunShadow(vW, M) * pow(max(dot(M, H), 0.), 700.) * 5. * step(0., dot(M, uSun)); }
-  if (k > 0.) c += vB.rgb * k * .5 * pow(max(1. - max(dot(M, V), 0.), 0.), 3.);
+  if (k > 0.) c += vB.rgb * k * 1.5 * pow(max(1. - max(dot(M, V), 0.), 0.), 2.6);
   gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
   glass: /* glsl */`
 void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.) N = -N; float fr = .05 + .95 * pow(max(1. - max(dot(N, V), 0.), 0.), 5.); vec3 H = normalize(V + uSun); vec3 c = envAt(reflect(-V, N), .02) * fr + uSunC * sunShadow(vW, N) * pow(max(dot(N, H), 0.), 900.) * 6.; float a = clamp(.42 + fr, 0., 1.); gl_FragColor = vec4(tone(haze(c / a, vW)) * a, a); }`,

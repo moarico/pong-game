@@ -9,10 +9,11 @@ import { People, Body } from '../core/anim.js';
 import { Player } from './player.js';
 import { makeIsland, PLACES } from '../world/island.js';
 import { Landmarks } from '../world/landmarks.js';
+import { Aura } from '../world/aura.js';
 import { Land, Nature } from '../world/land.js';
 import { Pieces, FLOOR, WX, WZ, RAMP, ROOF, DIRS, Geo, wallGeo, floorGeo, rampGeo, keyOf } from '../world/kit.js';
 import { Towns } from '../world/towns.js';
-import { Actor } from './actor.js';
+import { Actor, gunModel } from './actor.js';
 import { Brain } from './bots.js';
 import { Nav } from './nav.js';
 import { Loot, Models } from './loot.js';
@@ -69,8 +70,8 @@ export class Match {
     for (const k of tw.make(land, W, P)) if (Math.random() < 0.3) yield 0.3 + k * 0.4;
     this.stunts = new Stunts(g, land, W);
     for (const q of this.stunts.list) for (const k of [-34, -26, -18, -10, -3, 4, 11, 18, 26, 34, 42]) { const x = q.x + q.fx * k, z = q.z + q.fz * k; tw.avoid.push({ x0: x - 4, x1: x + 4, z0: z - 4, z1: z + 4 }); }
-    this.marksL = new Landmarks(g, land, W, tw);
-    this.nature = new Nature(g, land, W, tw.avoid, tw.trees);
+    this.marksL = new Landmarks(g, land, W, tw); this.aura = new Aura(g, land, W, tw);
+    this.nature = new Nature(g, land, W, tw.avoid, tw.trees); this.aura.plant(this.nature);
     yield 0.76;
     P.onDestroy = (p, by, quiet) => this.pieceGone(p, by, quiet);
     this.nav = new Nav(land, P);
@@ -193,6 +194,7 @@ export class Match {
     if (by) { by.kills++; a.killer = by; if (by.bot) { by.brain.foe = null; by.shield = Math.min(100, by.shield + 25); } }
     if (a.boss) { a.place = 0; a.slots[0].ammo = WEAPONS[a.boss.w].mag; a.slots[1] = { kind: 'heal', id: 'big', n: 2 }; a.slots[2] = { kind: 'heal', id: 'medkit', n: 1 }; a.ammo = { [WEAPONS[a.boss.w].ammo]: 40 }; this.hud.banner(`${a.name} is defeated`, 'gold'); this.app.audio.play('rare', null, 0.9); this.fx.boom(a.chest(), 3); if (by === this.me) this.addXp(300); }
     this.loot.dropAll(a);
+    this.fx.soul(a.pos, by?.gun ? by.gun.tier : 2);
     this.app.audio.play('death', a.pos, 0.9);
     this.hud.feed(by, a, o);
     if (by === this.me) { this.app.audio.play('elim', null, 0.9); this.hud.elim(a); this.addXp(100); this.app.input.rumble(0.8, 0.8, 200); }
@@ -275,7 +277,7 @@ export class Match {
     a.bloom = Math.min(d.bloomMax, a.bloom + d.bloom);
     a.body.recoil = Math.min(1.4, a.body.recoil + (d.pellets || d.scope || d.splash ? 1.2 : 0.42));
     this.app.audio.play(`g_${d.snd}`, me ? null : a.pos, me ? 0.72 : 1);
-    this.fx.flash(mz, dir, d.pellets || d.splash ? 1.5 : d.scope ? 1.3 : 1);
+    this.fx.flash(mz, dir, d.pellets || d.splash ? 1.5 : d.scope ? 1.3 : 1, g.tier);
     if (d.shell || d.scope) setTimeout(() => a.alive && this.app.audio.play(d.shell ? 'pump' : 'bolt', me ? null : a.pos, 0.45), 330);
     if (me) {
       const k = a.aiming ? 0.8 : 1;
@@ -297,9 +299,9 @@ export class Match {
       const v = dir.clone();
       if (sp > 0) { const an = Math.random() * 6.283, r = Math.tan(sp) * (d.pellets ? Math.sqrt((q + Math.random() * 0.6) / d.pellets) : Math.sqrt(Math.random())), up = Math.abs(v.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), x = V().crossVectors(v, up).normalize(), y = V().crossVectors(x, v); v.addScaledVector(x, Math.cos(an) * r).addScaledVector(y, Math.sin(an) * r).normalize(); }
       const w = this.world.raycast(o.x, o.y, o.z, v.x, v.y, v.z, d.range, (c) => (a.car && c.owner === a.car) || c.owner?.v === 'rail'), max = w ? w.t : d.range, h = this.rayActors(o, v, max, a), t = h ? h.t : max, e = o.clone().addScaledVector(v, t);
-      if (!d.pellets || q % 3 === 0) this.fx.tracer(mz, e, d.pellets ? [3, 2.4, 1.6] : undefined);
+      if (!d.pellets || q % 3 === 0) this.fx.tracer(mz, e, g.tier);
       const f = d.falloff, k = t <= f[0] ? 1 : t >= f[1] ? f[2] : lerp(1, f[2], (t - f[0]) / (f[1] - f[0]));
-      if (h) { const r = hits.get(h.a) || { d: 0, head: false, e }; r.d += (dmg / (d.pellets || 1)) * k * (h.head ? d.head : 1); r.head ||= h.head; hits.set(h.a, r); if (h.a !== this.me) this.fx.burst(e, d.pellets ? 2 : 5, { v: 2.4, life: 0.35, size: 0.05, sh: h.a.shield > 0 ? 0 : 5, c: h.a.shield > 0 ? [0.5, 2, 5] : [0.9, 0.85, 0.8] }); } else if (w) this.struck(w, a, (d.build / (d.pellets || 1)) * k, q % 3 === 0 || !d.pellets, d.pellets ? 0.35 : 1);
+      if (h) { const r = hits.get(h.a) || { d: 0, head: false, e }; r.d += (dmg / (d.pellets || 1)) * k * (h.head ? d.head : 1); r.head ||= h.head; hits.set(h.a, r); if (h.a !== this.me) this.fx.hit(e, g.tier, h.head), this.fx.burst(e, d.pellets ? 2 : 5, { v: 2.4, life: 0.35, size: 0.05, sh: h.a.shield > 0 ? 0 : 5, c: h.a.shield > 0 ? [0.5, 2, 5] : [0.9, 0.85, 0.8] }); } else if (w) this.struck(w, a, (d.build / (d.pellets || 1)) * k, q % 3 === 0 || !d.pellets, d.pellets ? 0.35 : 1);
       if (!me && this.me.alive && !h) this.whiz(o, v, t);
     }
     for (const [b, r] of hits) this.hurt(b, r.d, { by: a, head: r.head, how: g.w, d: Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) });
@@ -365,11 +367,11 @@ export class Match {
       s.t += dt;
       if (s.d.drop) s.v.y -= s.d.drop * dt;
       const l = s.v.length() * dt, u = s.v.clone().normalize(), w = this.world.raycast(s.p.x, s.p.y, s.p.z, u.x, u.y, u.z, l, (c) => (s.a.car && c.owner === s.a.car) || c.owner?.v === 'rail'), h = this.rayActors(s.p, u, w ? w.t : l, s.a), e = s.p.clone().addScaledVector(u, h ? h.t : w ? w.t : l);
-      if (s.d.splash) { this.fx.add({ x: s.p.x, y: s.p.y, z: s.p.z, vx: 0, vy: 0.3, vz: 0, g: 0, drag: 1, life: 0.9, size: 0.13, grow: 0.5, sh: 2, c: [0.75, 0.74, 0.72], a: 0.5 }); this.fx.add({ x: s.p.x, y: s.p.y, z: s.p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.07, size: 0.32, sh: 0, c: [7, 3, 0.8], a: 0.9 }); } else this.fx.tracer(s.t <= dt * 1.5 ? s.from : s.p, e, [3, 3.4, 4]);
+      if (s.d.splash) { this.fx.add({ x: s.p.x, y: s.p.y, z: s.p.z, vx: 0, vy: 0.3, vz: 0, g: 0, drag: 1, life: 0.9, size: 0.13, grow: 0.5, sh: 2, c: [0.75, 0.74, 0.72], a: 0.5 }); this.fx.add({ x: s.p.x, y: s.p.y, z: s.p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.07, size: 0.32, sh: 0, c: [7, 3, 0.8], a: 0.9 }); } else this.fx.tracer(s.t <= dt * 1.5 ? s.from : s.p, e, s.g.tier, 2.2);
       s.p.copy(e);
       if (h || w || s.t > 6) {
         this.shots.splice(i, 1);
-        if (s.d.splash) this.explode({ x: e.x - u.x * 0.15, y: e.y - u.y * 0.15, z: e.z - u.z * 0.15 }, s.d.splash, s.dmg, s.d.build, s.a, s.w); else if (h) { this.hurt(h.a, s.dmg * (h.head ? s.d.head : 1), { by: s.a, head: h.head, how: s.w, d: s.from.distanceTo(e) }); this.fx.burst(e, 10, { v: 3, life: 0.4, size: 0.05, sh: 5, c: [0.9, 0.85, 0.8] }); } else if (w) this.struck(w, s.a, s.d.build, true);
+        if (s.d.splash) this.explode({ x: e.x - u.x * 0.15, y: e.y - u.y * 0.15, z: e.z - u.z * 0.15 }, s.d.splash, s.dmg, s.d.build, s.a, s.w); else if (h) { this.fx.hit(e, s.g.tier, true); this.hurt(h.a, s.dmg * (h.head ? s.d.head : 1), { by: s.a, head: h.head, how: s.w, d: s.from.distanceTo(e) }); this.fx.burst(e, 10, { v: 3, life: 0.4, size: 0.05, sh: 5, c: [0.9, 0.85, 0.8] }); } else if (w) this.struck(w, s.a, s.d.build, true);
       }
       void n;
     }
@@ -589,7 +591,7 @@ export class Match {
     const up = Math.max(0, cam.position.y - this.land.heightAt(cam.position.x, cam.position.z));
     g.nearRange = 46;
     g.aimShadow(V().copy(cam.position).addScaledVector(f, 32).setY(Math.min(cam.position.y - 1, cam.position.y - Math.min(up, 60))));
-    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.42, 0, 5, 3.4, 1.7, 0.7, 0); this.nature.update(dt, cam); this.marksL.update(dt, cam, fx);
+    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.42, 0, 5, 3.4, 1.7, 0.7, 0); this.nature.update(dt, cam); this.marksL.update(dt, cam, fx); this.aura.update(dt, cam, fx, this.me ? this.indoor(this.me) : 1);
     this.wall.visible = S.phase > 0 || S.state === 'move';
     this.drawBuilds();
     md.begin();
@@ -656,7 +658,7 @@ export class Match {
       if (a.mode === 'glide') { const G2 = GLIDERS[a.glider] || GLIDERS[0]; const q = a.body.rig.shoulder[1] + 0.40, t = Math.min(1, (a.chuteT || 0) / 0.75), e = 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2, fl = 1 + Math.sin(this.time * 9 + a.pos.z) * 0.006; R.copy(M4).multiply(new THREE.Matrix4().makeTranslation(0, q, 0)).multiply(new THREE.Matrix4().makeScale((0.10 + 0.90 * e) * fl, 0.55 + 0.45 * Math.min(1, t * 1.6), 0.25 + 0.75 * e)); md.add('glider', R, [...lin(G2.a), 1], [...lin(G2.b), 1], d * 0.6); continue; }
       const h = a.mode === 'ground' && !a.swim && !a.emote ? a.body.hand(M4, a.body.held) : null;
       if (!h) continue;
-      if (a.gun) md.gun(a.gun, h, d); else if (a.building) { /* hands free while building */ } else if (a.cur < 0) { const k = PICKS[a.pickSkin] || PICKS[0]; md.add('pickaxe', h, [...lin(k.a), k.m], [...lin(k.b), k.m], d); } else if (a.item) { R.copy(h).multiply(new THREE.Matrix4().makeTranslation(0, -0.1, 0)); md.add(HEALS[a.item.id] ? a.item.id : 'bandage', R, null, null, d); }
+      if (a.gun) { md.gun(a.gun, h, d); if (a.gun.tier > 1 && d < 45) this.fx.wisp(h, A.gunInfo[gunModel(a.gun)], a.gun.tier, dt, mine ? (a.aiming ? 0.25 : 1) : 0.8); } else if (a.building) { /* hands free while building */ } else if (a.cur < 0) { const k = PICKS[a.pickSkin] || PICKS[0]; md.add('pickaxe', h, [...lin(k.a), k.m], [...lin(k.b), k.m], d); } else if (a.item) { R.copy(h).multiply(new THREE.Matrix4().makeTranslation(0, -0.1, 0)); md.add(HEALS[a.item.id] ? a.item.id : 'bandage', R, null, null, d); }
     }
     P.end();
   }
@@ -665,7 +667,7 @@ export class Match {
 
   dispose() {
     this.intro?.stop();
-    this.stunts?.dispose(); this.marksL?.dispose();
+    this.stunts?.dispose(); this.marksL?.dispose(); this.aura?.dispose();
     const g = this.gfx;
     for (const sc of [g.scene, g.shadow, g.over]) { const l = [...sc.children]; for (const o of l) { sc.remove(o); o.geometry?.dispose?.(); } }
     // let go of this island's materials and textures, but keep the shared ones

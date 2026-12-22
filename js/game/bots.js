@@ -1,6 +1,7 @@
 // Bot brains: land, loot, move with the storm, fight with human-like reactions, build cover and heal.
 import { PLAYER, WEAPONS, HEALS, TILE as T, LVL as L } from '../config.js';
 import { clamp, wrapAngle, angleTo } from '../core/util.js';
+import { SKY } from '../world/aura.js';
 
 const SKILL = [ // easy, normal, hard: reaction time, aim error (degrees), tracking speed, how often they build
   { react: 0.85, err: 4.6, track: 5, build: 0.25, pause: 0.75 }, { react: 0.55, err: 3.0, track: 7.5, build: 0.5, pause: 0.5 }, { react: 0.34, err: 1.9, track: 11, build: 0.75, pause: 0.3 },
@@ -63,6 +64,7 @@ export class Brain {
   worth(s) { return !s ? -1 : s.kind === 'heal' ? 3.2 : ({ ar: 5.01, shotgun: 4.6, smg: 4, lmg: 4, sniper: 3.4, rocket: 3.4, pistol: 2 }[s.w] + s.tier) - (this.a.slots.filter((q) => q && q !== s && q.w === s.w).length ? 2.5 : 0); }
 
   next() {
+    { const a = this.a, p = a.pos; if (a.mode === 'ground' && p.y > SKY.y - 3 && Math.hypot(p.x - SKY.x, p.z - SKY.z) < 32) { const q = Math.random() * 6.28; this.dest = { x: SKY.x + Math.cos(q) * 85, z: SKY.z + Math.sin(q) * 85 }; p.y += 12; a.vel.y = 6; a.ground = false; a.mode = 'glide'; a.folded = false; a.yaw = angleTo(p.x, p.z, this.dest.x, this.dest.z); return; } } // came down on Skyhold: glide off again
     const a = this.a, M = this.M, guns = a.slots.filter((s) => s && s.kind === 'gun').length, full = guns >= 2 && !a.slots.includes(null);
     this.wait = 0;
     let b = null, bd = guns ? (full ? 26 : 55) : 90;

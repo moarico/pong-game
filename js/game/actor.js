@@ -163,7 +163,7 @@ export class Actor {
     if (!this.bot && !swim) {
       const L = this.ground && v.y <= 0.1 && this.M.marksL.launch(this);
       if (L) { v.y = 41; v.x *= 1.3; v.z *= 1.3; this.ground = false; this.flung = true; this.slideT = 0; this.sound('whoosh', 1, 0.8); this.sound('boost', 0.6); this.M.fx.burst({ x: L.x, y: L.y + 0.4, z: L.z }, 26, { v: 9, life: 0.7, size: 0.12, sh: 0, c: [0.5, 2.6, 4.5], g: 0, drag: 2 }); }
-      if (!this.ground && !L && (this.flung ? v.y < 5 : I.jump && this.air > 0.3 && v.y < 2) && p.y - W.groundAt(p.x, p.z, p.y + 0.5, 0.3) > 10) { this.mode = 'glide'; this.folded = false; this.flung = false; this.sound('glider', 0.7); return; }
+      if (!this.ground && !L && (this.flung ? v.y < 5 : (I.jump && this.air > 0.3 && v.y < 2) || (p.y > 70 && v.y < -9 && p.y - W.groundAt(p.x, p.z, p.y + 0.5, 0.3) > 30)) && p.y - W.groundAt(p.x, p.z, p.y + 0.5, 0.3) > 10) { this.mode = 'glide'; this.folded = false; this.flung = false; this.sound('glider', 0.7); return; }
     }
     if (I.jump && this.ground && !swim) { v.y = DOWNV; this.ground = false; this.slideT = 0; this.sound('jump', 0.25); if (this.healT >= 0 && !this.bot) this.healT = -1; }
     this.height = I.crouch || this.slideT > 0 ? P.crouch : P.height;

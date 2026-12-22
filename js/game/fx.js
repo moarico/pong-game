@@ -4,6 +4,8 @@ import { custom, material, depthMaterial, Pool, G } from '../core/gfx.js';
 import { A } from '../core/assets.js';
 
 const MAX = 1400;
+// what each rarity's energy looks like: shots, hits, eliminations
+export const ENERGY = [[5, 3.6, 1.6], [1.6, 5, 0.9], [0.5, 2.6, 6.5], [3.6, 0.9, 6.5], [7, 3.1, 0.45], [7.5, 0.6, 0.7]];
 export class Fx {
   constructor(gfx) {
     this.gfx = gfx;
@@ -58,13 +60,28 @@ export class Fx {
     this.burst(p, 4 * big, { ...n, v: 3, life: 0.5, size: 0.035, sh: 5, c, spin: 8 });
   }
 
-  tracer(a, b, c = [5, 3.6, 1.6]) { const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 2.5) return; this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.20, d / 420 + 0.03), size: 0.011, c, a: 0.75, sh: 1 }); }
+  tracer(a, b, tier = 0, big = 1) { const c = ENERGY[tier]; const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 2.5) return; this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.20, d / 420 + 0.03), size: (0.011 + tier * 0.004) * big, c, a: 0.75 + tier * 0.05, sh: 1 }); if (tier > 1) this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.26, d / 380 + 0.05), size: (0.03 + tier * 0.012) * big, c, a: 0.22, sh: 1 }); }
 
-  flash(p, d, big = 1) {
-    this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.04, size: 0.15 * big, sh: 4, c: [3.6, 2.2, 0.8], a: 1 });
-    this.add({ x: p.x + d.x * 0.18, y: p.y + d.y * 0.18, z: p.z + d.z * 0.18, vx: d.x, vy: d.y, vz: d.z, g: 0, life: 0.035, size: 0.085 * big, sh: 0, c: [3.2, 2.4, 1.2], a: 0.8 });
+  // a round finding someone
+  hit(p, tier, head) { const c = ENERGY[tier]; this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.09, size: head ? 0.34 : 0.22, sh: 4, c, a: 0.9 }); if (tier > 1) { this.burst(p, 2 + tier, { v: 3.4, life: 0.35, size: 0.028, sh: 0, c }); if (head || tier > 3) this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.22, size: 0.08, grow: 3.2, sh: 3, c, a: 0.55 }); } }
+
+  // someone is out: they leave in a column of light
+  soul(p, tier) { const c = ENERGY[Math.max(1, tier)], q = { x: p.x, y: p.y, z: p.z }; this.add({ ...q, vx: 0, vy: 0, vz: 0, g: 0, life: 1.1, size: 0.42, h: 5.5, sh: 6, c, a: 0.75, rot: 0 }); this.add({ ...q, y: p.y + 0.06, vx: 0, vy: 0, vz: 0, g: 0, life: 0.7, size: 0.3, grow: 3.4, sh: 7, c, a: 0.8 }); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = Math.random() * 0.55; this.add({ x: p.x + Math.cos(a) * r, y: p.y + Math.random() * 1.7, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * 0.5, vy: 1.4 + Math.random() * 2.6, vz: Math.sin(a) * 0.5, g: -0.6, drag: 0.6, life: 0.8 + Math.random() * 0.9, size: 0.03 + Math.random() * 0.03, sh: 0, c, a: 1 }); } this.light({ x: p.x, y: p.y + 1, z: p.z }, c, 7, 0.4); }
+
+  // energy coming off a rare weapon in someone's hands; m: where the weapon is
+  wisp(m, I, tier, dt, k) {
+    const c = ENERGY[tier], v = (this._w ||= new THREE.Vector3()), z0 = I.muzzle[0], at = (t, up) => v.set(0, I.muzzle[1] * 0.6 + up, z0 * t).applyMatrix4(m);
+    at(0.45, 0); this.quad(v.x, v.y, v.z, 0.20 + tier * 0.05, 0, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3, [0, 0, 0.16, 0.26, 0.34, 0.34][tier] * k);
+    if (Math.random() < dt * (tier - 1) * 9 * k) { at(Math.random(), (Math.random() - 0.3) * 0.07); this.add({ x: v.x, y: v.y, z: v.z, vx: (Math.random() - 0.5) * 0.2, vy: 0.25 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.2, g: -0.3, drag: 0.5, life: 0.5 + Math.random() * 0.5, size: 0.009 + Math.random() * 0.009, sh: 0, c, a: 1 }); }
+  }
+
+  flash(p, d, big = 1, tier = 0) {
+    const E = ENERGY[tier], c = tier ? E.map((q) => q * 0.62) : [3.6, 2.2, 0.8]; big *= 1 + tier * 0.05;
+    if (tier > 1) this.burst(p, tier, { v: 2.2, nx: d.x * 1.6, ny: d.y * 1.6, nz: d.z * 1.6, life: 0.22, size: 0.016, sh: 0, c: E });
+    this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.04, size: 0.15 * big, sh: 4, c, a: 1 });
+    this.add({ x: p.x + d.x * 0.18, y: p.y + d.y * 0.18, z: p.z + d.z * 0.18, vx: d.x, vy: d.y, vz: d.z, g: 0, life: 0.035, size: 0.085 * big, sh: 0, c: [c[0] * 0.5 + 1.6, c[1] * 0.5 + 1.4, c[2] * 0.5 + 1], a: 0.8 });
     this.add({ x: p.x + d.x * 0.1, y: p.y, z: p.z + d.z * 0.1, vx: d.x * 1.4, vy: 0.5, vz: d.z * 1.4, g: -0.5, drag: 2, life: 0.5, size: 0.07 * big, grow: 0.5, sh: 2, c: [0.7, 0.7, 0.7], a: 0.28 });
-    this.light(p, [3.6, 2.2, 0.9], 6 * big, 0.05);
+    this.light(p, c, (6 + tier) * big, 0.05);
   }
 
   light(p, c, r, t) { const s = this.pl[0].t < this.pl[1].t ? 0 : 1; this.pl[s] = { t, T: t, c, r, p: { x: p.x, y: p.y, z: p.z } }; }
@@ -97,7 +114,7 @@ export class Fx {
       const dr = Math.exp(-(o.drag || 0) * dt);
       o.vx *= dr; o.vy = o.vy * dr - (o.g || 0) * dt; o.vz *= dr;
       o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.rot += (o.spin || 0) * dt;
-      P.set([o.x, o.y, o.z, o.size + (o.grow || 0) * o.t], j); Q.set([o.rot, 0, 0, o.sh], j);
+      P.set([o.x, o.y, o.z, o.size + (o.grow || 0) * o.t], j); Q.set([o.rot, o.h || 0, 0, o.sh], j);
       C.set([o.c[0], o.c[1], o.c[2], o.a * (o.sh === 4 ? 1 : 1 - k * k)], j);
       n++;
     }

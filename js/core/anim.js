@@ -194,12 +194,12 @@ export class Body {
       if (r1) { gq = qmul(gq, ax(0, 0, 1, r1 * 0.45)); gq = qmul(gq, ax(1, 0, 0, r1 * 0.2)); gp = add(gp, [0.02, -0.07, 0.02], r1); }
       const rf = nrm(qrot(gq, [0, -0.34, -0.94])), rp = qrot(gq, [-1, 0, 0]);
       this.reach('r', add(add(gp, rf, -R.arm.r.palm), rp, -0.028), rf, rp, [-0.55, -1, -0.15], hold);
-      let lt = [-0.005, g.fore[1] - 0.025, g.fore[0]], lf = [0.72, 0.16, -0.68], lp = [0, 0.96, 0.28];
+      let lt = [-0.005, g.fore[1] * 1.12 - 0.028, g.fore[0] * 1.12], lf = [0.72, 0.16, -0.68], lp = [0, 0.96, 0.28];
       if (g.one) { lt = [-0.02, -0.05, -0.02]; lf = [0.55, 0.1, -0.83]; lp = [0.8, 0.3, 0.5]; }
       const world = (v) => add(gp, qrot(gq, v));
       { const S1 = P(R.arm.l.u), m = (R.arm.l.a + R.arm.l.b) * 0.97; for (let i = 0; i < 9 && Math.hypot(...add(add(world(lt), nrm(qrot(gq, lf)), -R.arm.l.palm), S1, -1)) > m; i++) lt[2] *= 0.88; } // short arms hold the barrel further back
       let L = world(lt), LF = nrm(qrot(gq, lf)), LP = nrm(qrot(gq, lp));
-      if (r1) { const mg = world([-0.02, (g.mag?.[1] ?? 0) - 0.09, g.mag?.[0] ?? -0.1]), belt = [0.16, sh[1] - 0.5, 0.12], a = rl < 0.2 ? rl / 0.2 : 1, b = rl < 0.2 ? 0 : rl < 0.45 ? (rl - 0.2) / 0.25 : rl < 0.7 ? 1 - (rl - 0.45) / 0.25 : 0, c = rl > 0.8 ? (rl - 0.8) / 0.2 : 0; L = mix(mix(mix(L, mg, a), belt, b), L, c); }
+      if (r1) { const mg = world([-0.02, (g.mag?.[1] ?? 0) * 1.12 - 0.09, (g.mag?.[0] ?? -0.1) * 1.12]), belt = [0.16, sh[1] - 0.5, 0.12], a = rl < 0.2 ? rl / 0.2 : 1, b = rl < 0.2 ? 0 : rl < 0.45 ? (rl - 0.2) / 0.25 : rl < 0.7 ? 1 - (rl - 0.45) / 0.25 : 0, c = rl > 0.8 ? (rl - 0.8) / 0.2 : 0; L = mix(mix(mix(L, mg, a), belt, b), L, c); }
       if (s.pump) L = add(L, F, -0.09 * Math.sin(clamp(s.pump, 0, 1) * Math.PI));
       this.reach('l', add(add(L, LF, -R.arm.l.palm), LP, -0.03), LF, LP, [0.7, -1, 0.1], hold);
       this.gunQ = gq; this.gunP = gp;
@@ -295,7 +295,7 @@ export class Body {
   }
 
   // world matrix of the thing in the hands
-  hand(M, out = this.held) { if (!this.gunQ) return null; const q = Body._q ||= new THREE.Quaternion(), p = Body._p ||= new THREE.Vector3(), s = Body._s ||= new THREE.Vector3(1.14, 1.14, 1.14); out.compose(p.set(...this.gunP), q.set(...this.gunQ), s); return out.premultiply(M); }
+  hand(M, out = this.held) { if (!this.gunQ) return null; const q = Body._q ||= new THREE.Quaternion(), p = Body._p ||= new THREE.Vector3(), s = Body._s ||= new THREE.Vector3(1.3, 1.3, 1.3); out.compose(p.set(...this.gunP), q.set(...this.gunQ), s); return out.premultiply(M); }
 }
 Body.rigs = {};
 
