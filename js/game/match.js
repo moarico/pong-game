@@ -53,6 +53,7 @@ export class Match {
     this.mark = matPool.length;
     this.app = app; this.gfx = app.gfx; this.hud = app.hud; this.cam = app.gfx.cam; this.time = 0; this.actors = []; this.seed = (Math.random() * 1e9) | 0; this.rng = makeRng(this.seed); this.diff = app.settings.difficulty; this.shots = []; this.marks = [];
     this.camS = { yaw: 0, pitch: 0, back: CAMERA.back, right: CAMERA.right, fov: 50, shake: 0, y: null, kx: 0, ky: 0, scope: 0 };
+    this.app.audio.behind = (p, d) => { const e = this.app.audio.ear; return d > 4 && d < 200 && this.me?.mode !== 'bus' && !this.world.los(e.x, e.y, e.z, p.x, p.y + 1.2, p.z, this.seeThrough); };
     this.seeThrough = (c) => c.owner && (c.owner.type === 'car' || (c.owner.type === 'piece' && c.owner.v === 'rail'));
     this.ignoreCar = null; this.pathBudget = 3; this.placeN = 0; this.phase = 'bus'; this.stats = { shots: 0, hits: 0, heads: 0, built: 0, harvested: 0 };
   }
@@ -170,7 +171,7 @@ export class Match {
     if (o.by && o.by !== a) { a.hitBy = o.by; o.by.dealt += dmg; if (a.bot && !a.brain.foe && Math.random() < 0.85) { a.brain.foe = o.by; a.brain.seen = this.time; a.brain.react = a.brain.k.react; a.brain.vis = false; a.brain.lost = 0; a.brain.at = { ...o.by.pos }; } }
     if (a === this.me) {
       this.hud.hurt(dmg, o.by && o.by.pos, sh > 0);
-      this.app.audio.play(o.storm ? 'hurt' : sh ? 'hitshield' : 'flesh', null, 0.7);
+      this.app.audio.play(o.storm ? 'stormhit' : sh ? 'hitshield' : 'flesh', null, o.storm ? 0.3 : 0.7);
       this.app.input.rumble(0.5, 0.7, 120);
       if (!o.storm) this.shake(Math.min(0.5, dmg / 90));
       if (this.me.healT >= 0 && !o.storm) this.me.healT = this.me.healT * 1;
@@ -215,7 +216,7 @@ export class Match {
     let m = 'grass';
     if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / MAP.size, i = (((p.z + MAP.half) * q) | 0) * S * 4 + (((p.x + MAP.half) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i] < 120) m = 'stone'; }
     const me = a === this.me, q = a.crouched ? 0.35 : a.sprinting ? 1 : 0.72, A1 = this.app.audio;
-    A1.play(`st_${m}`, me ? null : p, (me ? 0.4 : 0.9) * q * (0.85 + Math.random() * 0.3), 0.97 + Math.random() * 0.06);
+    A1.play(`st_${m}`, me ? null : p, (me ? 0.24 : 1.15) * q * (0.85 + Math.random() * 0.3), 0.97 + Math.random() * 0.06);
     // a little dust kicked up behind a running foot
     if (a.sprinting && (m === 'grass' || m === 'water') && Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) < 40) for (let i = 0; i < 3; i++) this.fx.add({ x: p.x + (Math.random() - 0.5) * 0.2, y: p.y + 0.05, z: p.z + (Math.random() - 0.5) * 0.2, vx: -a.vel.x * 0.10 + (Math.random() - 0.5) * 0.7, vy: 0.5 + Math.random() * 0.6, vz: -a.vel.z * 0.10 + (Math.random() - 0.5) * 0.7, g: 0.6, drag: 3, life: 0.45, size: 0.05, grow: 0.7, sh: 2, c: m === 'water' ? [0.75, 0.85, 0.95] : [0.36, 0.32, 0.25], a: m === 'water' ? 0.4 : 0.2 });
   }
@@ -612,16 +613,16 @@ export class Match {
   ambience() {
     const a = this.app.audio, me = this.me, c = this.cam.position, S = this.storm, B = this.bus, bd = Math.hypot(B.x0 + B.dx * B.d - c.x, B.y - c.y, B.z0 + B.dz * B.d - c.z), sd = Math.hypot(c.x - S.cur.x, c.z - S.cur.z) - S.cur.r, h = this.land.heightAt(c.x, c.z);
     a.loop('bus', 'l_bus', bd < 200 && B.d < B.len + 200 ? 0.5 * (1 - bd / 200) : 0);
-    a.loop('wind', 'l_wind', me.mode === 'dive' ? 0.6 : me.mode === 'glide' ? 0.35 : clamp((c.y - 28) / 60, 0, 0.2));
-    a.loop('birds', 'l_birds', me.mode === 'ground' && sd < -20 ? 0.13 : 0); a.loop('sea', 'l_sea', clamp((2.5 - h) / 6, 0, 1) * 0.35); a.loop('storm', 'l_storm', clamp((sd + 45) / 60, 0, 1) * 0.5);
+    a.loop('wind', 'l_wind', me.mode === 'dive' ? 0.6 : me.mode === 'glide' ? 0.35 : clamp((c.y - 28) / 60, 0, 0.12));
+    a.loop('birds', 'l_birds', me.mode === 'ground' && sd < -20 ? 0.13 : 0); a.loop('sea', 'l_sea', clamp((1.2 - h) / 5, 0, 1) * 0.13); a.loop('storm', 'l_storm', (sd > 0 ? 0.24 : 0.16 * clamp((sd + 14) / 14, 0, 1) ** 2));
     let cd = 99; for (const o of this.loot.boxes) if (!o.opened && o.kind === 'chest') { const d = Math.hypot(o.x - me.pos.x, (o.y - me.pos.y) * 1.6, o.z - me.pos.z); if (d < cd) cd = d; }
-    a.loop('chest', 'l_chest', cd < 13 ? 0.4 * (1 - cd / 13) ** 1.3 : 0); a.loop('heal', 'l_heal', me.healT >= 0 ? 0.35 : 0);
+    a.loop('chest', 'l_chest', cd < 13 ? 0.4 * (1 - cd / 13) ** 1.3 : 0);
     let e = null, ed = 90; for (const q of this.cars.list) if (q.driver && !q.dead) { const d = Math.hypot(q.pos.x - c.x, q.pos.z - c.z); if (d < ed) { ed = d; e = q; } }
     // the engine climbs through its gears: a low growl at idle fading into a howl near the top of each
     let rv = 0; if (e) { const u = (Math.abs(e.sp) / 27) * (e.boat ? 1.2 : 3.6), k = e.boat ? 0 : Math.min(3, u | 0); rv = clamp(e.boat ? u : (u - k) * 0.62 + (k ? 0.36 : 0) + (e.boosting ? 0.2 : 0), 0, 1.15); }
     this.rev = (this.rev || 0) + (rv - (this.rev || 0)) * 0.12; rv = this.rev;
     const ev = e ? 0.42 * (1 - ed / 90) ** 1.5 : 0;
-    a.loop('car', 'l_engine', ev * clamp(1.15 - rv, 0.25, 1), 0.85 + rv * 1.15); a.loop('car2', 'l_rev', ev * clamp(rv * 1.3 - 0.15, 0, 1), 0.62 + rv * 0.72); a.loop('boost', 'l_storm', e && e.boosting ? 0.7 : 0, 1.9); a.loop('tire', 'l_tire', e && e.drift > 0.5 && Math.abs(e.sp) > 8 ? 0.3 * (1 - ed / 90) : 0);
+    a.loop('car', 'l_engine', ev * clamp(1.15 - rv, 0.25, 1), 0.85 + rv * 1.15); a.loop('car2', 'l_rev', ev * clamp(rv * 1.3 - 0.15, 0, 1), 0.62 + rv * 0.72); a.loop('boost', 'l_storm', e && e.boosting ? 0.4 * (1 - ed / 90) : 0, 1.9); a.loop('tire', 'l_tire', e && e.drift > 0.5 && Math.abs(e.sp) > 8 ? 0.3 * (1 - ed / 90) : 0);
     if (sd > -10 && Math.random() < 0.003) a.play('thunder', { x: c.x + 100, y: 100, z: c.z }, 0.8);
   }
 

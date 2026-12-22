@@ -18,7 +18,13 @@ export class Audio {
       // only the very loudest moments are held back, so one shot does not squash everything else
       const k = c.createDynamicsCompressor();
       k.threshold.value = -7; k.knee.value = 5; k.ratio.value = 12; k.attack.value = 0.001; k.release.value = 0.09;
-      this.master.connect(k).connect(c.destination);
+      // the limiter turns everything up by itself, so take that back, then round off any peak that still slips through
+      const out = c.createGain(), soft = c.createWaveShaper(), curve = new Float32Array(2049);
+      for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.5, m = Math.abs(x); curve[i] = Math.sign(x) * (m < 0.7 ? m : 0.7 + 0.28 * Math.tanh((m - 0.7) / 0.28)); }
+      soft.curve = curve; out.gain.value = 1.3 / 1.5;
+      this.master.connect(k).connect(out).connect(soft).connect(c.destination); this.tap = soft;
+      // wind, sea, storm and engines share a channel that dips for a moment under loud nearby sounds
+      this.bed = c.createGain(); this.bed.connect(this.master);
       this.volume();
       for (const n of Object.keys(A.sfx.s)) { const m = /^(.*\D)(\d+)$/.exec(n); if (m) VAR[m[1]] = Math.max(VAR[m[1]] || 0, +m[2] + 1); }
       for (const n of Object.keys(A.sfx.s)) this.load(n);
@@ -61,12 +67,13 @@ export class Audio {
       const dx = at.x - this.ear.x, dy = at.y - this.ear.y, dz = at.z - this.ear.z, d = Math.hypot(dx, dy, dz), R = RANGE[name] || 38;
       if (d > R) return;
       const q = 1 - d / R;
-      g *= q * q * (0.35 + 0.65 / (1 + d * 0.06));
+      g *= (name.startsWith('g_') || name === 'explode' ? q : q * q) * (0.35 + 0.65 / (1 + d * 0.06));
       pan = d > 1 ? clamp((dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / d, -1, 1) * Math.min(1, d / 6) * 0.8 : 0;
       cut = Math.max(900, 20000 / (1 + d * 0.035));
       delay = Math.min(0.5, d / 500);
       far = Math.min(1, d / 90);
-      if (name.startsWith('g_')) g *= 1 + far * 2.2; // gunfire has to carry: it is how you know where the fight is
+      if (/^(g_|st_|explode|death|mag|bolt|pump|land|swing|drink|horn)/.test(name) && this.behind?.(at, d)) { g *= 0.62; cut = Math.min(cut, 1500 + 40000 / (d + 12)); } // a wall in the way dulls it
+      if (name.startsWith('g_')) g *= 1.25 + far * 2.2; // gunfire has to carry: it is how you know where the fight is
     }
     if (g < 0.008) return;
     const s = c.createBufferSource(), v = c.createGain();
@@ -78,6 +85,7 @@ export class Audio {
     o = o.connect(v);
     if (c.createStereoPanner && pan) { const p = c.createStereoPanner(); p.pan.value = pan; o = o.connect(p); }
     o.connect(this.master);
+    if (this.bed && g > 0.45 && (name === 'explode' || name.startsWith('g_'))) { const q = this.bed.gain, t = c.currentTime + delay; q.cancelScheduledValues(t); q.setTargetAtTime(0.35, t, 0.02); q.setTargetAtTime(1, t + 0.25, 0.35); }
     this.live++;
     s.onended = () => { this.live--; };
     s.start(c.currentTime + delay, b.skip || 0);
@@ -94,7 +102,7 @@ export class Audio {
       if (!b) return;
       const s = c.createBufferSource(), g = c.createGain();
       s.buffer = b; s.loop = true; s.loopStart = 0.2; s.loopEnd = Math.max(0.4, b.duration - 0.2); g.gain.value = 0;
-      s.connect(g).connect(this.master);
+      s.connect(g).connect(this.bed);
       s.start(0, 0.2);
       this.loops.set(id, (l = { s, g }));
     }

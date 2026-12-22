@@ -4,6 +4,7 @@ import { itemIcon, gunIcon, propIcon } from './icons.js';
 import { itemName, itemTier } from '../game/loot.js';
 import { PLACES, ROADS, BRIDGES, RIFT } from '../world/island.js';
 import { clamp, wrapAngle, angleTo } from '../core/util.js';
+import { keyLabel } from '../core/input.js';
 
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -36,7 +37,8 @@ export class Hud {
   // writes to the page only when something changed
   set(k, v, fn) { if (this.val[k] !== v) { this.val[k] = v; fn(v); return true; } return false; }
   txt(id, v) { this.set(id, v, () => { this.e[id].textContent = v; }); }
-  key(k, p) { return this.app.input.device === 'pad' ? `<kbd class="pad ${KEY[p] || ''}">${p}</kbd>` : `<kbd>${k}</kbd>`; }
+  kb(k) { return esc(keyLabel(this.app.input.keyOf(k))); }
+  key(k, p) { return this.app.input.device === 'pad' ? `<kbd class="pad ${KEY[p] || ''}">${p}</kbd>` : `<kbd>${this.kb(k)}</kbd>`; }
 
   start(M) {
     this.M = M; this.val = {}; this.numL = []; this.dirL = [];
@@ -123,8 +125,8 @@ export class Hud {
     // slots
     const act = me.building ? 'b' : me.cur, sig = me.slots.map((s) => (s ? `${s.w || s.id}${s.tier ?? ''}${s.kind === 'gun' ? '' : s.n}` : '-')).join() + act + pad;
     this.set('slots', sig, () => {
-      const cell = (i, s) => { const r = s ? RARITY[itemTier(s)].color : null; return `<div class="slot${act === i ? ' on' : ''}${s ? '' : ' none'}" style="${r ? `--c:${r}` : ''}">${s ? `<img alt="" src="${itemIcon(s)}">${s.kind !== 'gun' ? `<b>${s.n}</b>` : '<b class="am"></b>'}` : ''}${pad ? '' : `<kbd>${i < 0 ? 'F' : i + 1}</kbd>`}</div>`; };
-      E.slots.innerHTML = `<div class="slot axe${act === -1 ? ' on' : ''}"><img alt="" src="${propIcon('pickaxe')}">${pad ? '<kbd class="pad y">Y</kbd>' : '<kbd>F</kbd>'}</div>` + me.slots.map((s, i) => cell(i, s)).join('');
+      const cell = (i, s) => { const r = s ? RARITY[itemTier(s)].color : null; return `<div class="slot${act === i ? ' on' : ''}${s ? '' : ' none'}" style="${r ? `--c:${r}` : ''}">${s ? `<img alt="" src="${itemIcon(s)}">${s.kind !== 'gun' ? `<b>${s.n}</b>` : '<b class="am"></b>'}` : ''}${pad ? '' : `<kbd>${this.kb(`s${i}`)}</kbd>`}</div>`; };
+      E.slots.innerHTML = `<div class="slot axe${act === -1 ? ' on' : ''}"><img alt="" src="${propIcon('pickaxe')}">${pad ? '<kbd class="pad y">Y</kbd>' : `<kbd>${this.kb('pick')}</kbd>`}</div>` + me.slots.map((s, i) => cell(i, s)).join('');
       const g = me.gun;
       E.ammo.dataset.on = g ? 1 : 0;
       this.val.am = null; this.val.slotam = null;
@@ -136,7 +138,7 @@ export class Hud {
     this.set('bm', `${me.building}${me.mat}${me.sel}${pad}`, () => {
       E.br.classList.toggle('build', me.building);
       E.mats.querySelectorAll('span').forEach((s) => s.classList.toggle('on', me.building && s.dataset.m === me.mat));
-      const k = pad ? { wall: 'RT', floor: 'RB', ramp: 'LT', roof: 'LB' } : { wall: 'Q', floor: 'X', ramp: 'V', roof: 'Z' };
+      const k = pad ? { wall: 'RT', floor: 'RB', ramp: 'LT', roof: 'LB' } : { wall: this.kb('wall'), floor: this.kb('floor'), ramp: this.kb('ramp'), roof: this.kb('roof') };
       E.pieces.querySelectorAll('span').forEach((s) => { s.classList.toggle('on', s.dataset.p === me.sel); s.querySelector('kbd').textContent = k[s.dataset.p]; });
     });
     this.crosshair(dt, me, d, C);
@@ -146,10 +148,10 @@ export class Hud {
     if (pr >= 0) { E.rg.style.strokeDashoffset = 264 * (1 - pr); const T = me.healT >= 0 && HEALS[me.item?.id] ? HEALS[me.item.id].time : d ? d.reload : 1; E.ring.lastElementChild.textContent = ((1 - pr) * T).toFixed(1); }
     // what can be used
     const n = M.player.near, P = this.app.input;
-    const us = !me.alive ? '' : me.mode === 'bus' ? (M.doors ? `${this.key('Space', 'A')} Jump` : '') : me.mode === 'dive' ? `${this.key('Space', 'A')} Open parachute` : me.mode === 'glide' ? `${this.key('Space', 'A')} Cut parachute` : me.mode === 'car' ? `${this.key('E', 'X')} Get out` : n ? n.item ? `${this.key('E', 'X')}<img alt="" src="${itemIcon(n.item.it)}"><span style="color:${RARITY[itemTier(n.item.it)].color}">${itemName(n.item.it)}<small>${RARITY[itemTier(n.item.it)].name}${n.item.it.n > 1 ? ` ×${n.item.it.n}` : ''}${n.item.it.kind === 'gun' && !me.slots.includes(null) ? ' · swaps held item' : ''}</small></span>` : n.box ? `${this.key('E', 'X')} Open ${n.box.kind === 'chest' ? 'chest' : n.box.kind === 'supply' ? 'supply drop' : 'ammo box'}` : `${this.key('E', 'X')} ${n.car.boat ? `Ride ${n.car.name}` : 'Drive'}` : '';
+    const us = !me.alive ? '' : me.mode === 'bus' ? (M.doors ? `${this.key('jump', 'A')} Jump` : '') : me.mode === 'dive' ? `${this.key('jump', 'A')} Open parachute` : me.mode === 'glide' ? `${this.key('jump', 'A')} Cut parachute` : me.mode === 'car' ? `${this.key('use', 'X')} Get out` : n ? n.item ? `${this.key('use', 'X')}<img alt="" src="${itemIcon(n.item.it)}"><span style="color:${RARITY[itemTier(n.item.it)].color}">${itemName(n.item.it)}<small>${RARITY[itemTier(n.item.it)].name}${n.item.it.n > 1 ? ` ×${n.item.it.n}` : ''}${n.item.it.kind === 'gun' && !me.slots.includes(null) ? ' · swaps held item' : ''}</small></span>` : n.box ? `${this.key('use', 'X')} Open ${n.box.kind === 'chest' ? 'chest' : n.box.kind === 'supply' ? 'supply drop' : 'ammo box'}` : `${this.key('use', 'X')} ${n.car.boat ? `Ride ${n.car.name}` : 'Drive'}` : '';
     this.set('use', us, (v) => { E.use.innerHTML = v; E.use.hidden = !v; E.use.className = n && me.mode === 'ground' ? '' : 'low'; });
     this.set('mode', me.mode, (v) => { this.root.dataset.mode = v; });
-    this.set('spd', me.car ? Math.round(Math.abs(me.car.sp) * 2.24) : '', (v) => { E.speed.innerHTML = v === '' ? '' : `${v}<small>mph</small><div><i style="width:${clamp((me.car.hp / me.car.top) * 100, 0, 100)}%"></i></div><div class="nit"><i></i></div><em>${this.key('Shift', 'B')} Boost ${this.key('C', 'LB')} Hop ${this.key('Space', 'A')} Drift</em>`; });
+    this.set('spd', me.car ? Math.round(Math.abs(me.car.sp) * 2.24) : '', (v) => { E.speed.innerHTML = v === '' ? '' : `${v}<small>mph</small><div><i style="width:${clamp((me.car.hp / me.car.top) * 100, 0, 100)}%"></i></div><div class="nit"><i></i></div><em>${this.key('sprint', 'B')} Boost ${this.key('crouch', 'LB')} Hop ${this.key('jump', 'A')} Drift</em>`; });
     if (me.car) { const i = E.speed.querySelector('.nit i'); if (i) { i.style.width = `${(me.car.nitro * 100).toFixed(0)}%`; i.parentNode.classList.toggle('on', !!me.car.boosting); } }
     // broken thing's health
     if (this.tg && (this.tgT -= dt) > 0 && !this.tg.gone && !this.tg.dead && this.tg.hp > 0) { E.tgt.hidden = false; const o = this.tg, mx = o.max || (o.top = Math.max(o.top || 0, o.hp + 50)); E.tgt.firstChild.firstChild.style.width = `${clamp((o.hp / mx) * 100, 0, 100)}%`; } else E.tgt.hidden = true;

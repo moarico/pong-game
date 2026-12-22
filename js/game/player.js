@@ -17,6 +17,7 @@ export class Player {
     let yaw = 0, pitch = 0;
     const ms = 0.0021 * S.sens * (a.aiming ? S.aimSens * Math.max(0.3, zoom) : 1);
     yaw -= inp.mx * ms; pitch -= inp.my * ms * (S.invert ? -1 : 1);
+    if (inp.edge && inp.free && !inp.locked && !usingPad) yaw -= inp.edge * 2.6 * dt; // mouse not captured: resting at the side of the window keeps turning
     const slow = usingPad ? this.aimAssist(dt, a) : 1;
     const rate = 3.7 * S.padSens * (a.aiming ? 0.62 * S.aimSens * Math.max(0.35, zoom) : a.building ? 1.25 : 1) * slow, edge = Math.hypot(inp.rx, inp.ry) > 0.97 && !a.aiming ? (this.boost = Math.min(1, (this.boost || 0) + dt * 2.5)) : (this.boost = 0);
     yaw -= inp.rx * rate * (1 + edge * 0.45) * dt; pitch -= inp.ry * rate * 0.72 * dt * (S.invert ? -1 : 1);
@@ -30,7 +31,9 @@ export class Player {
     const s = Math.sin(c.yaw), k = Math.cos(c.yaw);
     I.mx = x * k - z * s; I.mz = -x * s - z * k;
     a.yaw = c.yaw; a.pitch = c.pitch;
-    if (this.hit('jump', 'A')) { if (a.mode === 'bus') { if (M.doors) M.jump(a); } else I.jump = true; }
+    if (this.hit('jump', 'A')) { if (a.mode === 'bus') { if (M.doors) M.jump(a); } else { I.jump = true; this.jb = 0.14; } }
+    // a jump pressed just before landing still counts
+    if (this.jb > 0) { this.jb -= dt; if (a.mode === 'ground' && a.ground) { I.jump = true; this.jb = 0; } }
     if (a.emote > 0 && (l > 0.2 || I.jump)) a.emote = 0;
 
     if (a.mode === 'car') { this.drive(dt, a, x, z); return; }
@@ -73,8 +76,12 @@ export class Player {
     if (inp.padDown.has('LB')) this.cycle(a, -1);
     if (this.hit('edit')) M.edit(a);
     if (this.hit('emote', 'down')) a.emote = a.emote > 0 ? 0 : 5;
-    I.fire = inp.mouse[0] || !!pad.RT; I.aim = inp.mouse[2] || !!pad.LT;
+    if (S.toggleAim) { if (inp.mdown.has(2)) this.aimOn = !this.aimOn; if (!a.gun || a.reloadT >= 0 || K.has('sprint')) this.aimOn = false; } else this.aimOn = false;
+    I.fire = inp.mouse[0] || !!pad.RT; I.aim = (S.toggleAim ? this.aimOn : inp.mouse[2]) || !!pad.LT;
     I.press = inp.mdown.has(0) || inp.padDown.has('RT');
+    // the same for a trigger pulled a moment before the gun is ready again
+    if (I.press) { this.fb = 0.18; this.fs = a.lastShot; }
+    if (this.fb > 0) { this.fb -= dt; if (a.lastShot !== this.fs) this.fb = 0; else if (a.def && !a.def.auto && a.gun.ammo > 0) I.press = true; }
     I.press2 = inp.mdown.has(2) || inp.padDown.has('LT');
     if (inp.padDown.has('LT') && a.gun) this.snap = 0.16;
     if (I.fire) { a.emote = 0; I.sprint = false; this.sprint = false; if (a.sprinting) a.equipT = Math.max(a.equipT, 0.05); }

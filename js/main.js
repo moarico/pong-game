@@ -9,7 +9,7 @@ import { Menus } from './ui/menus.js';
 import { MAP } from './config.js';
 
 const KEY = 'stormdrop-3', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const DEF = { sens: 1, padSens: 1, aimSens: 0.8, assist: 0.7, deadzone: 0.12, invert: false, rumble: true, autoSprint: false, toggleCrouch: false, quality: 1, sfx: 0.8, music: 0.4, fps: false, name: 'Player', players: 30, difficulty: 1, outfit: 'striker', glider: 0, pick: 0 };
+const DEF = { sens: 1, padSens: 1, aimSens: 0.8, assist: 0.7, deadzone: 0.12, invert: false, rumble: true, autoSprint: false, toggleCrouch: false, toggleAim: false, binds: {}, quality: 1, sfx: 0.8, music: 0.4, fps: false, name: 'Player', players: 30, difficulty: 1, outfit: 'striker', glider: 0, pick: 0 };
 
 class App {
   constructor() {
@@ -94,7 +94,7 @@ class App {
     if (this.state !== 'play' || this.match.over) return;
     const t = this.menus.top;
     if (e.repeat) return;
-    if (a === 'pause' || e.code === 'KeyO') { if (t) { if (this.menus.stack.length > 1) this.menus.back(); else this.resume(); } else this.pause(); } else if (a === 'map') { if (t === 'map') this.resume(); else if (!t) this.open('map'); } else if (a === 'bag') { if (t === 'bag') this.resume(); else if (!t && this.match.me.alive) this.open('bag'); }
+    if (a === 'pause' || (e.code === 'KeyO' && !a)) { if (t) { if (this.menus.stack.length > 1) this.menus.back(); else this.resume(); } else this.pause(); } else if (a === 'map') { if (t === 'map') this.resume(); else if (!t) this.open('map'); } else if (a === 'bag') { if (t === 'bag') this.resume(); else if (!t && this.match.me.alive) this.open('bag'); }
   }
 
   open(n) { this.menus.hold = undefined; this.menus.show(n); this.input.unlock(); this.audio.play('open', null, 0.4); this.input.active = false; }
