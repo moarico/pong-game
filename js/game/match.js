@@ -20,12 +20,12 @@ import { makeRng, shuffle, clamp, lerp, wrapAngle, smoothstep } from '../core/ut
 
 const lin = (h) => new THREE.Color(h).toArray();
 const DUST = { wood: [0.62, 0.42, 0.24], stone: [0.62, 0.60, 0.56], metal: [0.5, 0.55, 0.6] };
-const LOBBY = { at: { x: 60, z: 20 }, yaw: 1.3 };
+const LOBBY = { at: { x: 50, z: 10 }, yaw: 1.3 };
 const V = () => new THREE.Vector3();
 
 class Storm {
   constructor(M) { this.M = M; const r = M.rng; this.cur = { x: 0, z: 0, r: STORM_START }; this.phase = 0; this.state = 'wait'; this.t = STORM[0].wait + 40; this.next = { ...this.pick(this.cur, STORM[0].r), r: STORM[0].r }; void r; }
-  pick(c, r) { const g = this.M.rng, lim = this.phase === 0 ? 190 : c.r - r; for (let i = 0; i < 40; i++) { const a = g() * 6.283, d = Math.sqrt(g()) * lim, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.hypot(x, z) < 390 - r * 0.3 && this.M.land.heightAt(x, z) > 1) return { x, z }; } return { x: c.x, z: c.z }; }
+  pick(c, r) { const g = this.M.rng, lim = this.phase === 0 ? 105 : c.r - r; for (let i = 0; i < 40; i++) { const a = g() * 6.283, d = Math.sqrt(g()) * lim, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.hypot(x, z) < 262 - r * 0.3 && this.M.land.heightAt(x, z) > 1) return { x, z }; } return { x: c.x, z: c.z }; }
   update(dt) {
     this.t -= dt;
     const S = STORM[this.phase], M = this.M;
@@ -109,7 +109,7 @@ export class Match {
     this.actors = [this.me];
     for (let i = 1; i < n; i++) this.actors.push(new Actor(this, names[(i - 1) % names.length], this.rng.int(0, OUTFITS.length - 1), true));
     this.total = n;
-    const a = this.rng() * 6.283, off = this.rng.range(-90, 90), dx = Math.cos(a), dz = Math.sin(a), len = 560;
+    const a = this.rng() * 6.283, off = this.rng.range(-60, 60), dx = Math.cos(a), dz = Math.sin(a), len = MAP.run;
     this.bus = { x0: -dx * len - dz * off, z0: -dz * len + dx * off, dx, dz, d: 0, len: len * 2, y: MAP.bus, yaw: Math.atan2(-dx, -dz) };
     for (const b of this.actors) if (b.bot) this.planDrop(b);
     this.camS.yaw = this.bus.yaw;
@@ -122,14 +122,14 @@ export class Match {
     const P = this.nature.pools, s = new THREE.Sphere();
     for (const k in P) if (P[k][2]) { P[k][2].begin(); for (const o of this.nature.list) if (o.k === k && !o.dead) P[k][2].add(o.m); P[k][2].end(); }
     void s;
-    this.gfx.bakeFar(this.gfx.shadow, 520);
+    this.gfx.bakeFar(this.gfx.shadow, 360);
   }
 
   planDrop(b) {
-    const r = this.rng, all = [...this.isl.pads], p = r() < 0.86 ? r.pick(PLACES.map((q) => all.find((z) => z.id === q.id))) : r.pick(all), hx = p.hx * 0.8, hz = p.hz * 0.8, d = { x: p.x + r.range(-hx, hx), z: p.z + r.range(-hz, hz) }, B = this.bus;
+    const r = this.rng, all = [...this.isl.pads], p = r() < 0.8 ? r.pick(PLACES.map((q) => all.find((z) => z.id === q.id))) : r.pick(all), hx = p.hx * 0.8, hz = p.hz * 0.8, d = { x: p.x + r.range(-hx, hx), z: p.z + r.range(-hz, hz) }, B = this.bus;
     const bl = this.towns.buildings.filter((q) => q.box && Math.abs(q.center.x - p.x) < p.hx + 10 && Math.abs(q.center.z - p.z) < p.hz + 10);
     if (bl.length) { const q = r.pick(bl).box, s = r.int(0, 3); d.x = s === 0 ? q.x0 - 3 : s === 1 ? q.x1 + 3 : r.range(q.x0, q.x1); d.z = s === 2 ? q.z0 - 3 : s === 3 ? q.z1 + 3 : r.range(q.z0, q.z1); }
-    b.jumpAt = clamp((d.x - B.x0) * B.dx + (d.z - B.z0) * B.dz + r.range(-70, 10), 90, B.len - 60);
+    b.jumpAt = clamp((d.x - B.x0) * B.dx + (d.z - B.z0) * B.dz + r.range(-70, 10), MAP.doors + 4, MAP.run + MAP.last - 12);
     b.brain = new Brain(b, this, d);
   }
 
@@ -201,7 +201,7 @@ export class Match {
   footstep(a) {
     const p = a.pos, g = this.land.heightAt(p.x, p.z);
     let m = 'grass';
-    if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / 1024, i = (((p.z + 512) * q) | 0) * S * 4 + (((p.x + 512) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i] < 120) m = 'stone'; }
+    if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / MAP.size, i = (((p.z + MAP.half) * q) | 0) * S * 4 + (((p.x + MAP.half) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i] < 120) m = 'stone'; }
     this.app.audio.play(`st_${m}`, a === this.me ? null : p, a === this.me ? 0.22 : a.sprinting ? 0.9 : 0.6);
   }
 
@@ -404,7 +404,7 @@ export class Match {
 
   canPlace(t, i, k, l, dir) {
     const P = this.pieces;
-    if (P.map.has(keyOf(t, i, k, l)) || Math.abs(i) > 100 || Math.abs(k) > 100 || l > 24) return false;
+    if (P.map.has(keyOf(t, i, k, l)) || Math.abs(i) > 68 || Math.abs(k) > 68 || l > 24) return false;
     if ((t === RAMP && P.get(ROOF, i, k, l)) || (t === ROOF && P.get(RAMP, i, k, l))) return false;
     const p = { t, i, k, l, dir };
     if (t !== FLOOR || true) { const h = this.land.heightAt(i * T + (t === WX ? 0 : 2.5), k * T + (t === WZ ? 0 : 2.5)); if (h > (l + (t === FLOOR ? 0.1 : 0.8)) * L) return false; }
@@ -478,8 +478,8 @@ export class Match {
     const B = this.bus, me = this.me;
     if (B.d < B.len + 300) {
       B.d += dt * MAP.busSpeed;
-      if (this.phase === 'bus' && B.d > 70 && !this.doors) { this.doors = true; this.app.audio.play('horn', null, 0.5); this.hud.banner('Doors are open', 'info'); }
-      for (const a of this.actors) if (a.mode === 'bus') { a.pos.x = B.x0 + B.dx * B.d; a.pos.z = B.z0 + B.dz * B.d; a.pos.y = B.y; if (a.bot && B.d >= a.jumpAt) this.jump(a); else if (B.d > B.len - 70) this.jump(a); }
+      if (this.phase === 'bus' && B.d > MAP.doors && !this.doors) { this.doors = true; this.app.audio.play('horn', null, 0.5); this.hud.banner('Doors are open', 'info'); }
+      for (const a of this.actors) if (a.mode === 'bus') { a.pos.x = B.x0 + B.dx * B.d; a.pos.z = B.z0 + B.dz * B.d; a.pos.y = B.y; if (a.bot && B.d >= a.jumpAt) this.jump(a); else if (B.d > MAP.run + MAP.last) this.jump(a); }
     }
     this.pathBudget = 2;
     const cp = this.cam.position;

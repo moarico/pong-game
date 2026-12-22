@@ -2,7 +2,7 @@
 export const GAME_TITLE = 'STORMDROP';
 export const TILE = 5; // building grid: every wall is 5 m wide and 3.8 m tall
 export const LVL = 3.8;
-export const MAP = { size: 1024, step: 2, half: 512, sea: 0, bus: 190, busSpeed: 34, bound: 500 };
+export const MAP = { size: 704, step: 1.375, half: 352, sea: 0, bus: 150, busSpeed: 34, run: 560, doors: 262, last: 290, view: 640 };
 
 export const PLAYER = {
   height: 1.8, crouch: 1.25, radius: 0.36, eye: 1.62, crouchEye: 1.05, step: 0.62,
@@ -13,10 +13,10 @@ export const PLAYER = {
 export const CAMERA = { right: 0.72, up: 0.34, back: 3.3, fov: 80, aimFov: 58, aimBack: 1.9, aimRight: 0.62 };
 
 export const STORM = [
-  { wait: 90, shrink: 75, dps: 1, r: 270 }, { wait: 75, shrink: 60, dps: 1, r: 170 }, { wait: 60, shrink: 50, dps: 2, r: 105 },
-  { wait: 50, shrink: 45, dps: 5, r: 60 }, { wait: 40, shrink: 40, dps: 8, r: 30 }, { wait: 30, shrink: 35, dps: 10, r: 12 }, { wait: 20, shrink: 30, dps: 10, r: 0 },
+  { wait: 80, shrink: 60, dps: 1, r: 175 }, { wait: 65, shrink: 50, dps: 1, r: 112 }, { wait: 50, shrink: 45, dps: 2, r: 70 },
+  { wait: 45, shrink: 40, dps: 5, r: 42 }, { wait: 35, shrink: 35, dps: 8, r: 22 }, { wait: 25, shrink: 30, dps: 10, r: 10 }, { wait: 15, shrink: 25, dps: 10, r: 0 },
 ];
-export const STORM_START = 560;
+export const STORM_START = 390;
 
 export const MATS = ['wood', 'stone', 'metal'];
 export const BUILD = { cost: 10, cap: 999, hp: { wood: 150, stone: 300, metal: 450 }, time: { wood: 1.6, stone: 3.2, metal: 4.8 }, start: 0.35, reach: 8 };
@@ -36,8 +36,8 @@ export const RARITY = [
   { name: 'Common', color: '#9aa3ad' }, { name: 'Uncommon', color: '#54c43c' }, { name: 'Rare', color: '#2f9bff' }, { name: 'Epic', color: '#b659ff' }, { name: 'Legendary', color: '#ff9d2e' },
 ];
 // Weapon bodies by rarity: [main, second, metallic?]. Epic and legendary also use a different, bulkier model.
-export const FINISH = [
-  { a: '#8b939c', b: '#4a515a', m: 1 }, { a: '#4f9c3f', b: '#2b4a2a', m: 1 }, { a: '#2a7fe0', b: '#16345f', m: 1 }, { a: '#8f3fe6', b: '#ffcf4a', m: 2 }, { a: '#ffb22a', b: '#fff1cf', m: 2 },
+export const FINISH = [ // c: colour of the finish, k: cover (up to 1 is a camouflage pattern, above 1 is a full plating)
+  { c: '#9aa3ad', k: 0 }, { c: '#4fae3a', k: 0.5 }, { c: '#2a86f0', k: 0.62 }, { c: '#9a45ff', k: 0.6 }, { c: '#ffb21f', k: 0.85 },
 ];
 export const TIER_DAMAGE = 0.055; // each rarity step hits this much harder
 export const BOT_DAMAGE = [0.45, 0.62, 0.85];

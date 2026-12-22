@@ -2,7 +2,7 @@
 import { WEAPONS, HEALS, AMMO, RARITY, MATS, BUILD, MAP } from '../config.js';
 import { itemIcon, gunIcon, propIcon } from './icons.js';
 import { itemName, itemTier } from '../game/loot.js';
-import { PLACES, ROADS } from '../world/island.js';
+import { PLACES, ROADS, BRIDGES } from '../world/island.js';
 import { clamp, wrapAngle, angleTo } from '../core/util.js';
 
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -71,20 +71,23 @@ export class Hud {
 
   // ---------- map ----------
   makeMap() {
-    const S = 1024, c = (this.map = document.createElement('canvas')), M = this.M, L = M.land, x = c.getContext('2d'), im = x.createImageData(S, S), D = im.data, P = L.paint;
+    const S = 1408, W = MAP.size, HH = MAP.half, u = S / W, c = (this.map = document.createElement('canvas')), M = this.M, L = M.land, x = c.getContext('2d'), im = x.createImageData(S, S), D = im.data, P = L.paint;
     c.width = c.height = S;
-    const H = new Float32Array(S * S), n = Math.round(Math.sqrt(P.col.length / 4)), f = n / S;
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) H[j * S + i] = (i | j) & 1 ? 0 : L.heightAt(i - 512, j - 512);
+    const Q = S / 2, H = new Float32Array(Q * Q), n = Math.round(Math.sqrt(P.col.length / 4)), f = n / S;
+    for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) H[j * Q + i] = L.heightAt((i * 2) / u - HH, (j * 2) / u - HH);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const h = H[(j & ~1) * S + (i & ~1)], hx = H[(j & ~1) * S + Math.min(S - 2, (i & ~1) + 2)], hz = H[Math.min(S - 2, (j & ~1) + 2) * S + (i & ~1)], o = (j * S + i) * 4, q = (Math.floor(j * f) * n + Math.floor(i * f)) * 4, s = clamp(1 + (h - hx) * 0.16 + (h - hz) * 0.2, 0.6, 1.4);
-      if (h < 0) { const k = clamp(-h / 9, 0, 1); D[o] = 72 - 46 * k; D[o + 1] = 184 - 70 * k; D[o + 2] = 226 - 40 * k; } else { D[o] = P.col[q] * s; D[o + 1] = P.col[q + 1] * s; D[o + 2] = P.col[q + 2] * s; }
+      const a = i >> 1, b = j >> 1, h = H[b * Q + a], hx = H[b * Q + Math.min(Q - 1, a + 1)], hz = H[Math.min(Q - 1, b + 1) * Q + a], o = (j * S + i) * 4, q = (Math.floor(j * f) * n + Math.floor(i * f)) * 4, s = clamp(1.16 + (h - hx) * 0.26 + (h - hz) * 0.32, 0.6, 1.6);
+      if (h < 0) { const k = clamp(-h / 9, 0, 1), e = h > -0.5 ? 40 : 0; D[o] = 62 - 44 * k + e; D[o + 1] = 164 - 74 * k + e; D[o + 2] = 196 - 50 * k + e; } else { D[o] = P.col[q] * s; D[o + 1] = P.col[q + 1] * s; D[o + 2] = P.col[q + 2] * s; }
       D[o + 3] = 255;
     }
     x.putImageData(im, 0, 0);
-    for (const r of ROADS) { const p = r.path; x.lineCap = x.lineJoin = 'round'; for (const [w, k] of [[(r.w || 8) + 2.5, 'rgba(40,46,56,.5)'], [r.w || 8, r.kind === 'dirt' ? '#c8a070' : '#70757f']]) { x.lineWidth = w; x.strokeStyle = k; x.beginPath(); p.forEach((a, i) => x[i ? 'lineTo' : 'moveTo'](a[0] + 512, a[2] + 512)); x.stroke(); } }
-    const roof = ['#e8674a', '#4f8fd6', '#e6b64a', '#8f98a6', '#d9d3c6'];
+    x.save(); x.scale(u, u); x.translate(HH, HH);
+    for (const r of ROADS) { const p = r.path; x.lineCap = x.lineJoin = 'round'; for (const [w, k] of [[(r.w || 8) + 2, 'rgba(30,34,40,.55)'], [r.w || 8, r.kind === 'dirt' ? '#b08d62' : '#6b7078']]) { x.lineWidth = w; x.strokeStyle = k; x.beginPath(); p.forEach((a, i) => x[i ? 'lineTo' : 'moveTo'](a[0], a[2])); x.stroke(); } }
+    for (const b of BRIDGES) { x.fillStyle = '#8a6b48'; x.fillRect(b.x - 5, b.z0, 10, b.z1 - b.z0); }
+    const roof = ['#c9604a', '#5a86b8', '#cfa552', '#8f98a6', '#cfc8ba'];
     let i = 0;
-    for (const b of M.towns.buildings) if (b.box) { const q = b.box; x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(q.x0 + 513.5, q.z0 + 513.5, q.x1 - q.x0, q.z1 - q.z0); x.fillStyle = roof[i++ % 5]; x.fillRect(q.x0 + 512, q.z0 + 512, q.x1 - q.x0, q.z1 - q.z0); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1; x.strokeRect(q.x0 + 512.5, q.z0 + 512.5, q.x1 - q.x0 - 1, q.z1 - q.z0 - 1); }
+    for (const b of M.towns.buildings) if (b.box) { const q = b.box; x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(q.x0 + 1.2, q.z0 + 1.2, q.x1 - q.x0, q.z1 - q.z0); x.fillStyle = roof[i++ % 5]; x.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 0.6; x.strokeRect(q.x0 + 0.3, q.z0 + 0.3, q.x1 - q.x0 - 0.6, q.z1 - q.z0 - 0.6); }
+    x.restore();
   }
 
   // scale: pixels per metre; centre: world position in the middle
@@ -92,7 +95,7 @@ export class Hud {
     const M = this.M, S = M.storm, me = M.me, X = (v) => (v - cx) * k + w / 2, Z = (v) => (v - cz) * k + h / 2;
     x.fillStyle = '#1a7fb0'; x.fillRect(0, 0, w, h);
     x.imageSmoothingEnabled = true;
-    x.drawImage(this.map, X(-512), Z(-512), 1024 * k, 1024 * k);
+    x.drawImage(this.map, X(-MAP.half), Z(-MAP.half), MAP.size * k, MAP.size * k);
     const live = S.phase > 0 || S.state === 'move';
     if (live) { x.save(); x.beginPath(); x.rect(0, 0, w, h); x.moveTo(X(S.cur.x) + S.cur.r * k, Z(S.cur.z)); x.arc(X(S.cur.x), Z(S.cur.z), S.cur.r * k, 0, 7, true); x.fillStyle = 'rgba(112,32,190,.42)'; x.fill('evenodd'); x.restore(); }
     const u = big ? 1.6 : 1.4;

@@ -7,7 +7,7 @@ import { gunModel } from './actor.js';
 
 const lin = (h) => new THREE.Color(h).toArray();
 export const RC = RARITY.map((r) => lin(r.color));
-export const FIN = FINISH.map((f) => [[...lin(f.a), f.m], [...lin(f.b), f.m]]);
+export const FIN = FINISH.map((f) => [...lin(f.c), f.k]);
 export const itemName = (it) => (it.kind === 'gun' ? WEAPONS[it.w].name : it.kind === 'heal' ? HEALS[it.id].name : it.kind === 'ammo' ? AMMO[it.id].name : `${it.id[0].toUpperCase()}${it.id.slice(1)}`);
 export const itemTier = (it) => (it.kind === 'gun' ? it.tier : it.kind === 'heal' ? HEALS[it.id].rarity : 0);
 
@@ -25,23 +25,25 @@ export function simplify(g, cell) {
 
 // shared drawing of loose models (guns, props) with per-copy colours
 export class Models {
-  constructor(gfx) { this.gfx = gfx; this.mat = material('prop', {}, {}, { side: THREE.DoubleSide }); this.dep = depthMaterial('prop', {}, {}, { side: THREE.DoubleSide }); this.p = new Map(); this.low = new Map(); }
+  constructor(gfx) { this.gfx = gfx; this.mat = material('prop', {}, {}, { side: THREE.DoubleSide }); this.dep = depthMaterial('prop', {}, {}, { side: THREE.DoubleSide }); this.gear = material('gear', {}, { uCT: { value: A.tex.gt }, uCM: { value: A.tex.gm }, uNoise: { value: A.tex.noise } }, { side: THREE.DoubleSide }); this.p = new Map(); this.low = new Map(); }
 
   pool(n, low) {
-    const k = low ? `${n}~~` : n;
+    const k = low ? `${n}~~${low}` : n;
     let q = this.p.get(k);
     if (!q) {
       let g = A.guns[n] || A.geo[n];
-      if (low) g = A.guns[n] ? (this.low.get(n) || this.low.set(n, simplify(g, 0.016)).get(n)) : A.geo[`${n}~`] || g;
-      this.p.set(k, (q = new Pool(this.gfx, g, this.mat, this.dep, 8, { tint: true })));
+      const mat = g.gear ? this.gear : this.mat;
+      if (low && g.gear) g = A.guns[`${n}_${low}`] || A.geo[`${n}_${low}`] || g;
+      else if (low) g = A.guns[n] ? (this.low.get(n) || this.low.set(n, simplify(g, 0.016)).get(n)) : A.geo[`${n}~`] || g;
+      this.p.set(k, (q = new Pool(this.gfx, g, mat, this.dep, 8, { tint: true })));
       q.begin();
     }
     return q;
   }
 
   begin() { for (const q of this.p.values()) q.begin(); }
-  add(n, m, a, b, d = 0) { this.pool(n, d > (A.guns[n] ? 9 : 16)).add(m, a, b); }
-  gun(it, m, d = 0) { const n = gunModel(it), f = FIN[it.tier]; this.add(n, m, f[0], f[1], d); const p = `${n}_pump`; if (A.guns[p]) this.add(p, m, f[0], f[1], d); }
+  add(n, m, a, b, d = 0) { const s = n === 'bus' ? 9 : /^(jet|speed)/.test(n) ? 3 : 1; this.pool(n, d < (A.guns[n] ? 7 : 14) * s ? 0 : d < 26 * s || !(A.guns[n] || A.geo[n]).gear ? 1 : 2).add(m, a, b); }
+  gun(it, m, d = 0) { const n = gunModel(it), f = FIN[it.tier]; this.add(n, m, null, f, d); const p = `${n}_pump`; if (A.guns[p]) this.add(p, m, null, f, d); }
   end() { for (const q of this.p.values()) q.end(); }
 }
 

@@ -36,8 +36,7 @@ const LAYOUT = {
   gas: (p) => { const X = p.x - 40, Z = p.z - 35; return { b: [['gas', X + 10, Z + 5, 0, 'shop'], ['diner', X + 50, Z + 10, 0, 'diner'], ['garage', X + 50, Z + 45, 2, 'white']], roads: [[X, Z + 32, X + 80, Z + 41, 'x'], [X + 36, Z + 41, X + 45, Z + 70, 'z']], pumps: [X + 10, Z + 18] }; },
   yard: (p) => { const X = p.x - 60, Z = p.z - 55; return { b: [['factory', X + 10, Z + 10, 0, 'rust'], ['warehouse', X + 60, Z + 10, 0, 'metal'], ['office', X + 90, Z + 40, 1, 'city'], ['cabin', X + 10, Z + 80, 0, 'metal'], ['tower', X + 45, Z + 45, 0, 'metal']], roads: [[X, Z + 50, X + 120, Z + 58, 'x']], cargo: [[X + 30, Z + 65, X + 110, Z + 105]], junk: 1 }; },
 };
-const SPOT = { cabin: ['cabin', 'log'], house: ['house', 'white'], tower: ['tower', 'tower'], shop: ['shop', 'shopT'], boathouse: ['boathouse', 'tealB'], ruin: ['ruin', 'castle'], radio: ['bungalow', 'metal'] };
-const SPOTLOOK = ['log', 'yellow', 'tower', 'brick', 'shopT', 'logRed', 'tower', 'tealB', 'tealB', 'log', 'pink', 'castle', 'castle', 'logRed', 'shop', 'metal'];
+const SPOT = { cabin: ['cabin', 'log'], house: ['house', 'white'], tower: ['tower', 'tower'], shop: ['shop', 'shopT'], boathouse: ['boathouse', 'tealB'], ruin: ['ruin', 'castle'], radio: ['bungalow', 'metal'], barn: ['barn', 'barn'] };
 
 function parse(txt) {
   const rows = txt.split('\n').filter((r) => r.length), D = (rows.length - 1) / 2, W = (Math.max(...rows.map((r) => r.length)) - 1) / 2;
@@ -63,7 +62,7 @@ export class Towns {
     const lay = this.layouts = [];
     for (const p of isl.pads) {
       const l = LAYOUT[p.id] && p.name ? LAYOUT[p.id](p) : null;
-      if (l) { lay.push([p, l]); for (const b of l.b) this.jobs.push([...b, p]); } else { const s = SPOT[p.id]; const n = isl.pads.indexOf(p) - 10, P = parse(PLANS[s[0]].f[0]); this.jobs.push([s[0], Math.round((p.x - P.W * 2.5) / 5) * 5, Math.round((p.z - P.D * 2.5) / 5) * 5, 0, SPOTLOOK[n] || s[1], p]); }
+      if (l) { lay.push([p, l]); for (const b of l.b) this.jobs.push([...b, p]); } else { const s = SPOT[p.id]; if (!s) continue; const P = parse(PLANS[s[0]].f[0]); this.jobs.push([s[0], Math.round((p.x - P.W * 2.5) / 5) * 5, Math.round((p.z - P.D * 2.5) / 5) * 5, 0, p.look || s[1], p]); }
     }
     this.ground();
   }

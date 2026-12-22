@@ -183,6 +183,22 @@ void main() { float ly = floor(vC.a * 32.); vec3 a = texture(uCT, vec3(vU.xy, ly
   vec3 c = lit(a, N, vW, clamp(ro, .08, 1.), met, ao, 0., 0.) + em;
   if (coat > 0.) { vec3 V = normalize(cameraPosition - vW), M = normalize(vN) * (gl_FrontFacing ? 1. : -1.); float fr = coat * (.04 + .96 * pow(max(1. - max(dot(M, V), 0.), 0.), 5.)); vec3 H = normalize(V + uSun); c = mix(c, envAt(reflect(-V, M), .03) * ao, fr) + uSunC * sunShadow(vW, M) * coat * pow(max(dot(M, H), 0.), 700.) * 5. * step(0., dot(M, uSun)); }
   gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
+  // guns, boats, crates, the bus: one photographed sheet each. acol.a = layer * 2 + .5; 30 is paint (iA), 31 is a plain colour with roughness and metal in uv
+  // iB.a: how much of the rarity finish covers it, iB.rgb its colour
+  gear: /* glsl */`
+uniform sampler2DArray uCT, uCM; uniform sampler2D uNoise;
+varying vec4 vA, vB;
+void main() { float ly = floor(vC.a * 32.); bool flatC = ly > 29.5; vec3 a, nr; vec3 V = normalize(cameraPosition - vW), M = normalize(vN) * (gl_FrontFacing ? 1. : -1.), N = M; float met, ro, coat = 0.;
+  vec3 tc = texture(uCT, vec3(vU.xy, min(ly, 16.))).rgb; nr = texture(uCM, vec3(vU.xy, min(ly, 16.))).xyz;
+  if (flatC) { a = ly > 30.5 ? vC.rgb : vA.rgb; ro = vU.x; met = step(.4, vU.y); if (ly < 30.5) { coat = 1.; ro = .35; met = 0.; } }
+  else { a = tc; N = bump(M, vW, vU.xy, (nr.xy - .5) * vec2(2., -2.)); met = step(.5, nr.z); ro = met > .5 ? (nr.z - .55) / .45 : nr.z / .45; }
+  vec3 em = vec3(0.); float k = vB.a;
+  if (k > 0. && !flatC) { float l = dot(a, vec3(.3, .59, .11)); vec2 q = vU.xy * 9.; float n = texture2D(uNoise, q * .11).r; float mask = k > 1. ? 1. : smoothstep(.52, .54, n); a = mix(a, vB.rgb * (.22 + sqrt(l) * 1.5), mask * min(k, 1.)); met = mix(met, 1., mask * .8 * min(k, 1.)); ro = mix(ro, .3, mask * .6); }
+  float fl = floor(vA.a), amb = vA.a - fl; amb = amb < .01 ? 1. : amb;
+  vec3 c = lit(a, N, vW, clamp(ro, .1, 1.), met, amb, 0., .55) + em;
+  if (coat > 0.) { float fr = .04 + .96 * pow(max(1. - max(dot(M, V), 0.), 0.), 5.); vec3 H = normalize(V + uSun); c = mix(c, envAt(reflect(-V, M), .03), fr) + uSunC * sunShadow(vW, M) * pow(max(dot(M, H), 0.), 700.) * 5. * step(0., dot(M, uSun)); }
+  if (k > 0.) c += vB.rgb * k * .5 * pow(max(1. - max(dot(M, V), 0.), 0.), 3.);
+  gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
   glass: /* glsl */`
 void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.) N = -N; float fr = .05 + .95 * pow(max(1. - max(dot(N, V), 0.), 0.), 5.); vec3 H = normalize(V + uSun); vec3 c = envAt(reflect(-V, N), .02) * fr + uSunC * sunShadow(vW, N) * pow(max(dot(N, H), 0.), 900.) * 6.; float a = clamp(.42 + fr, 0., 1.); gl_FragColor = vec4(tone(haze(c / a, vW)) * a, a); }`,
   // people
@@ -231,7 +247,7 @@ export function material(kind, defs = {}, uniforms = {}, extra = {}) {
   if (kind === 'char') { defines.SKIN = 1; defines.HASUV = 1; }
   if (kind === 'nature') { defines.ACOL = 1; defines.HASUV = 1; }
   if (kind === 'build') { defines.ACOL = 1; defines.ARRAYUV = 1; }
-  if (kind === 'car') { defines.ACOL = 1; defines.HASUV = 1; defines.TINT = 1; }
+  if (kind === 'car' || kind === 'gear') { defines.ACOL = 1; defines.HASUV = 1; defines.TINT = 1; }
   if (kind === 'road') { defines.ACOL = 1; defines.ARRAYUV = 1; }
   const m = new THREE.ShaderMaterial({
     defines, uniforms: { ...G, ...uniforms }, vertexShader: COMMON + VERT,

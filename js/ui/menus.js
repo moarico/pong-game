@@ -1,5 +1,5 @@
 // Title, lobby, locker, settings, pause, results, bag and big map. Works with mouse, keys and controller.
-import { OUTFITS, GLIDERS, PICKS, RARITY, TIPS, AMMO, MATS, WEAPONS } from '../config.js';
+import { OUTFITS, GLIDERS, PICKS, RARITY, TIPS, AMMO, MATS, WEAPONS, MAP } from '../config.js';
 import { itemIcon, propIcon } from './icons.js';
 import { itemName, itemTier } from '../game/loot.js';
 import { esc } from './hud.js';
@@ -87,7 +87,7 @@ export class Menus {
 
   // ---------- big map ----------
   map() { return '<div class="bigmap"><canvas id="bm" width="1100" height="1100"></canvas><p>Click the map to place a marker</p></div>'; }
-  drawBig() { const c = document.getElementById('bm'); if (c) this.app.hud.drawMap(c.getContext('2d'), 1100, 1100, 0, 0, 1100 / 900, true); }
+  drawBig() { const c = document.getElementById('bm'); if (c) this.app.hud.drawMap(c.getContext('2d'), 1100, 1100, 0, 0, 1100 / MAP.view, true); }
 
   // ---------- input ----------
   fmt(k, v) { return k === 'deadzone' || k === 'sfx' || k === 'music' || k === 'assist' ? `${Math.round(v * 100)}%` : Number(v).toFixed(2); }

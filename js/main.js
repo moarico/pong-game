@@ -6,6 +6,7 @@ import { Input } from './core/input.js';
 import { Match } from './game/match.js';
 import { Hud } from './ui/hud.js';
 import { Menus } from './ui/menus.js';
+import { MAP } from './config.js';
 
 const KEY = 'stormdrop-3', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const DEF = { sens: 1, padSens: 1, aimSens: 0.8, assist: 0.7, deadzone: 0.12, invert: false, rumble: true, autoSprint: false, toggleCrouch: false, quality: 1, sfx: 0.8, music: 0.4, fps: false, name: 'Player', players: 30, difficulty: 1, outfit: 'striker', glider: 0, pick: 0 };
@@ -26,7 +27,7 @@ class App {
     this.input.onKey = (e, a) => this.key(e, a);
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'play' && !this.menus.top) this.pause(); });
     document.getElementById('menu').addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-do=slot]'); e.preventDefault(); if (b) this.menus.dropSlot(Number(b.dataset.v)); });
-    document.getElementById('menu').addEventListener('mousedown', (e) => { const c = e.target.closest('#bm'); if (!c) return; const r = c.getBoundingClientRect(), p = { x: ((e.clientX - r.x) / r.width - 0.5) * 900, z: ((e.clientY - r.y) / r.height - 0.5) * 900 }, o = this.hud.pin; this.hud.pin = o && Math.hypot(o.x - p.x, o.z - p.z) < 20 ? null : p; this.audio.play('marker', null, 0.5); this.menus.drawBig(); });
+    document.getElementById('menu').addEventListener('mousedown', (e) => { const c = e.target.closest('#bm'); if (!c) return; const r = c.getBoundingClientRect(), p = { x: ((e.clientX - r.x) / r.width - 0.5) * MAP.view, z: ((e.clientY - r.y) / r.height - 0.5) * MAP.view }, o = this.hud.pin; this.hud.pin = o && Math.hypot(o.x - p.x, o.z - p.z) < 20 ? null : p; this.audio.play('marker', null, 0.5); this.menus.drawBig(); });
   }
 
   async start() {

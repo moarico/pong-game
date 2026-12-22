@@ -64,8 +64,8 @@ export class Land {
       for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) put(j * W + i, i, j, 0);
       for (let i = 0; i < W; i++) { put(W * W + i, i, 0, 5); put(W * W + W + i, i, Q, 5); put(W * W + 2 * W + i, 0, i, 5); put(W * W + 3 * W + i, Q, i, 5); }
       if (top < -13) continue;
-      const pa = new THREE.BufferAttribute(p, 3), na = new THREE.BufferAttribute(nr, 4, true), cx = ci * 128 - H + 64, cz = cj * 128 - H + 64;
-      const lod = idx.map((ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', na); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, (top + low) / 2, cz), 92 + (top - low) / 2); return g; });
+      const pa = new THREE.BufferAttribute(p, 3), na = new THREE.BufferAttribute(nr, 4, true), CW = Q * S, cx = (ci + 0.5) * CW - H, cz = (cj + 0.5) * CW - H;
+      const lod = idx.map((ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', na); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, (top + low) / 2, cz), CW * 0.72 + (top - low) / 2); return g; });
       const mesh = this.add(new THREE.Mesh(lod[1], mat)), sh = this.add(new THREE.Mesh(lod[0], dep), this.gfx.shadow);
       sh.frustumCulled = true;
       this.chunks.push({ mesh, sh, lod, cx, cz });
@@ -162,7 +162,7 @@ export class Land {
   update(cam) {
     const p = cam.position;
     for (const c of this.chunks) {
-      const d = Math.max(0, Math.hypot(p.x - c.cx, p.z - c.cz) - 80) + Math.max(0, p.y - 60) * 0.5, l = d < 110 ? 0 : d < 300 ? 1 : 2;
+      const d = Math.max(0, Math.hypot(p.x - c.cx, p.z - c.cz) - 55) + Math.max(0, p.y - 60) * 0.5, l = d < 110 ? 0 : d < 300 ? 1 : 2;
       if (c.l !== l) { c.l = l; c.mesh.geometry = c.lod[l]; }
     }
     this.grass.visible = this.grassOn !== false && p.y - this.heightAt(p.x, p.z) < 60;
@@ -171,7 +171,7 @@ export class Land {
 
   // sends only the tufts that stand on grass, in range and in front of the camera
   cullGrass(cam) {
-    const B = this.blades, out = this.bladeBuf.array, R = 36, D = 72, px = cam.position.x, pz = cam.position.z, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]), wide = l < 0.8, fx = -e[8] / (l || 1), fz = -e[10] / (l || 1), k = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.25 + 0.05, spl = this.paint.spl, S = Math.round(Math.sqrt(spl.length / 4)), q = S / 1024;
+    const B = this.blades, out = this.bladeBuf.array, R = 36, D = 72, px = cam.position.x, pz = cam.position.z, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]), wide = l < 0.8, fx = -e[8] / (l || 1), fz = -e[10] / (l || 1), k = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.25 + 0.05, spl = this.paint.spl, S = Math.round(Math.sqrt(spl.length / 4)), q = S / (this.isl.H * 2), HH = this.isl.H;
     let n = 0;
     for (let i = 0; i < B.length; i += 4) {
       let x = (B[i] - px + R) % D, z = (B[i + 1] - pz + R) % D;
@@ -180,7 +180,7 @@ export class Land {
       x -= R; z -= R;
       if (x * x + z * z > R * R) continue;
       if (!wide) { const f = x * fx + z * fz, s = Math.abs(x * fz - z * fx); if (s > (f + 2.5) * k + 1) continue; }
-      const u = ((x + px + 512) * q) | 0, v = ((z + pz + 512) * q) | 0;
+      const u = ((x + px + HH) * q) | 0, v = ((z + pz + HH) * q) | 0;
       if (u < 0 || v < 0 || u >= S || v >= S || spl[(v * S + u) * 4 + 3] < 8) continue;
       out[n] = B[i]; out[n + 1] = B[i + 1]; out[n + 2] = B[i + 2]; out[n + 3] = B[i + 3];
       n += 4;
@@ -222,7 +222,7 @@ export class Nature {
     o.m = new THREE.Matrix4().makeRotationY(rot).scale(new THREE.Vector3(s, s, s)).setPosition(x, o.y, z).elements.slice();
     const lf = LEAF[k] ? rng.pick(k.startsWith('oak') && rng() < 0.13 ? AUT : LEAF[k]) : [1, 1, 1], v = 0.86 + rng() * 0.28;
     o.a = [lf[0] * v, lf[1] * v, lf[2] * v, 1];
-    const snow = this.land.isl.h.length && o.y > 32 && Math.hypot(x - 318, z + 322) < 190;
+    const snow = this.land.isl.h.length && o.y > 24 && Math.hypot(x - 212, z + 238) < 105;
     if (snow) o.a = [1.9 * v, 2.1 * v, 2.5 * v, 1];
     o.b = k.startsWith('rock') ? (snow ? [1.7, 1.8, 2, 1] : [0.80 * v, 0.80 * v, 0.80 * v, 1]) : [v, v, v, 1];
     if (K.small) { this.small.push(o); return o; }
@@ -243,10 +243,10 @@ export class Nature {
     const mark = (x, z, r) => { const k = key(x + 600, z + 600); cells.has(k) || cells.set(k, []); cells.get(k).push([x, z, r]); };
     const ok = (x, z, m) => { const i = Math.round((x + I.H) / I.S), j = Math.round((z + I.H) / I.S), k = j * I.V + i; if (I.roadD[k] < m) return false; for (const a of avoid) if (x > a.x0 - m && x < a.x1 + m && z > a.z0 - m && z < a.z1 + m) return false; return true; };
     for (const t of trees) { this.put(t[0], t[1], t[2], t[3] || 1, rng); mark(t[1], t[2], 1.5); }
-    for (let i = 0, c = 0; i < 9000 && c < 1050; i++) {
-      const x = rng.range(-470, 470), z = rng.range(-470, 470), y = L.heightAt(x, z);
+    for (let i = 0, c = 0; i < 9000 && c < 560; i++) {
+      const x = rng.range(-325, 325), z = rng.range(-325, 325), y = L.heightAt(x, z);
       if (y < 1.0 || L.normalAt(x, z).y < 0.82) continue;
-      const pad = PLACES.some((p) => Math.abs(x - p.x) < p.hx && Math.abs(z - p.z) < p.hz), f = fbm(n, x * 0.011, z * 0.011, 2), camp = Math.hypot(x + 165, z + 230) < 120 ? 0.75 : 0, den = pad ? 0 : clamp(0.16 + f * 1.1 + camp, 0.05, 1);
+      const pad = PLACES.some((p) => Math.abs(x - p.x) < p.hx && Math.abs(z - p.z) < p.hz), f = fbm(n, x * 0.011, z * 0.011, 2), camp = Math.hypot(x + 135, z + 170) < 105 ? 0.75 : 0, den = pad ? 0 : clamp(0.26 + f * 1.2 + camp, 0.08, 1);
       let k;
       if (y < 2.9) k = rng() < 0.5 ? 'palm' : null;
       else if (rng() > den) k = null;
@@ -255,14 +255,14 @@ export class Nature {
       if (!k || !ok(x, z, 3.2) || !free(x, z, k === 'palm' ? 4 : 2.4)) continue;
       this.put(k, x, z, rng.range(0.85, 1.3), rng); mark(x, z, 2); c++;
     }
-    for (let i = 0, c = 0; i < 6000 && c < 620; i++) {
-      const x = rng.range(-460, 460), z = rng.range(-460, 460), y = L.heightAt(x, z), rock = rng() < 0.34;
+    for (let i = 0, c = 0; i < 6000 && c < 420; i++) {
+      const x = rng.range(-325, 325), z = rng.range(-325, 325), y = L.heightAt(x, z), rock = rng() < 0.34;
       if (y < (rock ? -0.6 : 2.6) || !ok(x, z, 1.8) || !free(x, z, 1.2)) continue;
       if (!rock && L.normalAt(x, z).y < 0.8) continue;
       this.put(rock ? rng.pick(['rock1', 'rock2', 'rock3']) : 'bush', x, z, rock ? rng.range(0.5, 1.9) : rng.range(0.7, 1.25), rng); mark(x, z, 1.4); c++;
     }
-    for (let i = 0, c = 0; i < 9000 && c < 4200; i++) {
-      const x = rng.range(-440, 440), z = rng.range(-440, 440), y = L.heightAt(x, z);
+    for (let i = 0, c = 0; i < 9000 && c < 4600; i++) {
+      const x = rng.range(-315, 315), z = rng.range(-315, 315), y = L.heightAt(x, z);
       if (y < 2.9 || y > 30 || !ok(x, z, 0.8)) continue;
       const f = n(x * 0.03, z * 0.03 + 9), k = f > 0.35 ? rng.pick(['flowerA', 'flowerB', 'flowerA']) : rng.pick(['fern', 'plant', 'nettle', 'grassTall', 'grassTall', 'grassTall']);
       for (let q = 0; q < 3; q++) this.put(k, x + rng.range(-1.6, 1.6), z + rng.range(-1.6, 1.6), rng.range(0.8, 1.4), rng), c++;
