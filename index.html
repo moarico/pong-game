@@ -6372,10 +6372,10 @@ function makeKraken(){
   const root=new THREE.Group();
   const mW=surfMat('wet',{rough:.24,det:1}), mT=surfMat('wet',{rough:.24,det:.6});
   root.add(sculpt([loft('y',[[-1.4,2.6,2.4,2.4,0,UN],[-.6,4.4,4,4,0,UN],[.4,5,4.6,4.6,0,SP],[2,4.7,4.3,4.4,0,BD],[4,4.5,4,4.3,0,BD],[6,4.7,4,4.6,-.2,BD],[8.5,5.1,4.3,5,-.5,BD],[11,5,4.3,5,-1,BD],[13.5,4.3,3.8,4.4,-1.7,BD],[15.8,3.1,2.8,3.2,-2.4,BD],[17.6,1.6,1.5,1.7,-3,BD],[18.6,.3,.3,.3,-3.3,BD]],40)].concat(both([
-    tubeP([[4.2,6.5,-3.2],[5.3,6.6,-1.8],[5.3,6.3,-.2],[4.6,5.9,1.2]],[.35,.7,.65,.2],BD,12,18),tubeP([[4.4,2.9,-3],[5.2,2.6,-1.6],[5.1,2.8,0]],[.25,.5,.2],BD,12,14),
+    tubeP([[2.9,10.1,-2.9],[4.5,10.2,-1.5],[5,9.9,.2],[4.7,9.4,2]],[.35,.75,.7,.2],BD,12,18),tubeP([[3.1,7,-2.7],[4.55,6.9,-1.2],[4.7,7,.6]],[.25,.5,.2],BD,12,14),
     foil([[3.4,15.2,.6,6.2,.45],[5.4,15.9,1.2,5.2,.3],[7.6,16.2,2.6,3.2,.16],[8.6,16.1,3.8,1.2,.05]],SP)])),mW));
   root.add(sculpt([loft('y',[[2.2,.8,1,.3,4,0x2a1a10],[1.5,.75,1.5,.3,4,0x2a1a10],[.7,.35,1.6,.3,4,0x2a1a10],[.2,.06,1.3,.2,4,0x2a1a10]],14),loft('y',[[1,.9,.9,.3,3.8,0x1a0f08],[.4,.8,1.1,.3,3.8,0x1a0f08],[-.1,.3,.6,.2,3.8,0x1a0f08]],14)],surfMat('horn',{rough:.3,det:4})));
-  const eyes=new THREE.Group(); eyes.add(sculpt(both([ball(4.55,0,-1.6,.72,1.25,1.35,0xffc52a,22)]),SM.glow)); eyes.add(sculpt(both([ball(5.12,0,-1.65,.22,.38,.92,0x050505,16),tubeP([[5.05,1.1,-2.4],[5.3,.2,-3],[5.05,-.9,-2.5]],.03,0x3a1a00,5,10)]),SM.rubber)); eyes.position.y=4.6; root.add(eyes);
+  const eyes=new THREE.Group(); eyes.add(sculpt(both([ball(4.62,0,-2.3,.62,.92,1.05,0xb06a10,26)]),surfMat('wet',{rough:.12,det:.4}))); eyes.add(sculpt(both([xf(ball(0,0,0,.12,.52,.78,0xff8a14,20),[5.08,0,-2.56],[0,.42,0])]),new THREE.MeshBasicMaterial({vertexColors:true,color:new THREE.Color(1.1,1.1,1.1)}))); eyes.add(sculpt(both([xf(ball(0,0,0,.1,.17,.6,0x030303,16),[5.17,0,-2.6],[0,.42,0])]),SM.rubber)); eyes.position.set(0,8.4,1.4); root.add(eyes);
   root.traverse(function(q){ if(q.isMesh) q.castShadow=true; }); scene.add(root);
   // tentacles: eight continuous tubes bent along curves every frame, with two rows of suckers underneath
   const TS=12, TR=NS*2+1, tP=new Float32Array(NT*TR*TS*3), tN=new Float32Array(NT*TR*TS*3), tG=new THREE.BufferGeometry();
@@ -6424,7 +6424,7 @@ function makeKraken(){
   const ew1=new THREE.Vector3(), ew2=new THREE.Vector3(), hw=new THREE.Vector3();
   function parts(){
     root.updateMatrixWorld(true); b.parts.length=0;
-    ew1.set(4.9,4.6,-1.4).applyMatrix4(root.matrixWorld); ew2.set(-4.9,4.6,-1.4).applyMatrix4(root.matrixWorld); hw.set(0,9,0).applyMatrix4(root.matrixWorld);
+    ew1.set(4.9,8.4,-1).applyMatrix4(root.matrixWorld); ew2.set(-4.9,8.4,-1).applyMatrix4(root.matrixWorld); hw.set(0,9,0).applyMatrix4(root.matrixWorld);
     b.parts.push({p:ew1,r:1.8,mul:2.5,aim:1},{p:ew2,r:1.8,mul:2.5,aim:1},{p:hw,r:5.6,mul:1.2,aim:1});
     for(const T of tent){ b.parts.push({p:T.tip,r:1.6,mul:.6},{p:T.mid,r:1.8,mul:.6}); }
   }
