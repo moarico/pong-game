@@ -15,6 +15,7 @@ import { Brain } from './bots.js';
 import { Nav } from './nav.js';
 import { Loot, Models } from './loot.js';
 import { Cars } from './cars.js';
+import { Stunts } from '../world/stunts.js';
 import { Fx } from './fx.js';
 import { makeRng, shuffle, clamp, lerp, wrapAngle, smoothstep } from '../core/util.js';
 
@@ -63,6 +64,8 @@ export class Match {
     yield 0.3;
     const W = (this.world = new CollisionWorld(land)), P = (this.pieces = new Pieces(W, land));
     for (const k of tw.make(land, W, P)) if (Math.random() < 0.3) yield 0.3 + k * 0.4;
+    this.stunts = new Stunts(g, land, W);
+    for (const q of this.stunts.list) for (const k of [-34, -26, -18, -10, -3, 4, 11, 18, 26, 34, 42]) { const x = q.x + q.fx * k, z = q.z + q.fz * k; tw.avoid.push({ x0: x - 4, x1: x + 4, z0: z - 4, z1: z + 4 }); }
     this.nature = new Nature(g, land, W, tw.avoid, tw.trees);
     yield 0.76;
     P.onDestroy = (p, by, quiet) => this.pieceGone(p, by, quiet);
@@ -520,7 +523,7 @@ export class Match {
     if (a !== this.me) { c.yaw = wrapAngle(c.yaw + wrapAngle(a.yaw - c.yaw) * Math.min(1, dt * 4)); c.pitch += (-0.12 - c.pitch) * Math.min(1, dt * 2); }
     if (this.over?.win) { c.yaw += dt * 0.35; c.pitch += (-0.05 - c.pitch) * dt; }
     let back = CAMERA.back, right = CAMERA.right, up = CAMERA.up, fov = 52;
-    if (a.mode === 'bus') { back = 24; right = 0; up = 1; fov = 58; } else if (a.mode === 'dive') { back = 5.4; right = 0; up = 1; fov = 62; } else if (a.mode === 'glide') { back = 6.6; right = 0; up = 1.5; fov = 56; } else if (a.mode === 'car') { back = 7.4; right = 0; up = 1.4; fov = 54 + Math.abs(a.car.sp) * 0.35; } else if (aim) { back = CAMERA.aimBack; right = CAMERA.aimRight; up = 0.2; fov = 52 / d.zoom; } else if (a.sprinting) fov = 55;
+    if (a.mode === 'bus') { back = 24; right = 0; up = 1; fov = 58; } else if (a.mode === 'dive') { back = 5.4; right = 0; up = 1; fov = 62; } else if (a.mode === 'glide') { back = 6.6; right = 0; up = 1.5; fov = 56; } else if (a.mode === 'car') { back = (a.car.kind === 'speedboat' ? 9 : 7.2) + (a.car.boosting ? 1.1 : 0); right = 0; up = 1.4; fov = 54 + Math.abs(a.car.sp) * 0.34 + (a.car.boosting ? 7 : 0); if (a.car.boosting) c.shake = Math.max(c.shake, 0.32); } else if (aim) { back = CAMERA.aimBack; right = CAMERA.aimRight; up = 0.2; fov = 52 / d.zoom; } else if (a.sprinting) fov = 55;
     if (this.over?.win) { back = 4.6; right = 0; }
     const scope = aim && d.scope && a.equipT <= 0 ? 1 : 0;
     c.scope += (scope - c.scope) * (1 - Math.exp(-dt * 16));
@@ -589,7 +592,7 @@ export class Match {
     let cd = 99; for (const o of this.loot.boxes) if (!o.opened && o.kind === 'chest') { const d = Math.hypot(o.x - me.pos.x, (o.y - me.pos.y) * 1.6, o.z - me.pos.z); if (d < cd) cd = d; }
     a.loop('chest', 'l_chest', cd < 13 ? 0.4 * (1 - cd / 13) ** 1.3 : 0); a.loop('heal', 'l_heal', me.healT >= 0 ? 0.35 : 0);
     let e = null, ed = 90; for (const q of this.cars.list) if (q.driver && !q.dead) { const d = Math.hypot(q.pos.x - c.x, q.pos.z - c.z); if (d < ed) { ed = d; e = q; } }
-    a.loop('car', 'l_engine', e ? 0.5 * (1 - ed / 90) : 0, e ? 0.75 + (Math.abs(e.sp) / 27) * 1.1 : 1); a.loop('tire', 'l_tire', e && e.drift > 0.5 && Math.abs(e.sp) > 8 ? 0.3 * (1 - ed / 90) : 0);
+    a.loop('car', 'l_engine', e ? 0.5 * (1 - ed / 90) : 0, e ? (e.boat ? 1 : 0.75) + (Math.abs(e.sp) / 27) * 1.1 + (e.boosting ? 0.35 : 0) : 1); a.loop('boost', 'l_storm', e && e.boosting ? 0.7 : 0, 1.9); a.loop('tire', 'l_tire', e && e.drift > 0.5 && Math.abs(e.sp) > 8 ? 0.3 * (1 - ed / 90) : 0);
     if (sd > -10 && Math.random() < 0.003) a.play('thunder', { x: c.x + 100, y: 100, z: c.z }, 0.8);
   }
 
@@ -614,7 +617,7 @@ export class Match {
       a.lod = (a.lod || 0) + dt;
       if (d > 90 && a.lod < 0.045 && a.drawn) { /* keep the last pose */ } else { a.look(a.lod); a.lod = 0; }
       const dive = a.body.w.dive;
-      if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(a.car.seat[0], a.car.seat[1] - 0.04, a.car.seat[2] + 0.02)).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); if (dive > 0.02) M4.multiply(R.makeTranslation(0, 0.9, 0)).multiply(R.makeRotationX(dive * 1.15)).multiply(R.makeTranslation(0, -0.9, 0)); M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); }
+      if (a.mode === 'car') { M4.copy(a.car.m).multiply(R.makeTranslation(a.car.seat[0], a.car.seat[1], a.car.seat[2])).multiply(R.makeRotationY(Math.PI)); a._sit = 1; } else { M4.makeRotationY(a.yaw + Math.PI); if (dive > 0.02) M4.multiply(R.makeTranslation(0, 0.9, 0)).multiply(R.makeRotationX(dive * 1.15)).multiply(R.makeTranslation(0, -0.9, 0)); M4.setPosition(a.pos.x + M4.elements[12], a.pos.y + M4.elements[13], a.pos.z + M4.elements[14]); }
       const mine = a === this.me && !this.over, hide = mine && (dist < 0.75 || this.camS.scope > 0.6);
       P.draw(a.body, a.outfit, M4, d * (this.camS.fov / 52), { flash: a.flash * 0.6, amb: this.indoor(a), visible: vis && !hide, shadow: shd });
       a.drawn = this.frame;
@@ -630,6 +633,7 @@ export class Match {
   indoor(a) { if ((a.inT = (a.inT || 0) - 1) < 0) { a.inT = 12; const i = Math.floor(a.pos.x / T), k = Math.floor(a.pos.z / T), l = Math.floor((a.pos.y + 0.5) / L); a.inA = this.pieces.get(FLOOR, i, k, l + 1) || this.pieces.get(ROOF, i, k, l + 1) ? 0.7 : 1; } a.inV = (a.inV ?? 1) + ((a.inA ?? 1) - (a.inV ?? 1)) * 0.1; return a.inV; }
 
   dispose() {
+    this.stunts?.dispose();
     const g = this.gfx;
     for (const sc of [g.scene, g.shadow, g.over]) { const l = [...sc.children]; for (const o of l) { sc.remove(o); o.geometry?.dispose?.(); } }
     // let go of this island's materials and textures, but keep the shared ones

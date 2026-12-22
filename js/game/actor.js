@@ -205,11 +205,12 @@ export class Actor {
     if (a) { a.t += dt; if (a.t > a.T) this.act = null; }
     const d = g ? WEAPONS[g.w] : null;
     s.mode = !this.alive ? 'dead' : this.mode === 'ground' ? (this.swim ? 'swim' : this.ground || this.climb || this.air < 0.12 ? 'ground' : 'air') : this.mode;
-    if (this.emote > 0 && this.alive) { s.mode = 'dance'; this.emote -= dt; }
+    if (this.emote > 0 && this.alive && this.mode === 'ground') { s.mode = 'dance'; this.emote -= dt; }
     s.vx = this.vel.x; s.vz = this.vel.z; s.yaw = this.yaw; s.pitch = this.pitch; s.crouch = this.crouched; s.aim = this.aiming; s.carry = !this.bot; s.ready = this.M.time - this.lastShot < (this.bot ? 1.6 : 0.7) || !!this.foe; s.sprint = this.sprinting; s.slide = this.slideT > 0;
     s.gun = info ? { fore: info.fore, mag: info.mag, stock: info.stock, one: d.model === 'pistol', shoulder: d.model === 'rocket' } : null;
     s.item = !g && !this.building && this.mode === 'ground' && !this.swim && (this.cur < 0 || this.item) ? 1 : 0;
     s.reload = this.reloadT >= 0 ? this.reloadT : -1; s.pump = d?.shell && this.pumpT < 1 ? this.pumpT : 0;
+    s.seat = this.car?.pose; s.steer = this.car?.steer || 0;
     s.act = null; s.upper = false;
     if (!this.alive) s.actT = this.deadT;
     else if (a) { s.act = a.n; s.actT = a.t * (a.s || 1); s.upper = a.upper; } else if (this.swing >= 0) { s.act = 'Sword_Attack'; s.actT = 0.12 + this.swing * 0.95; s.upper = true; } else if (this.healT >= 0) { s.act = 'Consume'; s.actT = 0.35 + Math.sin(this.healT * 9) * 0.2; s.upper = true; }

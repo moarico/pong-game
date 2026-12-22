@@ -55,7 +55,7 @@ export const WEAPONS = {
 export const SPAWN = { ar: 28, shotgun: 25, smg: 20, pistol: 12, lmg: 5, sniper: 7, rocket: 3 };
 export const ODDS = { floor: [44, 32, 17, 6, 1], chest: [16, 32, 32, 15, 5], supply: [0, 0, 0, 55, 45] };
 
-export const CAR = { max: 27, reverse: 9, accel: 11, brake: 24, turn: 1.9, hp: 800 };
+export const CAR = { max: 28, boost: 43, reverse: 10, accel: 14, boostAccel: 30, boostTime: 3.4, brake: 28, turn: 2.0, hp: 800, gravity: 15 };
 
 export const OUTFITS = [
   { id: 'rookie', name: 'Rookie', rarity: 0 }, { id: 'track', name: 'Trackstar', rarity: 0 }, { id: 'scout', name: 'Trail Scout', rarity: 1 }, { id: 'ops', name: 'Night Ops', rarity: 2 }, { id: 'nova', name: 'Nova', rarity: 2 },

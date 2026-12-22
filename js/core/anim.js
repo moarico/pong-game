@@ -42,6 +42,11 @@ class Rig {
       const n0 = [0, -m, 0];
       this.arm[s] = { u: I[`upperarm_${s}`], f: I[`lowerarm_${s}`], h: I[`hand_${s}`], a: Math.hypot(...add(E, S0, -1)), b: Math.hypot(...add(H, E, -1)), qu: inv0(add(E, S0, -1), n0, W(`upperarm_${s}`)), qf: inv0(add(H, E, -1), n0, W(`lowerarm_${s}`)), qh: inv0(add(F, H, -1), [0, -1, 0], W(`hand_${s}`)), palm: Math.hypot(...add(F, H, -1)) * 0.92 };
     }
+    // legs in the same form, so feet can be put on pedals and running boards
+    for (const s of ['l', 'r']) {
+      const S0 = P(`thigh_${s}`), E = P(`calf_${s}`), H = P(`foot_${s}`), F = P(`ball_${s}`), inv0 = (d, n, q) => qmul(qinv(basis(d, n)), q), n0 = [1, 0, 0];
+      this.arm[`leg_${s}`] = { u: I[`thigh_${s}`], f: I[`calf_${s}`], h: I[`foot_${s}`], a: Math.hypot(...add(E, S0, -1)), b: Math.hypot(...add(H, E, -1)), qu: inv0(add(E, S0, -1), n0, W(`thigh_${s}`)), qf: inv0(add(H, E, -1), n0, W(`calf_${s}`)), qh: inv0(add(F, H, -1), [0, 1, 0], W(`foot_${s}`)), kids: 2 };
+    }
     this.shoulder = P('upperarm_r');
     this.eye = P('Head');
   }
@@ -149,7 +154,7 @@ export class Body {
     const alive = s.mode !== 'dead' && s.mode !== 'dance', hy = alive ? this.hipYaw : 0, pitch = alive ? clamp(s.pitch, -1.2, 1.2) : 0, hold = w.hold, chest = hold * (0.18 + w.aim * 0.28) * (s.gun?.one ? 0.4 : 1), acts = alive && s.mode === 'ground' ? 1 : hold;
     const lean = -this.lean;
     if (hy) { const y = ax(0, 1, 0, hy); q.set(qmul(y, [q[0], q[1], q[2], q[3]]), 0); }
-    const tw = ax(0, 1, 0, -hy / 3 - chest / 3), bend = ax(1, 0, 0, (-pitch * 0.24 * acts + this.flinch * 0.12 - w.sprint * 0.02)), roll = ax(0, 0, 1, lean / 3);
+    const tw = ax(0, 1, 0, -hy / 3 - chest / 3), rec = s.mode === 'car' ? (s.seat?.rec ?? 0.15) / 3 : 0, bend = ax(1, 0, 0, -pitch * 0.24 * acts + this.flinch * 0.12 - w.sprint * 0.02 - rec), roll = ax(0, 0, 1, lean / 3);
     R.hook = (i) => {
       if (i === n.spine_01 || i === n.spine_02 || i === n.spine_03) { const a = qmul(qmul(bend, qmul(roll, tw)), [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]]); wq.set(a, i * 4); } else if (i === n.Head && alive) {
         const look = qmul(qmul(ax(1, 0, 0, -pitch * 0.75), ax(0, 0, 1, hold * w.aim * 0.10)), [R.wq[i * 4], R.wq[i * 4 + 1], R.wq[i * 4 + 2], R.wq[i * 4 + 3]]), a = [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]]; wq.set(slerp(a, look, s.act ? 0.35 : s.mode === 'car' ? 0.4 : 0.8), i * 4);
@@ -188,8 +193,15 @@ export class Body {
     } else if (w.glide > 0.05 && s.mode === 'glide') {
       for (const [k, x] of [['l', 0.30], ['r', -0.30]]) this.reach(k, [x, R.shoulder[1] + 0.52, 0.06], [0, 0.95, 0.3], [0, 0, 1], [x * 2, -0.4, -0.6], w.glide);
     } else if (w.sit > 0.5) {
-      const st = (s.steer || 0) * 0.7;
-      for (const [k, x] of [['l', 0.17], ['r', -0.17]]) this.reach(k, [Math.cos(st) * x, P(n.upperarm_l)[1] - 0.22 + Math.sin(st) * x, 0.42], [0, 0.35, 0.93], [-x * 5, -0.3, 0], [x * 5, -1, 0], 1);
+      // everything is measured from the hips, which rest exactly on the seat
+      const h = P(1), S = s.seat || { foot: [-0.2, 0.6], rec: 0.15, wheel: 0.5 }, st = -(s.steer || 0) * 0.7;
+      for (let i = 0; i < NB; i++) { wp[i * 3] -= h[0]; wp[i * 3 + 1] -= h[1]; wp[i * 3 + 2] -= h[2]; }
+      const bars = S.bars, X = bars || 0.17, wy = bars ? 0.16 : P(n.upperarm_l)[1] - 0.20;
+      for (const [k, m] of [['l', 1], ['r', -1]]) {
+        const x = m * X;
+        this.reach(k, bars ? [x, wy, S.wheel - st * m * 0.12] : [Math.cos(st) * x, wy + Math.sin(st) * x, S.wheel], bars ? [m * -0.35, -0.1, 0.93] : [0, 0.35, 0.93], bars ? [0, -1, -0.1] : [-x * 5, -0.3, 0], [m * 0.85, -1, 0], 1);
+        this.reach(`leg_${k}`, [m * (S.wide || 0.13), S.foot[0], S.foot[1] - (m < 0 && !S.wide ? 0.05 : 0)], [m * 0.1, S.wide ? -0.1 : 0.35, 0.93], [0, 0.95, S.wide ? 0 : -0.35], [m * (S.wide ? 0.7 : 0.12), 0.9, 0.5], 1);
+      }
     }
     if (s.item) { // pickaxe, medicine: carried in the right hand
       const a = R.arm.r, h = qmul(W(a.h), qinv(a.qh)), f = qrot(h, [1, 0, 0]), p = qrot(h, [0, 1, 0]), t = qrot(h, [0, 0, 1]), g = add(add(P(a.h), f, a.palm), p, 0.03);
@@ -210,7 +222,7 @@ export class Body {
     set(a.u, qmul(basis(up, nn), a.qu)); set(a.f, qmul(basis(lo, nn), a.qf)); wp.set(E, a.f * 3); wp.set(t, a.h * 3);
     const hq = qmul(basis(f, p), a.qh);
     set(a.h, k < 0.99 ? slerp(old, hq, k) : hq);
-    this.rig.fk(this.q, this.hip, wq, wp, a.h + 1, a.h + 16);
+    this.rig.fk(this.q, this.hip, wq, wp, a.h + 1, a.h + (a.kids || 16));
   }
 
   // writes the skinning matrices, already in world space

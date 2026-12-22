@@ -94,11 +94,11 @@ export class Player {
   drive(dt, a, x, z) {
     const M = this.M, inp = M.app.input, I = a.I, c = M.camS, car = a.car, pad = inp.block ? NONE : inp.pad;
     I.gas = inp.device === 'pad' ? (pad.RT ? 1 : 0) - (pad.LT ? 1 : 0) || (Math.abs(z) > 0.6 ? z : 0) : z;
-    I.turn = x; I.brake = (!inp.block && inp.keys.has('jump')) || !!pad.A; I.fire = I.aim = false;
+    I.turn = x; I.brake = (!inp.block && inp.keys.has('jump')) || !!pad.A; I.boost = (!inp.block && inp.keys.has('sprint')) || !!pad.B || !!pad.RB; I.hop = this.hit('crouch', 'LB'); I.fire = I.aim = false;
     if (this.hit('use', 'X')) { M.cars.exit(a); return; }
     if (this.hit('emote', 'R3')) M.app.audio.play('horn', car.pos, 0.6, 1.5);
     a.yaw = car.yaw;
-    if (this.idleLook > 0.9 && Math.abs(car.sp) > 3) { const w = car.sp < -2 ? car.yaw + Math.PI : car.yaw; c.yaw = wrapAngle(c.yaw + wrapAngle(w - c.yaw) * Math.min(1, dt * 2.6)); c.pitch += (-0.12 - c.pitch) * Math.min(1, dt * 1.6); }
+    if (this.idleLook > 0.7 && Math.abs(car.sp) > 3) { const w = car.sp < -2 ? car.yaw + Math.PI : car.yaw; c.yaw = wrapAngle(c.yaw + wrapAngle(w - c.yaw) * Math.min(1, dt * 2.6)); c.pitch += (-0.12 - c.pitch) * Math.min(1, dt * 1.6); }
   }
 
   // slows the stick near a target, follows its movement a little, and settles on it when aiming starts
