@@ -20,11 +20,11 @@ const PAINT = [[0.75, 0.10, 0.08], [0.07, 0.24, 0.62], [0.88, 0.60, 0.06], [0.82
 // where buildings stand: plan, west edge, north edge, turns (quarter), look
 const LAYOUT = {
   city: (p) => { const X = p.x - 75, Z = p.z - 65; return { b: [
-    ['office', X + 5, Z + 5, 0, 'cityG'], ['flats', X + 5, Z + 35, 1, 'city'], ['bank', X + 5, Z + 75, 0, 'cityB'], ['arcade', X + 5, Z + 105, 1, 'cityP'],
-    ['shop', X + 45, Z + 5, 0, 'shop'], ['flats', X + 45, Z + 35, 0, 'cityO'], ['office', X + 45, Z + 75, 0, 'cityT'], ['diner', X + 45, Z + 105, 0, 'diner'],
-    ['flats', X + 85, Z + 5, 0, 'cityB'], ['arcade', X + 85, Z + 35, 2, 'shopT'], ['parking', X + 80, Z + 75, 0, 'park'], ['flats', X + 85, Z + 105, 2, 'cityO'],
-    ['bank', X + 120, Z + 5, 1, 'cityO'], ['flats', X + 120, Z + 40, 0, 'cityG'], ['office', X + 120, Z + 75, 0, 'city'], ['shop', X + 120, Z + 105, 0, 'shopT']],
-    roads: [[X, Z + 60, X + 150, Z + 70, 'x'], [X + 31, Z, X + 40, Z + 130, 'z'], [X + 70, Z, X + 79, Z + 130, 'z'], [X + 107, Z, X + 116, Z + 130, 'z']], walk: [[X, Z, X + 150, Z + 130]] }; },
+    ['sky2', X + 5, Z + 5, 0, 'skyB'], ['flats', X + 5, Z + 35, 1, 'city'], ['bank', X + 5, Z + 75, 0, 'cityB'], ['arcade', X + 5, Z + 105, 1, 'cityP'],
+    ['shop', X + 45, Z + 5, 0, 'shop'], ['flats', X + 45, Z + 35, 0, 'cityO'], ['sky', X + 45, Z + 75, 0, 'skyA'], ['diner', X + 45, Z + 105, 0, 'diner'],
+    ['high', X + 85, Z + 5, 0, 'skyC'], ['parking', X + 80, Z + 75, 0, 'park'], ['flats', X + 85, Z + 105, 2, 'cityO'],
+    ['bank', X + 120, Z + 5, 1, 'cityO'], ['high', X + 120, Z + 40, 0, 'cityG'], ['sky2', X + 120, Z + 75, 0, 'skyA'], ['shop', X + 120, Z + 105, 0, 'shopT']],
+    roads: [[X, Z + 60, X + 150, Z + 70, 'x'], [X + 31, Z, X + 40, Z + 130, 'z'], [X + 70, Z, X + 79, Z + 130, 'z'], [X + 107, Z, X + 116, Z + 130, 'z']], walk: [[X, Z, X + 150, Z + 130]], plaza: [X + 93, Z + 43], greens: [[X + 80.5, Z + 27, X + 105.5, Z + 58.5], [X + 1, Z + 22, X + 29.5, Z + 33], [X + 1, Z + 52, X + 29.5, Z + 58.5], [X + 41.5, Z + 48, X + 68.5, Z + 58.5], [X + 41.5, Z + 92, X + 68.5, Z + 103.5], [X + 80.5, Z + 92, X + 105.5, Z + 103], [X + 117.5, Z + 27, X + 149, Z + 38.5], [X + 117.5, Z + 53, X + 149, Z + 58.5], [X + 117.5, Z + 92, X + 149, Z + 103.5], [X + 1, Z + 92, X + 29.5, Z + 103.5]] }; },
   suburb: (p) => { const X = p.x - 75, Z = p.z - 60; return { b: [
     ['house', X + 5, Z + 15, 0, 'blue'], ['garage', X + 35, Z + 20, 0, 'yellow'], ['bungalow', X + 70, Z + 15, 0, 'pink'], ['modern', X + 95, Z + 20, 0, 'modern'], ['twostory', X + 130, Z + 15, 0, 'green'],
     ['twostory', X + 5, Z + 85, 2, 'brick'], ['bungalow', X + 32, Z + 85, 2, 'white'], ['house', X + 60, Z + 85, 2, 'tealB'], ['garage', X + 92, Z + 85, 2, 'blue'], ['house', X + 130, Z + 85, 2, 'yellow']],
@@ -34,7 +34,7 @@ const LAYOUT = {
   harbor: (p) => { const X = p.x - 65, Z = p.z - 65; return { b: [['warehouse', X + 10, Z + 10, 0, 'metal'], ['warehouse', X + 10, Z + 85, 0, 'rust'], ['boathouse', X + 95, Z + 15, 0, 'tealB'], ['shop', X + 45, Z + 85, 2, 'shopT'], ['twostory', X + 95, Z + 85, 0, 'brick'], ['office', X + 95, Z + 45, 1, 'cityG']], roads: [[X, Z + 55, X + 90, Z + 64, 'x'], [X + 36, Z, X + 44, Z + 55, 'z'], [X + 36, Z + 64, X + 44, Z + 130, 'z']], cargo: [[X + 48, Z + 8, X + 85, Z + 50]] }; },
   camp: (p) => { const X = p.x - 60, Z = p.z - 50; return { b: [['lodge', X + 45, Z + 5, 0, 'log'], ['cabin', X + 5, Z + 15, 1, 'logRed'], ['cabin', X + 5, Z + 45, 1, 'log'], ['cabin', X + 5, Z + 75, 1, 'logRed'], ['cabin', X + 90, Z + 40, 3, 'log'], ['cabin', X + 90, Z + 70, 3, 'logRed'], ['tower', X + 105, Z + 5, 0, 'tower']], roads: [], dirt: [[X + 55, Z + 22, X + 61, Z + 100], [X + 16, Z + 50, X + 90, Z + 55]], camp: [X + 50, Z + 70] }; },
   castle: (p) => { const X = p.x - 50, Z = p.z - 45; return { b: [['keep', X + 40, Z + 10, 0, 'castle'], ['tower', X + 5, Z + 5, 0, 'castle'], ['tower', X + 85, Z + 5, 0, 'castle'], ['tower', X + 5, Z + 75, 0, 'castle'], ['tower', X + 85, Z + 75, 0, 'castle'], ['cabin', X + 15, Z + 45, 1, 'castle'], ['hut', X + 70, Z + 50, 0, 'castle']], roads: [], dirt: [[X + 47, Z + 26, X + 53, Z + 90]], wall: [X + 5, Z + 5, X + 95, Z + 85] }; },
-  cove: (p) => { const X = p.x - 75, Z = p.z - 35; return { b: [['hut', X + 5, Z + 10, 0, 'hut'], ['hut', X + 25, Z + 10, 0, 'hut2'], ['bungalow', X + 50, Z + 5, 0, 'tealB'], ['diner', X + 75, Z + 10, 0, 'diner'], ['hut', X + 110, Z + 10, 0, 'hut'], ['bungalow', X + 130, Z + 5, 0, 'pink'], ['tower', X + 60, Z + 50, 0, 'hut2']], roads: [], sand: 1, beach: [X, Z + 28, X + 150, Z + 68] }; },
+  cove: (p) => { const X = p.x - 75, Z = p.z - 35; return { b: [['hut', X + 5, Z + 10, 0, 'hut'], ['hut', X + 25, Z + 10, 0, 'hut2'], ['bungalow', X + 50, Z + 5, 0, 'tealB'], ['diner', X + 75, Z + 10, 0, 'diner'], ['hut', X + 110, Z + 10, 0, 'hut'], ['bungalow', X + 130, Z + 5, 0, 'pink']], roads: [], sand: 1, walk: [[X + 3, Z + 27, X + 150, Z + 36.5], [X + 46, Z + 36.5, X + 76, Z + 58], [X + 85, Z + 36.5, X + 112, Z + 64]], fair: 1, beach: [X + 118, Z + 40, X + 150, Z + 68] }; },
   lodge: (p) => { const X = p.x - 45, Z = p.z - 40; return { b: [['lodge', X + 30, Z + 20, 0, 'logRed'], ['cabin', X + 5, Z + 10, 1, 'log'], ['cabin', X + 70, Z + 50, 3, 'log'], ['warehouse', X + 10, Z + 55, 0, 'metal']], roads: [], dirt: [] }; },
   gas: (p) => { const X = p.x - 40, Z = p.z - 35; return { b: [['gas', X + 10, Z + 5, 0, 'shop'], ['diner', X + 50, Z + 10, 0, 'diner'], ['garage', X + 50, Z + 45, 2, 'white']], roads: [[X, Z + 32, X + 80, Z + 41, 'x'], [X + 36, Z + 41, X + 45, Z + 70, 'z']], pumps: [X + 10, Z + 18] }; },
   yard: (p) => { const X = p.x - 60, Z = p.z - 55; return { b: [['factory', X + 10, Z + 10, 0, 'rust'], ['warehouse', X + 60, Z + 10, 0, 'metal'], ['office', X + 90, Z + 40, 1, 'city'], ['cabin', X + 10, Z + 80, 0, 'metal'], ['tower', X + 45, Z + 45, 0, 'metal']], roads: [[X, Z + 50, X + 120, Z + 58, 'x']], cargo: [[X + 30, Z + 65, X + 110, Z + 105]], junk: 1 }; },
@@ -69,6 +69,8 @@ export class Towns {
       const l = LAYOUT[p.id] && p.name ? LAYOUT[p.id](p) : null;
       if (l) { lay.push([p, l]); for (const b of l.b) this.jobs.push([...b, p]); } else { const s = SPOT[p.id]; if (!s) continue; const P = parse(PLANS[s[0]].f[0]); this.jobs.push([s[0], Math.round((p.x - P.W * 2.5) / 5) * 5, Math.round((p.z - P.D * 2.5) / 5) * 5, 0, p.look || s[1], p]); }
     }
+    // lawns are cut out of the paving
+    for (const [, l] of lay) if (l.greens) { let R = l.walk; for (const g of l.greens) R = R.flatMap(([a, b, c, d]) => { const x0 = Math.max(a, g[0]), z0 = Math.max(b, g[1]), x1 = Math.min(c, g[2]), z1 = Math.min(d, g[3]); if (x0 >= x1 || z0 >= z1) return [[a, b, c, d]]; return [[a, b, c, z0], [a, z1, c, d], [a, z0, x0, z1], [x1, z0, c, z1]].filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01); }); l.walk0 = l.walk; l.walk = R; }
     this.ground();
   }
 
@@ -82,7 +84,7 @@ export class Towns {
       this.avoid.push({ x0: r.x0 - 1, z0: r.z0 - 1, x1: r.x1 + 1, z1: r.z1 + 1 });
     }
     for (const [p, l] of this.layouts) {
-      for (const r of l.walk || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [168, 162, 154], soft: 3, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y - 0.045, kind: 'walk' }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
+      for (const r of l.walk || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [168, 162, 154], soft: l.greens || l.fair ? 0.4 : 3, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y - 0.045, kind: 'walk' }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
       if (l.pumps) { const [px, pz] = l.pumps, r = [px - 5, pz - 4, px + 25, pz + 17]; this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [120, 116, 110], soft: 2, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y - 0.045, kind: 'walk', c: [0.42, 0.41, 0.39] }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
       for (const r of l.roads || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [168, 140, 100], soft: 1.5, grass: 0 }); this.paves.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], y: p.y, kind: 'road', dir: r[4] }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
       for (const r of l.dirt || []) { this.marks.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], c: [178, 138, 88], soft: 1.6, rough: 0.8, grass: 0, dirt: 1, a: 0.9 }); this.avoid.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3] }); }
@@ -115,7 +117,7 @@ export class Towns {
     const edgeZ = (c, r) => { const [i, k] = cell(c, r); return turn === 0 ? [WZ, i, k] : turn === 1 ? [WX, i + 1, k] : turn === 2 ? [WZ, i, k + 1] : [WX, i, k]; }; // north side of plan cell (c, r)
     const edgeX = (c, r) => { const [i, k] = cell(c, r); return turn === 0 ? [WX, i, k] : turn === 1 ? [WZ, i, k] : turn === 2 ? [WX, i + 1, k] : [WZ, i, k + 1]; }; // west side
     const mk = (o) => this.pieces.add({ mat: st.mat, hp: st.mat === 'wood' ? 200 : st.mat === 'stone' ? 300 : 400, bld, ...o });
-    const rooms = [], home = P.roof === 'gable' && (st.mat === 'wood' || look === 'brick') && !/barn|tower/.test(name) || name === 'modern', city = /office|flats|bank|arcade|shop|diner|gas|parking/.test(name), plainIn = !/log|barn|metal|rust|castle|tower|park|hut/i.test(look), hue = this.buildings.length, chAt = new Map(), paper = {}, named = new Set();
+    const rooms = [], home = P.roof === 'gable' && (st.mat === 'wood' || look === 'brick') && !/barn|tower/.test(name) || name === 'modern', city = /office|flats|bank|arcade|shop|diner|gas|parking|sky|high/.test(name), plainIn = !/log|barn|metal|rust|castle|tower|park|hut/i.test(look), hue = this.buildings.length, chAt = new Map(), paper = {}, named = new Set();
     let escape = null;
     floors.forEach((F, f) => { for (let r = 0; r < F.D; r++) for (let c = 0; c < F.W; c++) { const [i, k] = cell(c, r); chAt.set(`${i},${k},${f}`, F.at(c * 2 + 1, r * 2 + 1)); } });
     const inLook = (i, k, f) => { const ch = chAt.get(`${i},${k},${f}`), L0 = (plainIn || ch === 't') && PAPER[ch]; return L0 ? (paper[ch] ||= L0[(hue * 7 + ch.charCodeAt(0)) % L0.length]) : null; };
@@ -170,10 +172,12 @@ export class Towns {
     bld.finish(parts, X + 7, base * L, Z + 7);
     bld.box = { x0: X, z0: Z, x1: X + (turn % 2 ? D : W) * T, z1: Z + (turn % 2 ? W : D) * T, y: base * L };
     this.buildings.push(bld);
+    if (P.sky) (this.towers ||= []).push({ ...bld.box, y0: base * L, y1: topL * L });
     // furniture and loot spots
     const zone = this.zone(bld.center.x, bld.center.y, bld.center.z, bld.radius, true);
     const spots = [];
-    for (const R of rooms) if (!R.stair && R.ch !== '_') this.furnish(R, zone, spots);
+    const tiers = P.sky && Array.from({ length: Math.ceil(floors.length / 2) }, (_, q) => this.zone(bld.center.x, (base + q * 2 + 1) * L, bld.center.z, 14, true));
+    for (const R of rooms) if (!R.stair && R.ch !== '_') this.furnish(R, tiers ? tiers[R.f >> 1] : zone, spots);
     if (P.roof === 'flat' || P.roof === 'none') {
       const tops = rooms.filter((R) => R.f === floors.length - 1 && !R.stair && R.ch !== '_');
       for (const R of tops) if (P.roof === 'flat' && rng() < 0.3) this.prop(zone, rng.pick(['acunit', 'acunit', 'solar', 'crate', 'boxes']), R.i * T + 2.5, topL * L + 0.08, R.k * T + 2.5, rng.int(0, 3) * Math.PI / 2, { out: 1 });
@@ -317,16 +321,21 @@ export class Towns {
       this.trees.push([rng.pick(['oakA', 'oakB', 'oakC']), x0 + 1, back + s * 8, 0.9], [rng.pick(['oakA', 'oakB']), x1 - 2, front - s * 6, 0.8], ['bush', x0 + 1.5, front - s * 1.2, 0.9], ['bush', x1 - 3, front - s * 1.2, 0.9]);
       for (let x = b[1] + 1; x < b[1] + w * T; x += 1.7) if (rng() < 0.5) this.trees.push([rng.pick(['flowerA', 'flowerB', 'plant']), x, front - s * 0.8, 1.2]);
     }
-    if (l.walk) for (const b of l.b) { const [w, d] = this.size(b); if (rng() < 0.6) { const x = b[1] + w * T / 2 + rng.range(-3, 3), z = b[2] - 1.6; put(rng.pick(['dumpster', 'crate', 'boxes', 'pallet']), x, z, Math.PI); put('trashbag', x + 1.8, z - 0.2, rng() * 6); } void d; }
-    if (l.walk) { // squares between the towers: planters, seating, stalls
-      const [x0, z0, x1, z1] = l.walk[0], road = (x, z) => l.roads.some((q) => x > q[0] - 1.5 && x < q[2] + 1.5 && z > q[1] - 1.5 && z < q[3] + 1.5);
+    if (l.walk && !l.fair) for (const b of l.b) { const [w, d] = this.size(b); if (rng() < 0.6) { const x = b[1] + w * T / 2 + rng.range(-3, 3), z = b[2] - 1.6; put(rng.pick(['dumpster', 'crate', 'boxes', 'pallet']), x, z, Math.PI); put('trashbag', x + 1.8, z - 0.2, rng() * 6); } void d; }
+    if (l.walk && !l.fair) { // squares between the towers: planters, seating, stalls
+      const [x0, z0, x1, z1] = (l.walk0 || l.walk)[0], lawn = (x, z) => (l.greens || []).some((g) => x > g[0] - 1 && x < g[2] + 1 && z > g[1] - 1 && z < g[3] + 1), road = (x, z) => l.roads.some((q) => x > q[0] - 1.5 && x < q[2] + 1.5 && z > q[1] - 1.5 && z < q[3] + 1.5);
       for (let x = x0 + 4; x < x1; x += 6.5) for (let z = z0 + 4; z < z1; z += 6.5) {
-        if (road(x, z) || !free(x, z, 2)) continue;
+        if (road(x, z) || lawn(x, z) || !free(x, z, 2)) continue;
         const t = rng();
         if (t < 0.32) this.trees.push([rng.pick(['oakA', 'oakB', 'bush', 'palm']), x, z, 0.8]);
         else if (t < 0.45) { put('picnic', x, z, rng.int(0, 1) * Q); put('umbrella', x + 2, z + 1.4); } else if (t < 0.56) put('bench', x, z, rng.int(0, 3) * Q); else if (t < 0.64) { put('jersey', x, z, rng.int(0, 1) * Q); put('cone', x + 1.6, z + 0.6); } else if (t < 0.7) put('vending', x, z, rng.int(0, 3) * Q); else if (t < 0.76) put('generator', x, z, rng.int(0, 3) * Q); else if (t < 0.82) put('crate', x, z); else if (t < 0.87) put('bigsign', x, z, rng.int(0, 3) * Q);
       }
     }
+    for (const g of l.greens || []) { // city parks: hedges round the edge, trees, benches
+      const [x0, z0, x1, z1] = g, w = x1 - x0, d = z1 - z0, big = d > 20;
+      if (big) { const [px, pz] = l.plaza; this.fountain = { x: px, z: pz, y }; for (const [a, b] of [[-9.5, -11], [9.5, -11], [-9.5, 11], [9.5, 11], [-10, 0], [10, 0]]) this.trees.push(['oakB', px + a, pz + b, 0.9]); for (let q = 0; q < 6; q++) { const a = q * 1.047 + 0.52; put('bench', px + Math.cos(a) * 7.2, pz + Math.sin(a) * 7.2, -a - Q); } this.floorLoot.push({ x: px + 5, y, z: pz }, { x: px - 5, y, z: pz - 3 }); continue; }
+      for (let x = x0 + 3; x < x1 - 2; x += 6.2) { this.trees.push([rng.pick(['oakA', 'oakB', 'oakC']), x + rng.range(-1, 1), z0 + d / 2 + rng.range(-1, 1) * (d / 2 - 3), 0.62 + rng() * 0.25]); if (rng() < 0.7) this.trees.push(['bush', x + 3, z0 + d / 2 + rng.range(-1, 1) * (d / 2 - 1.5), 0.8]); if (rng() < 0.4) put(rng.pick(['bench', 'picnic', 'planter']), x + 3, z0 + d / 2, 0); }
+      if (rng() < 0.6) this.floorLoot.push({ x: x0 + w / 2, y, z: z0 + d / 2 }); }
     for (const c of l.cargo || []) for (let x = c[0] + 3; x < c[2] - 3; x += 7.5) for (let z = c[1] + 4; z < c[3] - 3; z += 8.5) {
       const t = rng();
       if (t < 0.55) { const r = rng() < 0.2 ? Q : 0, q = put('container', x, z, r); if (q && rng() < 0.4) { const u = this.prop(z40(x, z), 'container', x, q.y + 2.6, z, r, { a: rng.pick(TINTS), b: rng.pick(TINTS) }); if (rng() < 0.4) this.chests.push({ x, y: u.y + 2.62, z, rot: 0 }); } } else if (t < 0.85) { put(l.junk ? rng.pick(['tires', 'barrel', 'tires', 'generator', 'crate']) : 'crate', x, z, rng() * 6); put(rng.pick(['barrel', 'pallet', 'tires', 'cone', 'generator']), x + 2.4, z + 1.8, rng() * 6); } else if (rng() < 0.5) this.floorLoot.push({ x, y, z });
@@ -343,7 +352,7 @@ export class Towns {
     }
     if (l.fields) { for (const f of l.fields) for (let x = f[0] + 4; x < f[2]; x += 9) for (let z = f[1] + 5; z < f[3]; z += 12) if (rng() < 0.5) put('haybale', x, z, rng() * 6); const f = l.fields[0]; for (let x = f[0]; x < f[2]; x += 2.6) { put('ranch', x + 1.3, f[1] - 1, 0); put('ranch', x + 1.3, f[3] + 1, 0); } this.carSpots.push({ x: p.x - 10, z: p.z - 20, yaw: 0 }); for (const n of ['trough', 'haysquare', 'logpile', 'barrel', 'generator']) put(n, p.x - 34 + rng.range(-8, 8), p.z - 8 + rng.range(-6, 6), rng() * 6); }
     if (l.camp) { const [x, z] = l.camp; put('campfire', x, z); for (let q = 0; q < 6; q++) { const a = q * 1.047 + 0.3; put(q % 2 ? 'stump' : 'bench', x + Math.cos(a) * 3, z + Math.sin(a) * 3, -a - Q); put('tent', x + Math.cos(a) * 12, z + Math.sin(a) * 11, -a - Q); } for (const n of ['logpile', 'logpile', 'picnic', 'picnic', 'crate', 'barrel']) put(n, x + rng.range(-20, 25), z + rng.range(-22, 14), rng.int(0, 3) * Q); this.floorLoot.push({ x: x + 4, y, z: z + 4 }, { x: x - 7, y, z }); }
-    if (l.beach) { const [x0, z0, x1, z1] = l.beach; for (let q = 0; q < 16; q++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); put('umbrella', x, z); put('lounger', x + 1.3, z + 0.4, Math.PI); put('lounger', x - 1.3, z + 0.4, Math.PI); } put('boat', x0 + 20, z1 + 8, 0.4); put('boat', x0 + 90, z1 + 10, -0.5); put('grill', x0 + 70, z0 + 4); this.floorLoot.push({ x: x0 + 40, y, z: z0 + 12 }, { x: x0 + 110, y, z: z0 + 14 }); }
+    if (l.beach) { const [x0, z0, x1, z1] = l.beach; for (let q = 0; q < 8; q++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); put('umbrella', x, z); put('lounger', x + 1.3, z + 0.4, Math.PI); put('lounger', x - 1.3, z + 0.4, Math.PI); } put('grill', x0 + 6, z0 + 4); this.floorLoot.push({ x: x0 - 30, y, z: z0 - 6 }, { x: x0 + 10, y, z: z0 + 14 }); }
     if (l.wall) this.rampart(p, l.wall);
     if (p.id === 'lodge' || p.id === 'harbor' || p.id === 'castle') for (let q = 0; q < 12; q++) put(rng.pick(['crate', 'barrel', 'logpile', 'pallet', 'boxes', 'bench']), p.x + rng.range(-p.hx, p.hx), p.z + rng.range(-p.hz, p.hz), rng.int(0, 3) * Q);
     if (p.id === 'lodge' || p.id === 'harbor' || p.id === 'yard') this.carSpots.push({ x: p.x - 20, z: p.z + 2, yaw: 1 });

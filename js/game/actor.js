@@ -159,6 +159,12 @@ export class Actor {
       }
     }
     if (swim) { const t = -1.32; v.y += ((t - p.y) * 9 - v.y * 5) * dt; if (I.jump && p.y > -1.6) { v.y = 6.4; } } else v.y -= P.gravity * dt;
+    // launch pads throw you high, then the parachute opens; from any great height a second jump opens it too
+    if (!this.bot && !swim) {
+      const L = this.ground && v.y <= 0.1 && this.M.marksL.launch(this);
+      if (L) { v.y = 41; v.x *= 1.3; v.z *= 1.3; this.ground = false; this.flung = true; this.slideT = 0; this.sound('whoosh', 1, 0.8); this.sound('boost', 0.6); this.M.fx.burst({ x: L.x, y: L.y + 0.4, z: L.z }, 26, { v: 9, life: 0.7, size: 0.12, sh: 0, c: [0.5, 2.6, 4.5], g: 0, drag: 2 }); }
+      if (!this.ground && !L && (this.flung ? v.y < 5 : I.jump && this.air > 0.3 && v.y < 2) && p.y - W.groundAt(p.x, p.z, p.y + 0.5, 0.3) > 10) { this.mode = 'glide'; this.folded = false; this.flung = false; this.sound('glider', 0.7); return; }
+    }
     if (I.jump && this.ground && !swim) { v.y = DOWNV; this.ground = false; this.slideT = 0; this.sound('jump', 0.25); if (this.healT >= 0 && !this.bot) this.healT = -1; }
     this.height = I.crouch || this.slideT > 0 ? P.crouch : P.height;
     const vy = v.y, r = W.moveBody(this, v.x * dt, v.y * dt, v.z * dt, this.ground && v.y <= 0, this.M.ignoreCar);
@@ -174,7 +180,7 @@ export class Actor {
         if (-vy > P.hurtSpeed && !swim && under > -1) this.M.hurt(this, Math.round((-vy - P.hurtSpeed) * P.hurtPer), { fall: true });
         this.body.land = Math.min(1, -vy / 20);
       }
-      this.ground = true; this.air = 0; v.y = Math.max(v.y, -2);
+      this.ground = true; this.air = 0; this.flung = false; v.y = Math.max(v.y, -2);
     } else { this.ground = false; this.air += dt; }
     const s = Math.hypot(v.x, v.z);
     if (this.ground && s > 1.5 && this.slideT <= 0) {

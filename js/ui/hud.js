@@ -2,7 +2,7 @@
 import { WEAPONS, HEALS, AMMO, RARITY, MATS, BUILD, MAP } from '../config.js';
 import { itemIcon, gunIcon, propIcon } from './icons.js';
 import { itemName, itemTier } from '../game/loot.js';
-import { PLACES, ROADS, BRIDGES } from '../world/island.js';
+import { PLACES, ROADS, BRIDGES, RIFT } from '../world/island.js';
 import { clamp, wrapAngle, angleTo } from '../core/util.js';
 
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -103,7 +103,7 @@ export class Hud {
     if (S.next.r > 0) { x.strokeStyle = '#fff'; x.beginPath(); x.arc(X(S.next.x), Z(S.next.z), Math.max(2, S.next.r * k), 0, 7); x.stroke(); if (S.outsideNext(me.pos.x, me.pos.z) || Math.hypot(me.pos.x - S.next.x, me.pos.z - S.next.z) > S.next.r) { const d = Math.hypot(me.pos.x - S.next.x, me.pos.z - S.next.z), t = (d - S.next.r) / d; x.setLineDash([5 * u, 5 * u]); x.lineWidth = 1.6 * u; x.beginPath(); x.moveTo(X(me.pos.x), Z(me.pos.z)); x.lineTo(X(me.pos.x + (S.next.x - me.pos.x) * t), Z(me.pos.z + (S.next.z - me.pos.z) * t)); x.stroke(); x.setLineDash([]); } }
     const B = M.bus;
     if (B.d < B.len) { x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 2.4 * u; x.setLineDash([10, 7]); x.beginPath(); x.moveTo(X(B.x0 + B.dx * B.d), Z(B.z0 + B.dz * B.d)); x.lineTo(X(B.x0 + B.dx * B.len), Z(B.z0 + B.dz * B.len)); x.stroke(); x.setLineDash([]); x.fillStyle = '#ffd83a'; x.beginPath(); x.arc(X(B.x0 + B.dx * B.d), Z(B.z0 + B.dz * B.d), 6 * u, 0, 7); x.fill(); }
-    if (big) { x.textAlign = 'center'; x.lineJoin = 'round'; for (const p of PLACES) { x.font = `${Math.round(w / 40)}px "Luckiest Guy", Impact, sans-serif`; x.lineWidth = w / 170; x.strokeStyle = 'rgba(10,20,50,.85)'; x.strokeText(p.name, X(p.x), Z(p.z)); x.fillStyle = '#fff'; x.fillText(p.name, X(p.x), Z(p.z)); } }
+    if (big) { x.textAlign = 'center'; x.lineJoin = 'round'; for (const p of [...PLACES, { name: 'The Rift', s: 1, ...RIFT }, { name: 'Blossom Falls', s: 1, x: -78, z: -92 }, { name: 'Cloudbreak Peak', s: 1, x: 208, z: -236 }, { name: 'Lighthouse', s: 1, x: 172, z: 240 }]) { x.font = `${Math.round(w / (p.s ? 56 : 40))}px "Luckiest Guy", Impact, sans-serif`; x.lineWidth = w / 170; x.strokeStyle = 'rgba(10,20,50,.85)'; x.strokeText(p.name, X(p.x), Z(p.z)); x.fillStyle = p.s ? '#bfe9ff' : '#fff'; x.fillText(p.name, X(p.x), Z(p.z)); } }
     for (const o of M.loot.drops) if (!o.opened) { x.fillStyle = '#38a8ff'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.rect(X(o.x) - 5 * u, Z(o.z) - 5 * u, 10 * u, 10 * u); x.fill(); x.stroke(); }
     for (const b of M.bosses || []) if (b.alive) { const X0 = X(b.brain.home.x), Z0 = Z(b.brain.home.z), r = 8 * u; x.fillStyle = '#d92a3a'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(X0, Z0, r, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(X0 - r * 0.6, Z0 + r * 0.4); x.lineTo(X0 - r * 0.65, Z0 - r * 0.4); x.lineTo(X0 - r * 0.28, Z0); x.lineTo(X0, Z0 - r * 0.55); x.lineTo(X0 + r * 0.28, Z0); x.lineTo(X0 + r * 0.65, Z0 - r * 0.4); x.lineTo(X0 + r * 0.6, Z0 + r * 0.4); x.fill(); }
     if (this.pin) { x.fillStyle = '#ff4fa0'; x.strokeStyle = '#fff'; x.lineWidth = 2; const a = X(this.pin.x), b = Z(this.pin.z); x.beginPath(); x.moveTo(a, b); x.lineTo(a - 7 * u, b - 13 * u); x.arc(a, b - 14 * u, 7 * u, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); }
@@ -143,7 +143,7 @@ export class Hud {
     // progress ring for healing and reloading
     const pr = me.healT >= 0 ? me.healT : me.reloadT >= 0 ? me.reloadT : -1;
     E.ring.hidden = pr < 0;
-    if (pr >= 0) { E.rg.style.strokeDashoffset = 264 * (1 - pr); const T = me.healT >= 0 ? HEALS[me.item.id].time : d ? d.reload : 1; E.ring.lastElementChild.textContent = ((1 - pr) * T).toFixed(1); }
+    if (pr >= 0) { E.rg.style.strokeDashoffset = 264 * (1 - pr); const T = me.healT >= 0 && HEALS[me.item?.id] ? HEALS[me.item.id].time : d ? d.reload : 1; E.ring.lastElementChild.textContent = ((1 - pr) * T).toFixed(1); }
     // what can be used
     const n = M.player.near, P = this.app.input;
     const us = !me.alive ? '' : me.mode === 'bus' ? (M.doors ? `${this.key('Space', 'A')} Jump` : '') : me.mode === 'dive' ? `${this.key('Space', 'A')} Open parachute` : me.mode === 'glide' ? `${this.key('Space', 'A')} Cut parachute` : me.mode === 'car' ? `${this.key('E', 'X')} Get out` : n ? n.item ? `${this.key('E', 'X')}<img alt="" src="${itemIcon(n.item.it)}"><span style="color:${RARITY[itemTier(n.item.it)].color}">${itemName(n.item.it)}<small>${RARITY[itemTier(n.item.it)].name}${n.item.it.n > 1 ? ` ×${n.item.it.n}` : ''}${n.item.it.kind === 'gun' && !me.slots.includes(null) ? ' · swaps held item' : ''}</small></span>` : n.box ? `${this.key('E', 'X')} Open ${n.box.kind === 'chest' ? 'chest' : n.box.kind === 'supply' ? 'supply drop' : 'ammo box'}` : `${this.key('E', 'X')} ${n.car.boat ? `Ride ${n.car.name}` : 'Drive'}` : '';

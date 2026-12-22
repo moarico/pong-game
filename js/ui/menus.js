@@ -6,7 +6,7 @@ import { esc } from './hud.js';
 import * as THREE from 'three';
 
 const lin = (h) => new THREE.Color(h).toArray();
-const KEYS = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Jump, open or fold glider', 'Space', 'A'], ['Sprint', 'Shift', 'L3'], ['Crouch, slide while sprinting', 'Ctrl or C', 'R3'], ['Fire, place piece', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Use, open, drive', 'E', 'X'], ['Boost in a car or boat', 'Shift', 'B or RB'], ['Handbrake and drift', 'Space', 'A'], ['Hop the car', 'Ctrl or C', 'LB'], ['Reload', 'R', 'X'], ['Pickaxe', 'F', 'Y'], ['Switch items', '1 to 5, wheel', 'LB and RB'], ['Bag', 'Tab', 'D-pad up'], ['Map', 'M', 'View'], ['Build on or off', 'B', 'B'], ['Wall, floor, ramp, roof', 'Q X V Z', 'RT RB LT LB'], ['Change material', 'Right click', 'X while building'], ['Edit a wall you built', 'G', 'D-pad right'], ['Drop item', 'T', 'X in the bag'], ['Dance', 'H', 'D-pad down'], ['Pause', 'Esc', 'Menu']];
+const KEYS = [['Move', 'W A S D', 'Left stick'], ['Look', 'Mouse', 'Right stick'], ['Jump, open or cut parachute', 'Space', 'A'], ['Sprint', 'Shift', 'L3'], ['Crouch, slide while sprinting', 'Ctrl or C', 'R3'], ['Fire, place piece', 'Left click', 'RT'], ['Aim', 'Right click', 'LT'], ['Use, open, drive', 'E', 'X'], ['Boost in a car or boat', 'Shift', 'B or RB'], ['Handbrake and drift', 'Space', 'A'], ['Hop the car', 'Ctrl or C', 'LB'], ['Reload', 'R', 'X'], ['Pickaxe', 'F', 'Y'], ['Switch items', '1 to 5, wheel', 'LB and RB'], ['Bag', 'Tab', 'D-pad up'], ['Map', 'M', 'View'], ['Build on or off', 'B', 'B'], ['Wall, floor, ramp, roof', 'Q X V Z', 'RT RB LT LB'], ['Change material', 'Right click', 'X while building'], ['Edit a wall you built', 'G', 'D-pad right'], ['Drop item', 'T', 'X in the bag'], ['Dance', 'H', 'D-pad down'], ['Pause', 'Esc', 'Menu']];
 
 export class Menus {
   constructor(app, root) {
@@ -44,7 +44,7 @@ export class Menus {
 
   locker() {
     const s = this.app.settings, T = this.tab, L = T === 'outfit' ? SKINS.map((o) => [o.id, o.name, o.rarity, `assets/ui/${o.id}.webp`]) : T === 'pick' ? PICKS.map((o) => [o.id, o.name, o.rarity, propIcon('pickaxe', [...lin(o.a), 1], [...lin(o.b), 1])]) : GLIDERS.map((o) => [o.id, o.name, o.rarity, propIcon('glider', [...lin(o.a), 1], [...lin(o.b), 1])]);
-    return `${this.bar('locker')}<section class="lock"><div class="seg">${[['outfit', 'Outfits'], ['pick', 'Pickaxes'], ['glider', 'Gliders']].map(([k, t]) => `<button id="t-${k}" class="${T === k ? 'on' : ''}" data-do="tab" data-v="${k}">${t}</button>`).join('')}</div>
+    return `${this.bar('locker')}<section class="lock"><div class="seg">${[['outfit', 'Outfits'], ['pick', 'Pickaxes'], ['glider', 'Parachutes']].map(([k, t]) => `<button id="t-${k}" class="${T === k ? 'on' : ''}" data-do="tab" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="grid">${L.map(([id, n, r, im]) => `<button id="i-${id}" class="card${String(s[T]) === String(id) ? ' on' : ''}" style="--c:${RARITY[r].color}" data-do="wear" data-v="${id}"><img alt="" src="${im}"><span>${n}</span></button>`).join('')}</div></section>`;
   }
 

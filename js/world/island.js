@@ -5,22 +5,30 @@ import { MAP, LVL } from '../config.js';
 export const N = MAP.size / MAP.step; // cells per side
 const S = MAP.step, H = MAP.half, V = N + 1;
 
+// ---------- regions: each corner of the island has its own ground and trees ----------
+const bell = (x, z, cx, cz, r0, r1) => 1 - smoothstep(r0, r1, Math.hypot(x - cx, z - cz));
+export const RIFT = { x: -98, z: 136, r: 27 }, FALLS = { x: -46, z: -118, r: 33 };
+export const coldAt = (x, z) => Math.max(bell(x, z, 205, -236, 92, 118), bell(x, z, 10, -238, 66, 100));
+export function regionAt(x, z) {
+  return { cold: coldAt(x, z), autumn: bell(x, z, 150, -112, 82, 128), desert: Math.max(bell(x, z, -205, 40, 66, 96), bell(x, z, -222, 152, 48, 76)), rift: bell(x, z, RIFT.x, RIFT.z, 34, 58), cherry: bell(x, z, -88, -76, 58, 84), pine: bell(x, z, -150, -178, 92, 124) };
+}
+
 // x, z: centre (multiples of 5); hx, hz: half size of the flat pad
 export const PLACES = [
   { id: 'city', name: 'Neon Heights', x: 10, z: 10, hx: 75, hz: 65, lv: 2, fix: 1 },
   { id: 'suburb', name: 'Maple Grove', x: 135, z: -130, hx: 75, hz: 60, lv: 3, fix: 1 },
   { id: 'harbor', name: 'Harbor Point', x: 200, z: 65, hx: 65, hz: 65, lv: 1, fix: 1 },
   { id: 'camp', name: 'Timberline Camp', x: -135, z: -170, hx: 60, hz: 50, lv: 2, fix: 1 },
-  { id: 'castle', name: 'Crown Citadel', x: 10, z: -220, hx: 50, hz: 45, lv: 5 },
-  { id: 'cove', name: 'Coral Cove', x: -35, z: 220, hx: 75, hz: 35, lv: 1, fix: 1 },
+  { id: 'castle', name: 'Frostcrown Keep', x: 10, z: -220, hx: 50, hz: 45, lv: 10, fix: 1 },
+  { id: 'cove', name: 'Thrill Pier', x: -35, z: 220, hx: 75, hz: 35, lv: 1, fix: 1 },
   { id: 'gas', name: 'Pit Stop', x: 115, z: 185, hx: 40, hz: 35, lv: 2 },
   { id: 'yard', name: 'Rusty Yard', x: -190, z: 40, hx: 60, hz: 55, lv: 2 },
 ];
 export const SPOTS = [ // lone houses and landmarks
-  { id: 'cabin', look: 'log', x: -50, z: -115, hx: 14, hz: 14, lv: 3 }, { id: 'ruin', look: 'castle', x: -20, z: 130, hx: 15, hz: 15, lv: 2 }, { id: 'tower', look: 'tower', x: -95, z: 75, hx: 11, hz: 11, lv: 4 },
-  { id: 'barn', look: 'barn', x: -165, z: 155, hx: 22, hz: 20, lv: 2 }, { id: 'house', look: 'brick', x: -110, z: 140, hx: 17, hz: 16, lv: 2 }, { id: 'shop', look: 'shopT', x: 80, z: 128, hx: 20, hz: 17, lv: 2 },
+  { id: 'cabin', look: 'log', x: -40, z: -122, hx: 13, hz: 13, lv: 9, fix: 1 }, { id: 'ruin', look: 'castle', x: -20, z: 130, hx: 15, hz: 15, lv: 2 }, { id: 'tower', look: 'tower', x: -95, z: 75, hx: 11, hz: 11, lv: 4 },
+  { id: 'barn', look: 'barn', x: -165, z: 155, hx: 22, hz: 20, lv: 2 }, { id: 'shop', look: 'shopT', x: 80, z: 128, hx: 20, hz: 17, lv: 2 },
   { id: 'boathouse', look: 'tealB', x: -70, z: -75, hx: 12, hz: 10, lv: 1, fix: 1 }, { id: 'cabin', look: 'logRed', x: 250, z: -45, hx: 14, hz: 14, lv: 2 },
-  { id: 'radio', look: 'metal', x: 85, z: -222, hx: 12, hz: 12, lv: 5 }, { id: 'cabin', look: 'log', x: -235, z: -45, hx: 14, hz: 12, lv: 1 },
+  { id: 'radio', look: 'metal', x: 90, z: -205, hx: 12, hz: 12, lv: 8, fix: 1 }, { id: 'cabin', look: 'log', x: -235, z: -45, hx: 14, hz: 12, lv: 1 },
 ];
 // flat shoulders for the river bridges: the deck runs between each pair
 export const BRIDGES = [{ x: -170, z0: -100, z1: -50, lv: 1 }];
@@ -33,8 +41,8 @@ export const ROADS = [
   { w: 9, kind: 'asphalt', pts: [[85, 10], [105, 18], [118, 44], [135, 60]] }, { w: 9, kind: 'asphalt', pts: [[10, 75], [16, 105], [40, 160], [75, 186]] }, { w: 9, kind: 'asphalt', pts: [[155, 186], [182, 178], [192, 155], [180, 130]] },
   { w: 9, kind: 'asphalt', pts: [[10, -55], [22, -85], [40, -118], [60, -132]] }, { w: 9, kind: 'asphalt', pts: [[210, -132], [224, -112], [222, -60], [212, -28], [208, 0]] }, { w: 9, kind: 'asphalt', pts: [[-65, 10], [-85, 26], [-108, 38], [-130, 39]] },
   { w: 8, kind: 'asphalt', pts: [[75, 189], [50, 200], [40, 205]] }, { w: 6, kind: 'dirt', pts: [[-170, -15], [-170, -34], [-170, -50]] }, { w: 6, kind: 'dirt', pts: [[-170, -100], [-168, -112], [-160, -122]] },
-  { w: 5, kind: 'dirt', pts: [[135, -190], [120, -205], [97, -218]] }, { w: 5, kind: 'dirt', pts: [[-75, -165], [-50, -155], [-15, -165], [8, -175]] }, { w: 5, kind: 'dirt', pts: [[-190, 95], [-180, 118], [-165, 135]] },
-  { w: 5, kind: 'dirt', pts: [[-150, 165], [-120, 178], [-108, 205]] }, { w: 5, kind: 'dirt', pts: [[22, -85], [-10, -105], [-40, -112]] }, { w: 5, kind: 'dirt', pts: [[-85, 26], [-92, 50], [-95, 65]] },
+  { w: 5, kind: 'dirt', pts: [[135, -190], [122, -200], [102, -204]] }, { w: 5, kind: 'dirt', pts: [[-75, -165], [-52, -166], [-24, -158], [-4, -150]] }, { w: 7, kind: 'dirt', pts: [[34, -108], [12, -118], [-8, -132], [-2, -150], [10, -164], [10, -176]] }, { w: 5, kind: 'dirt', pts: [[-190, 95], [-180, 118], [-165, 135]] },
+  { w: 5, kind: 'dirt', pts: [[-150, 165], [-120, 178], [-108, 205]] }, { w: 5, kind: 'dirt', pts: [[22, -85], [2, -92], [-16, -106], [-28, -120]] }, { w: 5, kind: 'dirt', pts: [[-85, 26], [-92, 50], [-95, 65]] },
 ];
 
 export function makeIsland(seed = 7) {
@@ -51,10 +59,15 @@ export function makeIsland(seed = 7) {
       let y = land < 0 ? land * 0.22 : Math.min(3.4, land * 0.1) + smoothstep(26, 90, land) * 3.6;
       if (land > 14) {
         const g = smoothstep(22, 90, land);
-        y += g * (fbm(n1, x * 0.0075, z * 0.0075, 4) * 7 + 2.6);
-        y += g * Math.max(0, n2(x * 0.0055 + 5, z * 0.0055)) * 9;
-        const mt = (cx, cz, rad, ht) => { const d = Math.hypot(x - cx, z - cz) / rad; if (d > 1) return 0; const k = (1 - d * d) ** 1.6; return ht * k * (0.82 + 0.34 * (1 - Math.abs(n3(x * 0.02, z * 0.02))) - 0.12); };
-        y += smoothstep(10, 60, land) * (mt(212, -238, 88, 74) + mt(10, -236, 92, 20) + mt(-215, -205, 80, 26) + mt(-225, 175, 66, 18) + mt(-60, -200, 50, 8));
+        y += g * (fbm(n1, x * 0.0085, z * 0.0085, 4) * 10 + 3.2);
+        y += g * Math.max(0, n2(x * 0.0075 + 5, z * 0.0075)) * 15;
+        const mt = (cx, cz, rad, ht) => { const d = Math.hypot(x - cx, z - cz) / rad; if (d > 1) return 0; const k = (1 - d * d) ** 1.6; const rg = 1 - Math.abs(n3(x * 0.017, z * 0.017)), rf = 1 - Math.abs(n1(x * 0.045 + 7, z * 0.045)); return ht * k * (0.62 + 0.34 * rg * rg + 0.10 * rf); };
+        const peak = (cx, cz, rad, ht) => { const d = Math.hypot(x - cx, z - cz) / rad; if (d > 1) return 0; const rg = 1 - Math.abs(n3(x * 0.021 + 3, z * 0.021)), rf = 1 - Math.abs(n1(x * 0.06, z * 0.06 + 5)); return ht * ((1 - d) ** 1.45 * 0.80 + (1 - d) * d * (rg * 0.62 + rf * 0.24)); };
+        // rock tables with sheer sides
+        const mesa = (cx, cz, rad, ht) => { const d = Math.hypot(x - cx, z - cz) + 5 * n2(x * 0.05, z * 0.05) + 1.6 * n1(x * 0.16, z * 0.16); return ht * (1 - smoothstep(rad - 4, rad + 3.5, d)) + ht * 0.16 * (1 - smoothstep(rad, rad + 20, d)); };
+        y += smoothstep(10, 60, land) * (peak(208, -242, 122, 118) + peak(252, -205, 70, 42)  + mt(10, -246, 104, 46) + peak(-225, -208, 88, 74) + mt(-62, -214, 58, 30));
+        y = Math.max(y, mesa(FALLS.x, FALLS.z, FALLS.r - 3, 34), mesa(-240, 152, 21, 33), mesa(-206, 194, 15, 42), mesa(-250, 108, 10, 24), mesa(96, -72, 13, 19), mesa(180, -22, 15, 22));
+        { const d = Math.hypot(x - RIFT.x, z - RIFT.z) + 2.5 * n1(x * 0.09, z * 0.09); if (d < 46) y = d < RIFT.r ? lerp(1.5, y + 5, smoothstep(5, RIFT.r, d)) : y + 5 * (1 - smoothstep(RIFT.r, 46, d)); }
       }
       // the lake, with an outlet to the sea wide enough for boats
       const ld = Math.hypot((x - LAKE.x) * 0.8, z - LAKE.z) + 4 * n1(x * 0.04, z * 0.04);
@@ -124,7 +137,7 @@ export function paintGround(isl, size, marks) {
   const oct = (i, j, c) => { const u = i / c, v = j / c, a = u | 0, b = v | 0, w = T / c, f = u - a, g = v - b, p = f * f * (3 - 2 * f), q = g * g * (3 - 2 * g), L = (x, y) => lat[((y % w) * 61 + (x % w) * 7 + c * 131) & 4095]; return lerp(lerp(L(a, b), L(a + 1, b), p), lerp(L(a, b + 1), L(a + 1, b + 1), p), q); };
   for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { tn[j * T + i] = oct(i, j, 32) * 0.62 + oct(i, j, 16) * 0.4 + oct(i, j, 8) * 0.22; tm[j * T + i] = rnd() * 1.4 - 0.7; }
   const nz = (x, z, f) => tn[(((z * f) & 255) << 8) | ((x * f) & 255)], fine = (i, j) => tm[((j & 255) << 8) | (i & 255)];
-  const GA = [94, 98, 58], GB = [74, 84, 50], GC = [122, 114, 70], DI = [128, 104, 78], SA = [196, 176, 140], SN = [214, 222, 234];
+  const GA = [92, 118, 54], GB = [66, 94, 46], GC = [128, 132, 68], DI = [140, 106, 72], SA = [226, 202, 152], SN = [226, 234, 246], AU = [150, 108, 70], RD = [180, 128, 98], RD2 = [156, 104, 78], VI = [92, 80, 134], CH = [206, 150, 156];
   for (let j = 0; j < size; j++) {
     const z = (j + 0.5) * st - H, v = clamp((z + H) / S, 0, V - 1.001), jj = v | 0, g = v - jj;
     for (let i = 0; i < size; i++) {
@@ -134,13 +147,16 @@ export function paintGround(isl, size, marks) {
       const t1 = clamp(0.5 + b * 0.95, 0, 1), t2 = clamp(a * 1.5 - 0.35, 0, 1);
       let r = lerp(lerp(GB[0], GA[0], t1), GC[0], t2), gg = lerp(lerp(GB[1], GA[1], t1), GC[1], t2), bb = lerp(lerp(GB[2], GA[2], t1), GC[2], t2), wg = 1, wd = 0, ws = 0, den = 1;
       const mixTo = (C, w) => { r = lerp(r, C[0], w); gg = lerp(gg, C[1], w); bb = lerp(bb, C[2], w); };
+      const Q = x > -999 && regionAt(x + a * 9, z + b * 9);
+      mixTo(AU, Q.autumn * clamp(0.42 + b * 0.7 + c * 0.05, 0, 0.62)); mixTo(VI, Q.rift * 0.86); mixTo(CH, Q.cherry * smoothstep(0.38, 0.62, a + c * 0.16) * 0.7); if (Q.pine) mixTo([58, 84, 44], Q.pine * 0.7);
+      if (Q.desert) { mixTo(t1 > 0.5 ? RD : RD2, Q.desert * 0.94); wd = Q.desert * 0.9; wg = 1 - wd; }
       // worn earth patches
-      const e = smoothstep(0.62, 0.8, nz(x + 2200, z + 3100, 1.6) + c * 0.08) * 0.8; mixTo(DI, e); wd += e; wg -= e;
+      const e = smoothstep(0.70, 0.86, nz(x + 2200, z + 3100, 1.6) + c * 0.08) * 0.7 * (1 - Q.rift); mixTo(DI, e); wd += e; wg -= e;
       // beach
       const sd = smoothstep(3.1 + a * 1.1, 1.7 + a * 0.9, y); mixTo(SA, sd); wg *= 1 - sd; wd *= 1 - sd; ws = sd;
       if (y < 0) { const q = clamp(-y / 6, 0, 1); r = lerp(r, 120, q * 0.6); gg = lerp(gg, 170, q * 0.4); }
       // snow on the north-east mountain
-      const cold = smoothstep(105, 70, Math.hypot(x - 212, z + 238) + b * 22), snow = smoothstep(20 + a * 5, 27 + a * 5, y) * smoothstep(115, 90, Math.hypot(x - 212, z + 238)) + smoothstep(40, 48, y + a * 3); const sn = Math.min(1, snow * 0.98 + cold * 0.25 * smoothstep(20, 28, y)); mixTo(SN, sn); wg *= 1 - sn; wd *= 1 - sn; ws = Math.max(ws * (1 - sn), sn);
+      const snow = smoothstep(17 + a * 6 + b * 5, 23 + a * 6 + b * 5, y) * Q.cold + smoothstep(52, 58, y + a * 4 + b * 5); const sn = Math.min(1, snow) * 0.98; mixTo(SN, sn); wg *= 1 - sn; wd *= 1 - sn; ws = Math.max(ws * (1 - sn), sn);
       // paths and road edges
       const rd = bl(roadD), dirt = roadK[k] === 2; const w = dirt ? smoothstep(0.9 + a * 1.2, -0.7, rd + c * 0.4) : smoothstep(1.7 + a, 0.2, rd + c * 0.4) * 0.85; mixTo(DI, w); wg *= 1 - w; wd = Math.max(wd * (1 - w), w); ws *= 1 - w;
       den = wg > 0.55 ? smoothstep(0.55, 0.8, wg) * smoothstep(0.75, 0.45, sl) : 0; if (rd < 1.5) den = 0;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { A } from '../core/assets.js';
 import { material, depthMaterial, custom, Pool } from '../core/gfx.js';
-import { ROADS, PLACES, paintGround } from './island.js';
+import { ROADS, PLACES, RIFT, paintGround, regionAt, coldAt } from './island.js';
 import { clamp, lerp, makeRng, smoothstep, fbm } from '../core/util.js';
 
 const GS = 1024;
@@ -133,8 +133,8 @@ export class Land {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
     const m = custom('varying vec3 vD; void main() { vec4 p = inverse(projectionMatrix) * vec4(position.xy, 1., 1.); vD = transpose(mat3(viewMatrix)) * (p.xyz / p.w); gl_Position = vec4(position.xy, 1., 1.); }', `
       varying vec3 vD;
-      void main() { vec3 d = normalize(vD); vec3 c = skyAt(d); float s = max(dot(d, uSun), 0.); c += uSunC * (smoothstep(.99955, .9998, s) * 14. + pow(s, 900.) * 1.6 + pow(s, 40.) * .16 + pow(s, 8.) * .05);
-        c = mix(c, skyTex(normalize(vec3(d.x, .035, d.z)), 5.5) * .92, smoothstep(.05, -.01, d.y));
+      void main() { vec3 d = normalize(vD); vec3 c = skyAt(d); { float l = dot(c, vec3(.3, .59, .11)); vec3 blue = mix(uHazeC * .92, uZenC, smoothstep(0., .75, d.y)); c = mix(c * vec3(.90, .99, 1.10), blue, .42 * (1. - smoothstep(.75, 1.9, l)) + .38 * smoothstep(.16, .0, d.y)); } float s = max(dot(d, uSun), 0.); c += uSunC * (smoothstep(.99955, .9998, s) * 14. + pow(s, 900.) * 1.6 + pow(s, 40.) * .16 + pow(s, 8.) * .05);
+        c = mix(c, mix(skyTex(normalize(vec3(d.x, .035, d.z)), 5.5) * .9, uHazeC * .92, .55), smoothstep(.06, -.01, d.y));
         float cam = smoothstep(-6., 6., length(cameraPosition.xz - uStorm.xy) - uStorm.z) * uStorm.w; c = mix(c, vec3(.30, .12, .58) * (.6 + .6 * max(d.y, 0.)), cam * .85); gl_FragColor = vec4(tone(c), 1.); }`, this.U, { depthWrite: false, depthFunc: THREE.LessEqualDepth });
     const q = this.add(new THREE.Mesh(g, m));
     q.frustumCulled = false;
@@ -201,6 +201,7 @@ export const KIND = {
   bush: { r: 0 }, rock1: { r: 1.15, hp: 220, m: 'stone', H: 1.3 }, rock2: { r: 0.95, hp: 220, m: 'stone', H: 1.1 }, rock3: { r: 0.85, hp: 220, m: 'stone', H: 1.3 }, fern: { small: 1 }, plant: { small: 1 }, flowerA: { small: 1 }, flowerB: { small: 1 }, nettle: { small: 1 }, grassTall: { small: 1 },
 };
 const SUM = [[1.05, 1.02, 0.85], [0.92, 1, 0.9], [1.18, 1.08, 0.78], [1, 1, 1]], FIR = [[0.9, 0.96, 0.92], [1, 1, 0.9], [1.05, 1.02, 0.82]], AUT = [[1.9, 1.15, 0.45], [2.1, 0.92, 0.38], [1.75, 1.3, 0.5]];
+const PINK = [[3.3, 1.12, 4.3], [3.7, 1.35, 4.9], [2.9, 0.92, 3.6]], ODD = [[1.5, 0.62, 5.2], [0.8, 1.0, 5.6], [2.2, 0.55, 4.6]];
 const LEAF = { oakA: SUM, oakB: SUM, oakC: SUM, pineA: FIR, pineB: FIR, dead: FIR, bush: SUM };
 
 export class Nature {
@@ -223,11 +224,11 @@ export class Nature {
   put(k, x, z, s, rng, y) {
     const K = KIND[k], rot = rng() * 6.283, o = { k, x, y: y ?? this.land.heightAt(x, z) - 0.05, z, s, rot, m: null, rad: K.small ? 1 : k.startsWith('rock') || k === 'bush' ? 2.2 * s : 7.5 * s, cy: K.small ? 0.4 : k.startsWith('rock') || k === 'bush' ? 0.8 : 5.5 * s };
     o.m = new THREE.Matrix4().makeRotationY(rot).scale(new THREE.Vector3(s, s, s)).setPosition(x, o.y, z).elements.slice();
-    const lf = LEAF[k] ? rng.pick(k.startsWith('oak') && rng() < 0.13 ? AUT : LEAF[k]) : [1, 1, 1], v = 0.86 + rng() * 0.28;
+    const Q = regionAt(x, z), broad = k.startsWith('oak') || k === 'bush', lf = LEAF[k] ? rng.pick(broad && rng() < Q.rift ? ODD : broad && rng() < Q.cherry * 0.8 ? PINK : broad && rng() < 0.05 + Q.autumn * 0.85 ? AUT : LEAF[k]) : k === 'grassTall' && Q.rift > 0.3 ? [1.4, 0.8, 4.4] : [1, 1, 1], v = 0.86 + rng() * 0.28;
     o.a = [lf[0] * v, lf[1] * v, lf[2] * v, 1];
-    const snow = this.land.isl.h.length && o.y > 24 && Math.hypot(x - 212, z + 238) < 105;
+    const snow = o.y > 21 && coldAt(x, z) > 0.5, red = Q.desert > 0.5;
     if (snow) o.a = [1.9 * v, 2.1 * v, 2.5 * v, 1];
-    o.b = k.startsWith('rock') ? (snow ? [1.7, 1.8, 2, 1] : [0.80 * v, 0.80 * v, 0.80 * v, 1]) : [v, v, v, 1];
+    o.b = k.startsWith('rock') ? (snow ? [1.7, 1.8, 2, 1] : red ? [1.55 * v, 0.88 * v, 0.62 * v, 1] : [0.80 * v, 0.80 * v, 0.80 * v, 1]) : [v, v, v, 1];
     if (K.small) { this.small.push(o); return o; }
     if (K.r) {
       const r = K.r * s * (k.startsWith('rock') ? 0.86 : 1);
@@ -246,14 +247,17 @@ export class Nature {
     const mark = (x, z, r) => { const k = key(x + 600, z + 600); cells.has(k) || cells.set(k, []); cells.get(k).push([x, z, r]); };
     const ok = (x, z, m) => { const i = Math.round((x + I.H) / I.S), j = Math.round((z + I.H) / I.S), k = j * I.V + i; if (I.roadD[k] < m) return false; for (const a of avoid) if (x > a.x0 - m && x < a.x1 + m && z > a.z0 - m && z < a.z1 + m) return false; return true; };
     for (const t of trees) { this.put(t[0], t[1], t[2], t[3] || 1, rng); mark(t[1], t[2], 1.5); }
-    for (let i = 0, c = 0; i < 9000 && c < 560; i++) {
+    for (let i = 0, c = 0; i < 16000 && c < 940; i++) {
       const x = rng.range(-325, 325), z = rng.range(-325, 325), y = L.heightAt(x, z);
       if (y < 1.0 || L.normalAt(x, z).y < 0.82) continue;
-      const pad = PLACES.some((p) => Math.abs(x - p.x) < p.hx && Math.abs(z - p.z) < p.hz), f = fbm(n, x * 0.011, z * 0.011, 2), camp = Math.hypot(x + 135, z + 170) < 105 ? 0.75 : 0, den = pad ? 0 : clamp(0.26 + f * 1.2 + camp, 0.08, 1);
+      const pad = PLACES.some((p) => Math.abs(x - p.x) < p.hx && Math.abs(z - p.z) < p.hz), f = fbm(n, x * 0.011, z * 0.011, 2), Q = regionAt(x, z), camp = Q.pine > 0.4 ? 0.75 : 0, den = pad ? 0 : clamp(0.30 + f * 1.3 + camp + Q.cherry * 0.35 + Q.autumn * 0.25 - Q.desert * 0.8, Q.desert > 0.5 ? 0.05 : 0.10, 1);
+      if (Q.rift > 0.5 && Math.hypot(x - RIFT.x, z - RIFT.z) < RIFT.r + 3) continue;
       let k;
       if (y < 2.9) k = rng() < 0.5 ? 'palm' : null;
       else if (rng() > den) k = null;
-      else if (y > 27 || camp) k = rng.pick(['pineA', 'pineB', 'pineA', 'pineB', 'dead']);
+      else if (Q.desert > 0.5) k = rng() < 0.6 ? 'dead' : 'bush';
+      else if (y > 27 || camp || Q.cold > 0.4) k = rng.pick(['pineA', 'pineB', 'pineA', 'pineB', 'dead']);
+      else if (Q.cherry > 0.4) k = rng.pick(['oakB', 'oakC', 'oakC']);
       else k = f > 0.35 && n(x * 0.004, z * 0.004 + 40) > 0.25 ? rng.pick(['pineA', 'pineB']) : rng.pick(['oakA', 'oakB', 'oakC', 'oakC', 'oakC', 'oakA', 'pineB']);
       if (!k || !ok(x, z, 3.2) || !free(x, z, k === 'palm' ? 4 : 2.4)) continue;
       this.put(k, x, z, rng.range(0.85, 1.3), rng); mark(x, z, 2); c++;

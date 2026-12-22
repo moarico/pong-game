@@ -58,7 +58,7 @@ export class Fx {
     this.burst(p, 4 * big, { ...n, v: 3, life: 0.5, size: 0.035, sh: 5, c, spin: 8 });
   }
 
-  tracer(a, b, c = [5, 3.6, 1.6]) { const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 2.5) return; this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.22, d / 420 + 0.03), size: 0.018, c, a: 0.9, sh: 1 }); }
+  tracer(a, b, c = [5, 3.6, 1.6]) { const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (d < 2.5) return; this.add({ tr: 1, x: a.x, y: a.y, z: a.z, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d, dz: (b.z - a.z) / d, d, life: Math.min(0.20, d / 420 + 0.03), size: 0.011, c, a: 0.75, sh: 1 }); }
 
   flash(p, d, big = 1) {
     this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.04, size: 0.15 * big, sh: 4, c: [3.6, 2.2, 0.8], a: 1 });
@@ -93,7 +93,7 @@ export class Fx {
       if (o.t >= o.life) { L[i] = L[L.length - 1]; L.pop(); continue; }
       const k = o.t / o.life, j = n * 4;
       if (n >= MAX - 4) break;
-      if (o.tr) { const h = Math.min(1, k * 1.25) * o.d, t = Math.max(0, h - Math.min(26, o.d * 0.6)); P.set([o.x + o.dx * t, o.y + o.dy * t, o.z + o.dz * t, o.size], j); Q.set([o.x + o.dx * h, o.y + o.dy * h, o.z + o.dz * h, 1], j); C.set([o.c[0], o.c[1], o.c[2], o.a], j); n++; continue; }
+      if (o.tr) { const h = Math.min(1, k * 1.25) * o.d, t = Math.max(Math.min(5, o.d * 0.4), h - Math.min(9, o.d * 0.4)); if (h <= t) continue; P.set([o.x + o.dx * t, o.y + o.dy * t, o.z + o.dz * t, o.size], j); Q.set([o.x + o.dx * h, o.y + o.dy * h, o.z + o.dz * h, 1], j); C.set([o.c[0], o.c[1], o.c[2], o.a], j); n++; continue; }
       const dr = Math.exp(-(o.drag || 0) * dt);
       o.vx *= dr; o.vy = o.vy * dr - (o.g || 0) * dt; o.vz *= dr;
       o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.rot += (o.spin || 0) * dt;

@@ -8,6 +8,7 @@ import { CollisionWorld } from '../core/physics.js';
 import { People, Body } from '../core/anim.js';
 import { Player } from './player.js';
 import { makeIsland, PLACES } from '../world/island.js';
+import { Landmarks } from '../world/landmarks.js';
 import { Land, Nature } from '../world/land.js';
 import { Pieces, FLOOR, WX, WZ, RAMP, ROOF, DIRS, Geo, wallGeo, floorGeo, rampGeo, keyOf } from '../world/kit.js';
 import { Towns } from '../world/towns.js';
@@ -68,6 +69,7 @@ export class Match {
     for (const k of tw.make(land, W, P)) if (Math.random() < 0.3) yield 0.3 + k * 0.4;
     this.stunts = new Stunts(g, land, W);
     for (const q of this.stunts.list) for (const k of [-34, -26, -18, -10, -3, 4, 11, 18, 26, 34, 42]) { const x = q.x + q.fx * k, z = q.z + q.fz * k; tw.avoid.push({ x0: x - 4, x1: x + 4, z0: z - 4, z1: z + 4 }); }
+    this.marksL = new Landmarks(g, land, W, tw);
     this.nature = new Nature(g, land, W, tw.avoid, tw.trees);
     yield 0.76;
     P.onDestroy = (p, by, quiet) => this.pieceGone(p, by, quiet);
@@ -584,7 +586,7 @@ export class Match {
     const up = Math.max(0, cam.position.y - this.land.heightAt(cam.position.x, cam.position.z));
     g.nearRange = 46;
     g.aimShadow(V().copy(cam.position).addScaledVector(f, 32).setY(Math.min(cam.position.y - 1, cam.position.y - Math.min(up, 60))));
-    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.42, 0, 5, 3.4, 1.7, 0.7, 0); this.nature.update(dt, cam);
+    this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.42, 0, 5, 3.4, 1.7, 0.7, 0); this.nature.update(dt, cam); this.marksL.update(dt, cam, fx);
     this.wall.visible = S.phase > 0 || S.state === 'move';
     this.drawBuilds();
     md.begin();
@@ -656,7 +658,7 @@ export class Match {
 
   dispose() {
     this.intro?.stop();
-    this.stunts?.dispose();
+    this.stunts?.dispose(); this.marksL?.dispose();
     const g = this.gfx;
     for (const sc of [g.scene, g.shadow, g.over]) { const l = [...sc.children]; for (const o of l) { sc.remove(o); o.geometry?.dispose?.(); } }
     // let go of this island's materials and textures, but keep the shared ones

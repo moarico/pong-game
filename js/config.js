@@ -77,5 +77,5 @@ export const TIPS = [
   'Shield soaks up damage before health does. Drink up before you pick a fight.', 'Gold chests hum and glow. Follow the sound when you walk into a house.', 'Everything breaks. If you cannot find the door, make one.',
   'Each piece costs 10 materials. Wood goes up fastest, metal lasts longest.', 'The storm ignores shields. Watch the timer and move early.', 'Aim to tighten your shots. Crouching helps too.',
   'Snipers have bullet drop. Aim a touch high at long range.', 'Hit the glowing spot while harvesting for double materials.', 'Pieces that lose their support fall. Shoot the bottom of a tower to drop it.',
-  'Supply drops bring epic and legendary gear. Look for the balloon.', 'Purple and gold weapons are different models, not just new paint.', 'Press jump again while gliding to fold the glider and drop faster.',
+  'Supply drops bring epic and legendary gear. Look for the balloon.', 'Purple and gold weapons are different models, not just new paint.', 'Press jump again under your parachute to cut it and drop faster.', 'Step on a glowing launch pad to be thrown back into the sky.', 'Jump off a tower and press jump again to open your parachute.',
 ];

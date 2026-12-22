@@ -32,7 +32,7 @@ export class Stunts {
       if (len > 70) at(0.7, true);
     }
     // over the river, over the edge of the hills, and out at sea
-    for (const [x, z, yaw, w, l, h, sea] of [[-212, -52, 0, 7, 12, 3.8], [-212, -110, Math.PI, 7, 12, 3.8], [55, 100, 2.4, 6, 10, 3], [-60, 60, 0.6, 6, 10, 3], [120, 105, -0.5, 6, 10, 3], [70, -75, 2.2, 6, 10, 3], [-150, 105, -2.2, 6, 10, 3], [300, 60, 0, 6, 9, 2.4, 1], [-20, 292, 1.57, 6, 9, 2.4, 1], [-205, -81, 1.45, 5, 8, 1.9, 1], [-290, -20, 0.2, 6, 9, 2.4, 1]]) this.ramp(x, z, -Math.sin(yaw), -Math.cos(yaw), w, l, h, sea);
+    for (const [x, z, yaw, w, l, h, sea] of [[-212, -52, 0, 7, 12, 3.8], [-212, -110, Math.PI, 7, 12, 3.8], [55, 100, 2.4, 6, 10, 3], [-60, 60, 0.6, 6, 10, 3], [120, 105, -0.5, 6, 10, 3], [70, -75, 2.2, 6, 10, 3], [-150, 105, -2.2, 6, 10, 3], [314, 30, 0, 6, 9, 2.4, 1], [-20, 292, 1.57, 6, 9, 2.4, 1], [-205, -81, 1.45, 5, 8, 1.9, 1], [-290, -20, 0.2, 6, 9, 2.4, 1]]) this.ramp(x, z, -Math.sin(yaw), -Math.cos(yaw), w, l, h, sea);
     for (const b of BRIDGES) this.bridge(b);
     const mat = material('prop', { MERGED: 1 }, { uNoise: { value: A.tex.noise } }, { side: THREE.DoubleSide }), g = s.geo();
     this.mesh = new THREE.Mesh(g, mat); this.twin = new THREE.Mesh(g, depthMaterial('prop', { MERGED: 1 }, {}, { side: THREE.DoubleSide }));

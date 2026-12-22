@@ -312,6 +312,15 @@ h. e .h
 + + + +`], roof: 'none' },
 };
 
+// Towers: the office and hotel floors stacked high behind glass
+{
+  const glass = (t) => t.replace(/^\+[^\n]*\+$/gm, (r) => r).split('\n').map((r, y, a) => { if (!r.length) return r; const edge = y <= 1 || y === a.length - 1; return edge ? r.replace(/[wW2#s]/g, 'S') : r.replace(/^[wW2#s]/, 'S').replace(/[wW2#s]$/, 'S'); }).join('\n');
+  const O = PLANS.office.f, F = PLANS.flats.f, tall = (f, n, g) => [f[0], ...Array.from({ length: n - 1 }, (_, i) => g(f[1 + (i % 2) + (i > 3 && f[3] && i % 2 === 0 ? 2 : 0)] || f[1 + (i % 2)]))];
+  PLANS.sky = { f: tall(O, 12, glass), roof: 'flat', ups: 1, h: 0, sky: 1 };
+  PLANS.sky2 = { f: tall(O, 9, glass), roof: 'flat', ups: 1, h: 0, sky: 1 };
+  PLANS.high = { f: tall(F, 7, (t) => t), roof: 'flat', ups: 1, sky: 1 };
+}
+
 const G = (v) => [v, v, v];
 const C = { white: [1.02, 1.00, 0.95], cream: [1.02, 0.94, 0.80], blue: [0.60, 0.70, 0.80], teal: [0.52, 0.68, 0.66], yellow: [1.02, 0.86, 0.56], red: [0.74, 0.30, 0.24], brick: [0.88, 0.52, 0.42], green: [0.58, 0.67, 0.52], pink: [0.96, 0.78, 0.71], navy: [0.26, 0.33, 0.44], wood: [0.86, 0.63, 0.43], dark: [0.44, 0.33, 0.25], grey: G(0.76), char: [0.33, 0.34, 0.36], slate: [0.42, 0.46, 0.53], tan: [0.90, 0.78, 0.60], purple: [0.62, 0.58, 0.70], orange: [0.94, 0.62, 0.40], stone: [0.84, 0.81, 0.75] };
 const S = (out, inn, trim, roof, mat, o = {}) => ({ out, in: inn, trim, roof, mat, floor: [4, [0.95, 0.66, 0.40]], under: [0, C.white], ...o });
@@ -323,6 +332,7 @@ export const STYLES = {
   log: S([14, [1.0, 0.64, 0.38]], [3, C.wood], C.dark, [5, [0.34, 0.44, 0.32]], 'wood', { door: C.red, post: [14, C.dark] }), logRed: S([14, C.wood], [3, C.tan], C.dark, [5, C.brick], 'wood', { door: C.green, post: [14, C.dark] }),
   barn: S([3, C.red], [3, C.wood], C.white, [8, C.char], 'wood', { door: C.white, floor: [4, C.tan] }), hut: S([3, [0.52, 0.72, 0.72]], [3, C.tan], C.white, [3, C.tan], 'wood', { door: C.orange }), hut2: S([3, C.orange], [3, C.tan], C.white, [3, C.tan], 'wood', { door: C.teal }),
   city: S([2, C.brick], [0, C.cream], C.tan, [7, C.grey], 'stone', { door: C.char }), cityG: S([7, C.stone], [0, C.white], C.char, [7, C.grey], 'stone', { door: C.teal, floor: [12, C.slate] }), cityT: S([10, [0.60, 0.72, 0.80]], [0, C.white], C.white, [7, C.grey], 'metal', { door: C.orange, floor: [12, C.slate] }), cityO: S([0, C.orange], [13, C.white], C.white, [7, C.grey], 'stone', { door: C.navy }), cityP: S([0, C.purple], [0, C.white], C.yellow, [7, C.grey], 'stone', { door: C.yellow, floor: [11, C.white] }), cityB: S([2, C.stone], [13, C.tan], C.white, [7, C.char], 'stone', { door: C.red }),
+  skyA: S([10, [0.20, 0.30, 0.42]], [0, C.white], [0.16, 0.20, 0.27], [7, C.grey], 'metal', { door: C.char, floor: [12, C.slate] }), skyB: S([7, [1.06, 1.04, 1.0]], [0, C.white], [0.92, 0.94, 0.98], [7, C.grey], 'metal', { door: C.teal, floor: [12, C.slate] }), skyC: S([2, [0.80, 0.42, 0.34]], [0, C.cream], C.cream, [7, C.grey], 'stone', { door: C.navy }),
   shop: S([0, C.white], [10, C.white], C.red, [7, C.grey], 'stone', { door: C.red, floor: [11, C.white] }), shopT: S([1, C.teal], [10, C.white], C.white, [7, C.grey], 'stone', { door: C.orange, floor: [11, C.white] }), diner: S([10, C.pink], [10, C.white], C.white, [7, C.grey], 'stone', { door: C.teal, floor: [11, C.pink] }),
   metal: S([8, [0.52, 0.66, 0.78]], [9, C.grey], C.char, [8, C.slate], 'metal', { door: C.yellow, floor: [7, C.grey] }), rust: S([8, [0.84, 0.56, 0.42]], [9, C.stone], C.char, [8, C.char], 'metal', { door: C.yellow, floor: [7, C.grey] }), park: S([7, C.grey], [7, C.grey], C.yellow, [15, C.grey], 'stone', { floor: [15, C.grey] }),
   castle: S([6, C.stone], [6, C.tan], C.dark, [5, C.navy], 'stone', { door: C.dark, floor: [6, C.stone], post: [6, C.stone], under: [4, C.dark] }), tower: S([4, C.wood], [4, C.tan], C.dark, [5, C.dark], 'wood', { door: C.dark, under: [4, C.dark] }),
