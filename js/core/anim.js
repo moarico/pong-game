@@ -65,6 +65,11 @@ class Rig {
   }
 }
 
+// ---------- running ----------
+// Metres covered by one full cycle (two steps), from measured human gait: quicker, shorter steps than a bounding clip.
+const strideAt = (v) => 0.75 + 0.62 * v - 0.028 * v * v, FEET = [0.03, 0.53], LEGS = [['leg_l', 1, 0.03], ['leg_r', -1, 0.53]];
+const ease = (t) => t * t * (3 - 2 * t), key = (K, u) => { let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = clamp((u - a[0]) / (b[0] - a[0]), 0, 1), p = K[i - 1] || a, n = K[i + 2] || b, h = b[0] - a[0], o = []; for (let j = 1; j < a.length; j++) { const m0 = i ? ((b[j] - p[j]) / (b[0] - p[0])) * h : (b[j] - a[j]), m1 = K[i + 2] ? ((n[j] - a[j]) / (n[0] - a[0])) * h : (b[j] - a[j]), t2 = t * t, t3 = t2 * t; o.push((2 * t3 - 3 * t2 + 1) * a[j] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * b[j] + (t3 - t2) * m1); } return o; };
+
 const UPPER = (i) => i >= 2 && i <= 44, FINGER = (i) => (i >= 11 && i <= 25) || (i >= 30 && i <= 44), ARMS = (i) => i >= 7 && i <= 44;
 const clipData = new Map();
 function clip(n) {
@@ -83,6 +88,7 @@ export class Body {
     this.d = new Float32Array(NB * 4);
     this.hip = [0, 0, 0];
     this.phase = Math.random();
+    this.steps = 0; // feet put down so far
     this.w = { speed: 0, crouch: 0, air: 0, aim: 0, hold: 0, sprint: 0, glide: 0, dive: 0, sit: 0, swim: 0, slide: 0, up: 0 };
     this.hipYaw = 0;
     this.idle = Math.random() * 2;
@@ -116,7 +122,7 @@ export class Body {
   pose(s, dt) {
     const w = this.w, go = (k, v, r = 10) => (w[k] += (v - w[k]) * Math.min(1, dt * r)), m = s.mode;
     const sp = Math.hypot(s.vx, s.vz), ground = m === 'ground';
-    go('speed', ground || m === 'swim' ? sp : 0, 12); go('crouch', ground && s.crouch && !s.slide ? 1 : 0, 11); go('air', m === 'air' ? 1 : 0, m === 'air' ? 14 : 18); go('glide', m === 'glide' ? 1 : 0, 9); go('dive', m === 'dive' ? 1 : 0, 6); go('sit', m === 'car' ? 1 : 0, 30); go('swim', m === 'swim' ? 1 : 0, 7); go('slide', ground && s.slide ? 1 : 0, 12);
+    go('speed', ground || m === 'swim' ? sp : 0, 14); go('crouch', ground && s.crouch && !s.slide ? 1 : 0, 11); go('air', m === 'air' ? 1 : 0, m === 'air' ? 14 : 18); go('glide', m === 'glide' ? 1 : 0, 9); go('dive', m === 'dive' ? 1 : 0, 6); go('sit', m === 'car' ? 1 : 0, 30); go('swim', m === 'swim' ? 1 : 0, 7); go('slide', ground && s.slide ? 1 : 0, 12);
     go('aim', s.aim ? 1 : 0, 15); go('sprint', s.sprint && ground ? 1 : 0, 9); go('hold', s.gun && !s.act && m !== 'glide' && m !== 'dive' && m !== 'car' && m !== 'swim' ? 1 : 0, s.act ? 30 : 13);
     this.recoil *= Math.exp(-dt * 13);
     this.idle += dt;
@@ -125,8 +131,12 @@ export class Body {
     let rel = 0, back = 1;
     if (sp > 0.4 && ground) { rel = wrapAngle(Math.atan2(-s.vx, -s.vz) - s.yaw); if (Math.abs(rel) > 1.95) { back = -1; rel = wrapAngle(rel + Math.PI); } }
     this.hipYaw += wrapAngle(rel - this.hipYaw) * Math.min(1, dt * 10);
-    const v = w.speed, stride = w.crouch > 0.5 ? 1.9 : v < 2.6 ? 2.0 : v < 6.6 ? 4.2 : 4.75;
+    // leaning into a start, back against a stop, and into turns
+    { const k = Math.min(1, dt * 7), ax0 = dt > 0 ? (s.vx - (this.pvx ?? s.vx)) / dt : 0, az0 = dt > 0 ? (s.vz - (this.pvz ?? s.vz)) / dt : 0, c = Math.cos(s.yaw), n = Math.sin(s.yaw); this.pvx = s.vx; this.pvz = s.vz; const f = ground ? clamp((-ax0 * n - az0 * c) / 30, -1, 1) : 0, l = ground ? clamp((ax0 * c - az0 * n) / 30, -1, 1) : 0; this.push = (this.push || 0) + (f - (this.push || 0)) * k; this.tilt = (this.tilt || 0) + (l - (this.tilt || 0)) * k; }
+    const v = w.speed, stride = strideAt(v) * (1 - w.crouch * 0.25), p0 = this.phase;
+    this.stride = stride; this.back = back;
     this.phase = (this.phase + (dt * v * back) / stride + 10) % 1;
+    if (ground && v > 0.8) for (const c of FEET) { const a = (p0 - c + 1) % 1, b = (this.phase - c + 1) % 1; if (back > 0 ? b < a - 0.5 : b > a + 0.5) this.steps++; }
     this.start();
     const P = (n) => this.phase * clip(n).T;
     if (m === 'dead') { this.lay('Death01', s.actT, 1); } else if (m === 'dance') this.lay(s.dance || 'Dance_Loop', this.idle, 1);
@@ -154,7 +164,7 @@ export class Body {
     const alive = s.mode !== 'dead' && s.mode !== 'dance', hy = alive ? this.hipYaw : 0, pitch = alive ? clamp(s.pitch, -1.2, 1.2) : 0, hold = w.hold, chest = hold * (0.18 + w.aim * 0.28) * (s.gun?.one ? 0.4 : 1), acts = alive && s.mode === 'ground' ? 1 : hold;
     const lean = -this.lean;
     if (hy) { const y = ax(0, 1, 0, hy); q.set(qmul(y, [q[0], q[1], q[2], q[3]]), 0); }
-    const tw = ax(0, 1, 0, -hy / 3 - chest / 3), rec = s.mode === 'car' ? (s.seat?.rec ?? 0.15) / 3 : 0, bend = ax(1, 0, 0, -pitch * 0.24 * acts + this.flinch * 0.12 - w.sprint * 0.055 - rec + w.dive * -0.10), roll = ax(0, 0, 1, lean / 3);
+    const tw = ax(0, 1, 0, -hy / 3 - chest / 3), rec = s.mode === 'car' ? (s.seat?.rec ?? 0.15) / 3 : 0, bend = ax(1, 0, 0, -pitch * 0.24 * acts + this.flinch * 0.12 + (s.mode === 'ground' ? clamp(w.speed / 7.7, 0, 1) * -0.04 * (this.back || 1) + (this.push || 0) * 0.075 : 0) - rec + w.dive * -0.10), roll = ax(0, 0, 1, lean / 3);
     R.hook = (i) => {
       if (i === n.spine_01 || i === n.spine_02 || i === n.spine_03) { const a = qmul(qmul(bend, qmul(roll, tw)), [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]]); wq.set(a, i * 4); } else if (i === n.Head && alive) {
         const look = qmul(qmul(ax(1, 0, 0, -pitch * 0.75), ax(0, 0, 1, hold * w.aim * 0.10)), [R.wq[i * 4], R.wq[i * 4 + 1], R.wq[i * 4 + 2], R.wq[i * 4 + 3]]), a = [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]]; wq.set(slerp(a, look, s.act ? 0.35 : s.mode === 'car' ? 0.4 : 0.8), i * 4);
@@ -162,6 +172,7 @@ export class Body {
     };
     R.fk(q, this.hip, wq, wp);
     R.hook = null;
+    if (alive && s.mode === 'ground' && !s.slide) this.gait(s);
     const P = (i) => [wp[i * 3], wp[i * 3 + 1], wp[i * 3 + 2]], W = (i) => [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]];
     this.gunQ = null;
     if (hold > 0.02 && s.gun) {
@@ -186,6 +197,7 @@ export class Body {
       let lt = [-0.005, g.fore[1] - 0.025, g.fore[0]], lf = [0.72, 0.16, -0.68], lp = [0, 0.96, 0.28];
       if (g.one) { lt = [-0.02, -0.05, -0.02]; lf = [0.55, 0.1, -0.83]; lp = [0.8, 0.3, 0.5]; }
       const world = (v) => add(gp, qrot(gq, v));
+      { const S1 = P(R.arm.l.u), m = (R.arm.l.a + R.arm.l.b) * 0.97; for (let i = 0; i < 9 && Math.hypot(...add(add(world(lt), nrm(qrot(gq, lf)), -R.arm.l.palm), S1, -1)) > m; i++) lt[2] *= 0.88; } // short arms hold the barrel further back
       let L = world(lt), LF = nrm(qrot(gq, lf)), LP = nrm(qrot(gq, lp));
       if (r1) { const mg = world([-0.02, (g.mag?.[1] ?? 0) - 0.09, g.mag?.[0] ?? -0.1]), belt = [0.16, sh[1] - 0.5, 0.12], a = rl < 0.2 ? rl / 0.2 : 1, b = rl < 0.2 ? 0 : rl < 0.45 ? (rl - 0.2) / 0.25 : rl < 0.7 ? 1 - (rl - 0.45) / 0.25 : 0, c = rl > 0.8 ? (rl - 0.8) / 0.2 : 0; L = mix(mix(mix(L, mg, a), belt, b), L, c); }
       if (s.pump) L = add(L, F, -0.09 * Math.sin(clamp(s.pump, 0, 1) * Math.PI));
@@ -222,6 +234,34 @@ export class Body {
     if (s.item) { // pickaxe, medicine: carried in the right hand
       const a = R.arm.r, h = qmul(W(a.h), qinv(a.qh)), f = qrot(h, [1, 0, 0]), p = qrot(h, [0, 1, 0]), t = qrot(h, [0, 0, 1]), g = add(add(P(a.h), f, a.palm), p, 0.03);
       this.gunQ = qmul(basis([-f[0], -f[1], -f[2]], t), qinv(basis([0, 0, 1], [0, 1, 0]))); this.gunP = g;
+    }
+  }
+
+  // Puts the feet where a runner's feet go: planted and still on the ground while they carry weight, then folded up
+  // behind and swung through. The hips dip as each foot takes the load and rise as it pushes off.
+  gait(s) {
+    const w = this.w, v = w.speed, k = clamp((v - 0.5) / 0.9, 0, 1) * (1 - w.slide) * (1 - w.air);
+    if (k < 0.02) return;
+    const R = this.rig, wp = this.wp, I = R.id, run = clamp((v - 2.2) / 3.2, 0, 1), fast = clamp((v - 5) / 2.7, 0, 1), cr = w.crouch, D = 0.62 - run * 0.27 - fast * 0.07, L = D * this.stride, hy = this.hipYaw, sn = Math.sin(hy), cs = Math.cos(hy);
+    // hips
+    const h0 = wp[I.pelvis * 3 + 1], ph = this.phase - FEET[0], bob = Math.cos((ph - D / 2) * 4 * Math.PI), want = 0.925 - run * 0.05 - fast * 0.025 - cr * 0.30 - Math.min(0.10, Math.hypot(s.gx || 0, s.gz || 0) * 0.22) - bob * (0.012 + run * 0.026), dy = (want - h0) * k;
+    for (let i = 1; i < NB; i++) wp[i * 3 + 1] += dy;
+    const up = run * (1 - cr * 0.5), heel = 0.16 + up * 0.36 + fast * 0.12, kick = -0.10 - up * 0.36, lift = 0.12 + up * 0.20 + fast * 0.07;
+    for (const [n, m, c] of LEGS) {
+      const u = (ph - (c - FEET[0]) + 2) % 1;
+      let f, y, a; // forward, height of the ankle, pitch of the sole (down at the toes is negative)
+      const front = L * (0.46 - fast * 0.05), back = front - L;
+      if (u < D) { // carrying weight: the foot moves back exactly as fast as the body moves on
+        const t = u / D, r = clamp((t - 0.5) / 0.5, 0, 1), e = ease(r);
+        f = front - L * t; y = 0.085 + e * (0.075 + run * 0.045); a = (1 - ease(clamp(t / 0.22, 0, 1))) * (0.28 - run * 0.16) - e * (0.75 + run * 0.15); f += e * 0.045;
+      } else {
+        const t = (u - D) / (1 - D);
+        [f, y, a] = key([[-0.12, back + 0.07, 0.10, -0.5], [0, back + 0.045, 0.16 + run * 0.045, -0.75 - run * 0.15], [0.30, back * (0.80 - run * 0.12) + kick * 0.2, heel, -0.95 - run * 0.55], [0.58, front * 0.22, heel * 0.62 + lift * 0.4, -0.55 - run * 0.25], [0.82, front * 1.08, lift * 0.82 + 0.02, 0.05], [1, front, 0.085, 0.28 - run * 0.16], [1.1, front - L * 0.08, 0.085, 0.15]], t);
+        y = Math.max(y, 0.085);
+      }
+      const gx = s.gx || 0, gz = s.gz || 0; // uphill and downhill
+      const x = m * (0.105 - run * 0.045), tx = x * cs + f * sn, tz = f * cs - x * sn, ca = Math.cos(a), sa = Math.sin(a);
+      this.reach(n, [tx + wp[I.pelvis * 3] * 0.6, y + clamp(tx * gx + tz * gz, -0.3, 0.3), tz + wp[I.pelvis * 3 + 2] * 0.5], [(sn + m * 0.08 * cs) * ca, sa - 0.42 * ca, (cs - m * 0.08 * sn) * ca], [-sn * sa, ca, 0.42 * ca - cs * sa], [sn + m * 0.12 * cs, 0.12, cs - m * 0.12 * sn], k);
     }
   }
 

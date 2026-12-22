@@ -154,7 +154,7 @@ export class Actor {
     // slide: crouch while sprinting
     if (this.slideT > 0) { this.slideT -= dt; const k = Math.max(0, 1 - dt * (this.slope(1) > 0.1 ? 0.1 : 1.1)); v.x *= k; v.z *= k; if (!I.slideHeld || Math.hypot(v.x, v.z) < 3.4) this.slideT = 0; } else {
       if (I.slide && this.ground && !swim && Math.hypot(v.x, v.z) > 6) { this.slideT = 1.3; const l = Math.hypot(v.x, v.z); v.x *= 10.2 / l; v.z *= 10.2 / l; this.sound('whoosh', 0.35, 0.8); } else {
-        const ac = this.ground || swim ? 58 : 16, tx = I.mx * sp, tz = I.mz * sp, dx = tx - v.x, dz = tz - v.z, l = Math.hypot(dx, dz), m = ac * dt;
+        const ac = swim ? 30 : this.ground ? (Math.hypot(v.x, v.z) < 2.5 ? 44 : 27) : 14, tx = I.mx * sp, tz = I.mz * sp, dx = tx - v.x, dz = tz - v.z, l = Math.hypot(dx, dz), m = ac * dt;
         if (this.ground || Math.hypot(I.mx, I.mz) > 0.1) { if (l <= m) { v.x = tx; v.z = tz; } else { v.x += (dx / l) * m; v.z += (dz / l) * m; } }
       }
     }
@@ -184,8 +184,9 @@ export class Actor {
     } else { this.ground = false; this.air += dt; }
     const s = Math.hypot(v.x, v.z);
     if (this.ground && s > 1.5 && this.slideT <= 0) {
+      // the animation says when a foot comes down; bodies too far away to be posed count metres instead
       this.stepT += dt * s;
-      if (this.stepT > (s > 6.6 ? 2.35 : 2.05)) { this.stepT = 0; if (!this.crouched) this.M.footstep(this); }
+      if (this.body.steps !== this.seenStep || this.stepT > 2.6) { this.seenStep = this.body.steps; this.stepT = 0; if (!this.crouched || this === this.M.me) this.M.footstep(this); }
     }
     if (swim) { this.stepT += dt * s; if (this.stepT > 3) { this.stepT = 0; this.sound('st_water', 0.5); } }
     if (p.y < -30) p.y = 5;
@@ -218,6 +219,8 @@ export class Actor {
     s.reload = this.reloadT >= 0 ? this.reloadT : -1; s.pump = d?.shell && this.pumpT < 1 ? this.pumpT : 0;
     // banking in the air: into the turn while falling, a pendulum under the canopy
     { const lat = this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw), fw = -this.vel.x * Math.sin(this.yaw) - this.vel.z * Math.cos(this.yaw), k = Math.min(1, dt * 4), air = this.mode === 'glide' || this.mode === 'dive'; this.bank = (this.bank || 0) + ((air ? clamp(lat / 14, -1, 1) : 0) - (this.bank || 0)) * k; this.surge = (this.surge || 0) + ((air ? clamp(fw / 14, -1, 1) : 0) - (this.surge || 0)) * k; this.dart = (this.dart || 0) + ((this.mode === 'dive' ? clamp((-this.pitch - 0.45) * 2.2, 0, 1) : 0) - (this.dart || 0)) * k; this.chuteT = this.mode === 'glide' ? (this.chuteT || 0) + dt : 0; s.bank = this.bank; s.dart = this.dart; }
+    // which way the ground tilts under the feet, seen from the body
+    { let gx = 0, gz = 0; const L = this.M.land, p = this.pos; if (s.mode === 'ground' && Math.abs(p.y - L.heightAt(p.x, p.z)) < 0.2) { const n = L.normalAt(p.x, p.z), a = -n.x / n.y, b = -n.z / n.y, c = Math.cos(this.yaw), q = Math.sin(this.yaw); gz = -a * q - b * c; gx = -a * c + b * q; } const k = Math.min(1, dt * 10); s.gx = (s.gx || 0) + (gx - (s.gx || 0)) * k; s.gz = (s.gz || 0) + (gz - (s.gz || 0)) * k; }
     s.seat = this.car?.pose; s.steer = this.car?.steer || 0;
     s.act = null; s.upper = false;
     if (!this.alive) s.actT = this.deadT;
