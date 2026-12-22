@@ -53,6 +53,8 @@ export class Geo {
 }
 
 // openings: [from, to, bottom, top]
+// bright trim is painted smooth, dark trim shows its wood
+export const trimLayer = (c) => ((c[0] + c[1] + c[2]) / 3 > 0.5 ? 0 : 4);
 export const HOLES = {
   wall: [], win: [[1.65, 3.35, 0.95, 2.65]], wide: [[0.8, 4.2, 0.85, 2.75]], twin: [[0.75, 2.05, 0.95, 2.65], [2.95, 4.25, 0.95, 2.65]], small: [[2.05, 2.95, 1.7, 2.55]],
   door: [[1.9, 3.1, 0, 2.45]], arch: [[1.35, 3.65, 0, 2.75]], garage: [[0.55, 4.45, 0, 2.95]], shop: [[0.35, 4.65, 0.5, 2.95]], half: [], rail: [], open: [[0.12, 4.88, 0, 3.4]],
@@ -65,11 +67,11 @@ export function wallGeo(g, t, i, k, l, v, st, sideOut, o = {}) {
   const y0 = l * L, H = v === 'half' || v === 'rail' ? 1.05 : L, A = t === WX ? k * T : i * T, P = t === WX ? i * T : k * T, holes = HOLES[v] || [], th = sideOut ? W2 : 0.07;
   const pt = (u, y, s) => (t === WX ? [P + s, y0 + y, A + u] : [A + u, y0 + y, P + s]);
   const box = (u0, u1, v0, v1, s0, s1, layer, tint, ao, skip) => { const a = pt(u0, v0, s0), b = pt(u1, v1, s1); g.box(Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2]), Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2]), layer, tint, ao, skip); };
-  const trim = st.trim;
+  const trim = st.trim, TL = trimLayer(trim);
   if (v === 'rail') {
     g.b = 1;
-    for (let u = 0; u <= 5; u += 1.25) box(Math.min(u, 4.9), Math.min(u, 4.9) + 0.1, 0, 1, -0.05, 0.05, 4, trim, 1, 'b');
-    box(0, 5, 0.95, 1.05, -0.08, 0.08, 4, trim); box(0, 5, 0.45, 0.53, -0.03, 0.03, 4, trim);
+    for (let u = 0; u <= 5; u += 1.25) box(Math.min(u, 4.9), Math.min(u, 4.9) + 0.1, 0, 1, -0.05, 0.05, TL, trim, 1, 'b');
+    box(0, 5, 0.95, 1.05, -0.08, 0.08, TL, trim); box(0, 5, 0.45, 0.53, -0.03, 0.03, TL, trim);
     return;
   }
   if (v === 'half') { g.b = 1; box(-0.1, 5.1, 0, 0.95, -W2, W2, st.out[0], st.out[1], 1, 'b'); box(-0.16, 5.16, 0.95, 1.05, -0.16, 0.16, 7, trim); return; }
@@ -93,12 +95,12 @@ export function wallGeo(g, t, i, k, l, v, st, sideOut, o = {}) {
   const F = th + 0.05, fa = sideOut ? 1 : 0.6, w = 0.1;
   for (const h of holes) {
     if (v === 'open') continue;
-    box(h[0] - w, h[0] + 0.02, h[2], h[3] + w, -F, F, 4, trim, fa, 'b'); box(h[1] - 0.02, h[1] + w, h[2], h[3] + w, -F, F, 4, trim, fa, 'b'); box(h[0], h[1], h[3] - 0.02, h[3] + w, -F, F, 4, trim, fa, 'we');
+    box(h[0] - w, h[0] + 0.02, h[2], h[3] + w, -F, F, TL, trim, fa, 'b'); box(h[1] - 0.02, h[1] + w, h[2], h[3] + w, -F, F, TL, trim, fa, 'b'); box(h[0], h[1], h[3] - 0.02, h[3] + w, -F, F, TL, trim, fa, 'we');
     if (h[2] > 0) {
-      box(h[0] - w - 0.05, h[1] + w + 0.05, h[2] - w, h[2] + 0.02, -F - 0.06, F + 0.06, 4, trim, fa);
+      box(h[0] - w - 0.05, h[1] + w + 0.05, h[2] - w, h[2] + 0.02, -F - 0.06, F + 0.06, TL, trim, fa);
       const mw = h[1] - h[0], n = mw > 3.6 ? 3 : mw > 2.4 ? 3 : mw > 1.5 ? 2 : 1;
-      for (let q = 1; q < n; q++) { const u = h[0] + (mw * q) / n; box(u - 0.03, u + 0.03, h[2], h[3], -0.03, 0.03, 4, trim, fa, 'tb'); }
-      if (v !== 'shop' && v !== 'small') { const m = h[2] + (h[3] - h[2]) * 0.55; box(h[0], h[1], m - 0.03, m + 0.03, -0.03, 0.03, 4, trim, fa, 'we'); }
+      for (let q = 1; q < n; q++) { const u = h[0] + (mw * q) / n; box(u - 0.03, u + 0.03, h[2], h[3], -0.03, 0.03, TL, trim, fa, 'tb'); }
+      if (v !== 'shop' && v !== 'small') { const m = h[2] + (h[3] - h[2]) * 0.55; box(h[0], h[1], m - 0.03, m + 0.03, -0.03, 0.03, TL, trim, fa, 'we'); }
       if (v !== 'shop' && st.shut && mw < 2) for (const e of [h[0] - 0.62, h[1] + 0.1]) box(e, e + 0.52, h[2], h[3], sideOut > 0 ? th : -th - 0.05, sideOut > 0 ? th + 0.05 : -th, 4, st.shut, fa, 'b');
       if (sideOut) { g.b = 0; box(h[0], h[1], h[2], h[3], -0.02, 0.02, 22, [0.30, 0.36, 0.42], 1, 'tbwe' + (t === WX ? 'ns'.replace(/n|s/g, '') : '')); g.b = 1; }
     }
@@ -109,9 +111,9 @@ export function wallGeo(g, t, i, k, l, v, st, sideOut, o = {}) {
     if (v === 'garage') box(h[0], h[1], h[3] - 0.45, h[3], -0.05, 0.05, 8, st.door || trim, 0.9, 'we');
   }
   if (sideOut && o.ground) box(-0.14, 5.14, -0.9, 0.1, -W2 - 0.05, W2 + 0.05, 7, [0.62, 0.6, 0.58], 0.8, 'b');
-  if (sideOut && !o.plain) box(-0.13, 5.13, H - 0.14, H + 0.04, -W2 - 0.045, W2 + 0.045, 4, trim, 1);
-  if (o.post0) box(-0.17, 0.17, o.ground ? -0.9 : 0, H + 0.04, -0.17, 0.17, st.post?.[0] ?? 4, st.post?.[1] ?? trim, 1, 'b');
-  if (o.post1) box(4.83, 5.17, o.ground ? -0.9 : 0, H + 0.04, -0.17, 0.17, st.post?.[0] ?? 4, st.post?.[1] ?? trim, 1, 'b');
+  if (sideOut && !o.plain) box(-0.13, 5.13, H - 0.14, H + 0.04, -W2 - 0.045, W2 + 0.045, TL, trim, 1);
+  if (o.post0) box(-0.17, 0.17, o.ground ? -0.9 : 0, H + 0.04, -0.17, 0.17, st.post?.[0] ?? TL, st.post?.[1] ?? trim, 1, 'b');
+  if (o.post1) box(4.83, 5.17, o.ground ? -0.9 : 0, H + 0.04, -0.17, 0.17, st.post?.[0] ?? TL, st.post?.[1] ?? trim, 1, 'b');
 }
 
 export function floorGeo(g, i, k, l, top, under, o = {}) {

@@ -119,9 +119,9 @@ export class Land {
       varying vec3 vW; uniform sampler2D uHt; uniform sampler2D uNoise; uniform float uSize;
       void main() { vec2 g = vW.xz / uSize + .5; float in_ = step(abs(g.x - .5), .499) * step(abs(g.y - .5), .499); float dep = mix(14., -texture2D(uHt, g).r, in_); float d = length(vW - cameraPosition), k = 1. / (1. + d * .006);
         vec2 u = vW.xz; float t = uTime; vec2 n = (texture2D(uNoise, u * .021 + t * vec2(.011, .006)).rg + texture2D(uNoise, u * .053 - t * vec2(.014, .018)).ba + texture2D(uNoise, u * .13 + t * vec2(.03, -.02)).rg * .7 - 1.3) * .42 * k; vec3 N = normalize(vec3(n.x, 1., n.y));
-        vec3 c = mix(vec3(.10, .30, .27), vec3(.02, .13, .17), smoothstep(.2, 4., dep)); c = mix(c, vec3(.008, .055, .09), smoothstep(4., 13., dep)); vec3 V = normalize(cameraPosition - vW); float sh = sunShadow(vW, vec3(0., 1., 0.)); float fr = .03 + .97 * pow(max(1. - max(dot(N, V), 0.), 0.), 5.);
+        float fr0 = texture2D(uNoise, u * .19 + n * .5 + t * .02).r * texture2D(uNoise, u * .27 - t * .03).g; vec3 c = mix(vec3(.12, .46, .42), vec3(.015, .22, .29), smoothstep(.1, 3.2, dep)); c = mix(c, vec3(.006, .06, .13), smoothstep(3., 12., dep)); c += vec3(.10, .22, .18) * smoothstep(.26, .42, fr0) * smoothstep(3.5, .4, dep) * k; vec3 V = normalize(cameraPosition - vW); float sh = sunShadow(vW, vec3(0., 1., 0.)); float fr = .03 + .97 * pow(max(1. - max(dot(N, V), 0.), 0.), 5.);
         c *= (uSkyC * .45 + uSunC * .20 * sh); vec3 R = reflect(-V, N); R.y = abs(R.y); c = mix(c, envAt(R, .12), fr); vec3 H = normalize(V + uSun); c += uSunC * sh * pow(max(dot(N, H), 0.), 260.) * 2.2;
-        float w = texture2D(uNoise, u * .06 + t * .01).g; float foam = smoothstep(.55, .0, dep + (w - .5) * .7 + sin(t * .9 + w * 9.) * .12) + smoothstep(.10, .0, abs(dep - 1.1 - sin(t * .5 + w * 4.) * .45)) * smoothstep(.5, .62, w) * .5; c = mix(c, (uSkyC * .6 + uSunC * .25 * sh), clamp(foam, 0., 1.) * .6);
+        float w = texture2D(uNoise, u * .06 + t * .01).g; float foam = smoothstep(.55, .0, dep + (w - .5) * .7 + sin(t * .9 + w * 9.) * .12) + smoothstep(.10, .0, abs(dep - 1.1 - sin(t * .5 + w * 4.) * .45)) * smoothstep(.5, .62, w) * .5; c = mix(c, (uSkyC * .6 + uSunC * .25 * sh), clamp(foam * (.45 + .9 * texture2D(uNoise, u * .55 + t * .02).r), 0., 1.) * .8);
         float a = mix(smoothstep(-.02, .1, dep) * .72, .97, smoothstep(.2, 4.5, dep)); gl_FragColor = vec4(tone(haze(c, vW)), a); }`, this.U, { transparent: true, depthWrite: false, side: THREE.DoubleSide });
     this.sea = this.add(new THREE.Mesh(g, m), this.gfx.over);
     this.sea.frustumCulled = false;
@@ -142,21 +142,22 @@ export class Land {
   }
 
   makeGrass() {
-    const n = 26000, R = 36, rng = makeRng(3), pos = [], uvs = [], ix = [];
-    for (let b = 0; b < 9; b++) { const a = (b / 9) * 6.28 + rng() * 0.7, r = 0.03 + rng() * 0.24, x = Math.cos(a) * r, z = Math.sin(a) * r, t = a + 1.57 + rng() - 0.5, w = 0.007 + rng() * 0.006, l = 0.06 + rng() * 0.20, H = 0.15 + rng() * 0.24, dx = Math.cos(t) * w, dz = Math.sin(t) * w, k = pos.length / 3, ox = Math.cos(a) * l, oz = Math.sin(a) * l, h = rng(), P = (sx, y, f, e) => { pos.push(x + ox * f, y, z + oz * f); uvs.push(dx * sx, dz * sx, e, h); };
-      P(-1, 0, 0, 0); P(1, 0, 0, 0); P(-0.8, H * 0.6, 0.35, 0.6); P(0.8, H * 0.6, 0.35, 0.6); P(0, H, 1, 1); ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); }
-    const g = new THREE.InstancedBufferGeometry(), at = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) at.set([rng() * 2 * R, rng() * 2 * R, rng() * 6.283, rng()], i * 4);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('b', new THREE.Float32BufferAttribute(uvs, 4)); g.setIndex(ix); g.setAttribute('g', new THREE.InstancedBufferAttribute(at, 4)); g.instanceCount = n;
+    // two layers: a wide one with a few broad blades per tuft, and a thick carpet of fine blades around the camera
+    const rng = makeRng(3), layer = (n, R, N, W, HH) => {
+      const pos = [], uvs = [], ix = [];
+      for (let b = 0; b < N; b++) { const a = (b / N) * 6.28 + rng() * 0.7, r = 0.02 + rng() * 0.27, x = Math.cos(a) * r, z = Math.sin(a) * r, t = a + 1.57 + rng() - 0.5, w = (0.0045 + rng() * 0.0045) * W, l = 0.05 + rng() * 0.20, H = (0.17 + rng() * 0.25) * HH, dx = Math.cos(t) * w, dz = Math.sin(t) * w, k = pos.length / 3, ox = Math.cos(a) * l, oz = Math.sin(a) * l, h = rng(), P = (sx, y, f, e) => { pos.push(x + ox * f, y, z + oz * f); uvs.push(dx * sx, dz * sx, e, h); };
+        P(-1, 0, 0, 0); P(1, 0, 0, 0); P(-0.8, H * 0.6, 0.35, 0.6); P(0.8, H * 0.6, 0.35, 0.6); P(0, H, 1, 1); ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); }
+      const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('b', new THREE.Float32BufferAttribute(uvs, 4)); g.setIndex(ix); g.setAttribute('g', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); 
+      const at = new Float32Array(n * 4); for (let i = 0; i < n; i++) at.set([rng() * 2 * R, rng() * 2 * R, rng() * 6.283, rng()], i * 4);
+      const q = this.add(new THREE.Mesh(g, mat(R))); q.frustumCulled = false; q.blades = at; q.R = R; return q;
+    };
     // each blade keeps at least a pixel of width far away, so the field stays soft instead of glittering
-    const m = custom(`attribute vec4 g, b; uniform sampler2D uHt, uGround, uSplat, uNoise; uniform float uSize; uniform vec3 uEye; varying vec3 vW, vC2; varying float vT;
-      void main() { const float R = 36.; vec2 q = mod(g.xy - uEye.xz + R, 2. * R) - R + uEye.xz; vec2 u = q / uSize + .5; float den = texture2D(uSplat, u).a; float d = length(q - uEye.xz); float n1 = texture2D(uNoise, q * .017).r, n2 = texture2D(uNoise, q * .06).g; float s = step(g.w * .9 + .05, den) * (1. - smoothstep(R * .55, R, d)) * (.55 + g.w * .55) * mix(.55, 1.75, smoothstep(.36, .62, n1 * .6 + n2 * .4)); vec2 hu = (u * 512. + .5) / 513.;
+    const mat = (R) => custom(`attribute vec4 g, b; uniform sampler2D uHt, uGround, uSplat, uNoise; uniform float uSize; uniform vec3 uEye; varying vec3 vW, vC2; varying float vT;
+      void main() { const float R = ${R}.; vec2 q = mod(g.xy - uEye.xz + R, 2. * R) - R + uEye.xz; vec2 u = q / uSize + .5; float den = texture2D(uSplat, u).a; float d = length(q - uEye.xz); float n1 = texture2D(uNoise, q * .017).r, n2 = texture2D(uNoise, q * .06).g; float s = step(g.w * .72 + .04, den) * (1. - smoothstep(R * .55, R, d)) * (.62 + g.w * .5) * mix(.72, 1.75, smoothstep(.36, .62, n1 * .6 + n2 * .4)); vec2 hu = (u * 512. + .5) / 513.;
         float y = texture2D(uHt, hu).r; float c = cos(g.z), n = sin(g.z); vec3 p = position; p.xz *= .7 + s * .5; p.xz += b.xy * (1. + d * .13); p.xz = mat2(c, n, -n, c) * p.xz; p.y *= s; vT = b.z; float gust = texture2D(uNoise, q * .012 + uTime * vec2(.035, .02)).b - .4; float w = gust * 1.4 + sin(uTime * 2.6 + q.x * .8 + b.w * 6.) * .10; p.xz += vec2(.16, .10) * w * vT * vT * s;
-        vec3 gr = texture2D(uGround, u).rgb; float dry = smoothstep(.72, 1.1, b.w + (n2 - .45) * .8); vC2 = mix(gr * vec3(.94, 1.04, .78), gr * vec3(1.75, 1.36, .95), dry) * (.75 + .5 * g.w); vW = vec3(q.x, y - .02, q.y) + p; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); if (s < .02) gl_Position = vec4(2., 2., 2., 1.); }`, `
+        vec3 gr = texture2D(uGround, u).rgb; float dry = smoothstep(.72, 1.1, b.w + (n2 - .45) * .8); vC2 = mix(gr * vec3(.94, 1.04, .78), gr * vec3(1.75, 1.36, .95), dry) * (.85 + .55 * g.w); vW = vec3(q.x, y - .02, q.y) + p; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); if (s < .02) gl_Position = vec4(2., 2., 2., 1.); }`, `
       varying vec3 vW, vC2; varying float vT; void main() { float sh = sunShadow(vW, vec3(0., 1., 0.)); vec3 V = normalize(vW - cameraPosition); float back = pow(max(dot(V, uSun), 0.), 3.); vec3 a = vC2 * mix(.34, 1.05, vT); vec3 c = a * (uSunC * sh * (.42 + .22 * vT + back * 1.15 * vT) + mix(uGndC, uSkyC, .75) * mix(.35, 1., vT)); gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`, { ...this.U, uEye: { value: this.gfx.cam.position } }, { side: THREE.DoubleSide });
-    this.grass = this.add(new THREE.Mesh(g, m));
-    this.grass.frustumCulled = false;
-    this.blades = at.slice(); this.bladeBuf = g.attributes.g; this.bladeBuf.setUsage(THREE.DynamicDrawUsage);
+    this.grass = [layer(15000, 13, 9, 1, 0.92), layer(38000, 38, 5, 1.9, 1.05)];
   }
 
   update(cam) {
@@ -165,14 +166,16 @@ export class Land {
       const d = Math.max(0, Math.hypot(p.x - c.cx, p.z - c.cz) - 55) + Math.max(0, p.y - 60) * 0.5, l = d < 110 ? 0 : d < 300 ? 1 : 2;
       if (c.l !== l) { c.l = l; c.mesh.geometry = c.lod[l]; }
     }
-    this.grass.visible = this.grassOn !== false && p.y - this.heightAt(p.x, p.z) < 60;
-    if (this.grass.visible) this.cullGrass(cam);
+    const on = this.grassOn !== false && p.y - this.heightAt(p.x, p.z) < 60;
+    for (const g of this.grass) g.visible = on;
+    if (on) this.cullGrass(cam);
   }
 
   // sends only the tufts that stand on grass, in range and in front of the camera
   cullGrass(cam) {
-    const B = this.blades, out = this.bladeBuf.array, R = 36, D = 72, px = cam.position.x, pz = cam.position.z, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]), wide = l < 0.8, fx = -e[8] / (l || 1), fz = -e[10] / (l || 1), k = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.25 + 0.05, spl = this.paint.spl, S = Math.round(Math.sqrt(spl.length / 4)), q = S / (this.isl.H * 2), HH = this.isl.H;
-    let n = 0;
+    const px = cam.position.x, pz = cam.position.z, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]), wide = l < 0.8, fx = -e[8] / (l || 1), fz = -e[10] / (l || 1), k = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.25 + 0.05, spl = this.paint.spl, S = Math.round(Math.sqrt(spl.length / 4)), q = S / (this.isl.H * 2), HH = this.isl.H;
+    for (const L of this.grass) {
+    const B = L.blades, Q = L.geometry.attributes.g, out = Q.array, R = L.R, D = R * 2; let n = 0;
     for (let i = 0; i < B.length; i += 4) {
       let x = (B[i] - px + R) % D, z = (B[i + 1] - pz + R) % D;
       if (x < 0) x += D;
@@ -185,8 +188,8 @@ export class Land {
       out[n] = B[i]; out[n + 1] = B[i + 1]; out[n + 2] = B[i + 2]; out[n + 3] = B[i + 3];
       n += 4;
     }
-    this.grass.geometry.instanceCount = n / 4;
-    this.bladeBuf.clearUpdateRanges(); this.bladeBuf.addUpdateRange(0, n); this.bladeBuf.needsUpdate = true;
+    L.geometry.instanceCount = n / 4; Q.clearUpdateRanges(); Q.addUpdateRange(0, n); Q.needsUpdate = true;
+    }
   }
 
   dispose() { for (const m of this.roots) { m.parent?.remove(m); m.geometry.dispose(); } }

@@ -1,4 +1,5 @@
 // Loads every model, texture and animation once, behind the loading bar.
+import { busRig } from './rig.js';
 import * as THREE from 'three';
 import { loadPack, geometry, imagePixels, arrayTexture, progress } from './pack.js';
 import { G } from './gfx.js';
@@ -50,6 +51,11 @@ export async function loadAll(onProgress) {
     jobs.push((async () => { nor.set(await layered(`assets/textures/${o.id}_n.webp`, 512, 512), i * 512 * 512 * 4); })());
   });
   await Promise.all(jobs);
+  for (const k of ['bus', 'bus_1', 'bus_2']) { // team colours: white bodywork turns blue, red turns gold
+    const c = A.geo[k]?.attributes.acol.array; if (!c) continue;
+    for (let i = 0; i < c.length; i += 4) if (c[i + 3] > 246) { const r = c[i], g = c[i + 1], b = c[i + 2]; if (Math.min(r, g, b) > 110) { c[i] = 9; c[i + 1] = 40; c[i + 2] = 165; } else if (r > 90 && g < r * 0.35) { c[i] = 255; c[i + 1] = 135; c[i + 2] = 12; } }
+  }
+  A.geo.busballoon = busRig(); for (const n of ['busballoon~', 'busballoon_1', 'busballoon_2', 'busballoon_low']) delete A.geo[n];
   A.tex.cc = arrayTexture(col, 1024, n, true, { repeat: false, aniso: 4 });
   A.tex.cn = arrayTexture(nor, 512, n, false, { repeat: false, aniso: 2 });
   A.tex.a = arrayTexture(wa, 1024, WL, true);

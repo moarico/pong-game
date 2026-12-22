@@ -1,6 +1,6 @@
 // What turns a plain wall into part of a house: porches, awnings, sills with flowers, curtains, skirting, fire escapes, chimneys.
 import { TILE as T, LVL as L } from '../config.js';
-import { WX, HOLES } from './kit.js';
+import { WX, HOLES, trimLayer } from './kit.js';
 
 const CLOTH = [[0.80, 0.74, 0.62], [0.55, 0.20, 0.18], [0.24, 0.36, 0.50], [0.36, 0.44, 0.30], [0.86, 0.84, 0.80]], AWN = [[0.72, 0.14, 0.12], [0.10, 0.36, 0.42], [0.14, 0.30, 0.16], [0.80, 0.48, 0.10], [0.16, 0.20, 0.42]];
 const BLOOM = [[1.1, 0.25, 0.3], [1.1, 0.85, 0.2], [1, 0.5, 0.9], [1.1, 1.1, 1.1]];
@@ -17,13 +17,13 @@ export const wallTools = (g, t, i, k, l) => {
 
 // kind: 'home', 'city' or anything else; so: outward side; r: random numbers that stay the same for this wall
 export function dress(g, t, i, k, l, v, st, so, o) {
-  const { box, sheet } = wallTools(g, t, i, k, l), holes = HOLES[v] || [], trim = st.trim, r = o.r;
+  const { box, sheet } = wallTools(g, t, i, k, l), holes = HOLES[v] || [], trim = st.trim, TL = trimLayer(trim), r = o.r;
   if (v === 'rail' || v === 'open') return;
   if (v === 'half') { if (so && o.roof && o.city) { g.b = 1; box(-0.2, 5.2, 0.62, 0.82, so * 0.1, so * 0.3, 7, trim, 1); for (let u = 0.3; u < 5; u += 0.9) box(u, u + 0.22, 0.34, 0.62, so * 0.1, so * 0.24, 7, trim, 0.9); } return; }
   // skirting and cornice on every indoor side
   g.b = 2;
   const low = holes.filter((h) => h[2] < 0.1).flatMap((h) => [h[0] - 0.1, h[1] + 0.1]), cut = [0, ...low, 5];
-  for (const s of so ? [-so] : [-1, 1]) { const th = so ? 0.1 : 0.07; for (let q = 0; q < cut.length; q += 2) if (cut[q + 1] - cut[q] > 0.1) box(cut[q], cut[q + 1], 0.08, 0.24, s * th, s * (th + 0.03), 4, trim, 0.72, 'b'); box(0, 5, 3.52, 3.68, s * th, s * (th + 0.05), 4, trim, 0.62, 't'); }
+  for (const s of so ? [-so] : [-1, 1]) { const th = so ? 0.1 : 0.07; for (let q = 0; q < cut.length; q += 2) if (cut[q + 1] - cut[q] > 0.1) box(cut[q], cut[q + 1], 0.08, 0.24, s * th, s * (th + 0.03), TL, trim, 0.72, 'b'); box(0, 5, 3.52, 3.68, s * th, s * (th + 0.05), TL, trim, 0.62, 't'); }
   if (!so) return;
   const win = holes.filter((h) => h[2] > 0.3);
   // curtains or blinds
@@ -32,11 +32,11 @@ export function dress(g, t, i, k, l, v, st, so, o) {
   if (o.home) {
     if (v === 'door' && o.ground) { // porch
       box(1.1, 3.9, -0.9, 0.07, so * 0.1, so * 1.65, 7, [0.72, 0.7, 0.66], 0.95, 'b'); box(1.6, 3.4, -0.9, -0.12, so * 1.65, so * 2.05, 7, [0.66, 0.64, 0.6], 0.9, 'b');
-      for (const u of [1.24, 3.76]) { box(u - 0.07, u + 0.07, 0.07, 2.72, so * 1.44, so * 1.58, 4, trim, 1, 'tb'); box(u - 0.12, u + 0.12, 0.07, 0.2, so * 1.39, so * 1.63, 4, trim, 1, 'b'); box(u - 0.12, u + 0.12, 2.62, 2.72, so * 1.39, so * 1.63, 4, trim, 1); }
-      box(1.0, 4.0, 2.72, 2.88, so * 0.1, so * 1.7, 4, trim, 0.95); const y = 2.88, p = 3.62;
+      for (const u of [1.24, 3.76]) { box(u - 0.07, u + 0.07, 0.07, 2.72, so * 1.44, so * 1.58, TL, trim, 1, 'tb'); box(u - 0.12, u + 0.12, 0.07, 0.2, so * 1.39, so * 1.63, TL, trim, 1, 'b'); box(u - 0.12, u + 0.12, 2.62, 2.72, so * 1.39, so * 1.63, TL, trim, 1); }
+      box(1.0, 4.0, 2.72, 2.88, so * 0.1, so * 1.7, TL, trim, 0.95); const y = 2.88, p = 3.62;
       sheet([0.88, y, so * 0.1], [0.88, y, so * 1.82], [2.5, p, so * 1.82], [2.5, p, so * 0.1], st.roof[0] === 7 ? 5 : st.roof[0], st.roof[1]); sheet([2.5, p, so * 0.1], [2.5, p, so * 1.82], [4.12, y, so * 1.82], [4.12, y, so * 0.1], st.roof[0] === 7 ? 5 : st.roof[0], st.roof[1]);
       sheet([1.0, y, so * 1.68], [4.0, y, so * 1.68], [2.5, p - 0.05, so * 1.68], [2.5, p - 0.05, so * 1.68], st.out[0], st.out[1]);
-      for (const u of [1.24, 3.76]) box(u - 0.03, u + 0.03, 0.82, 0.9, so * 0.1, so * 1.44, 4, trim, 1), box(u - 0.02, u + 0.02, 0.07, 0.82, so * 0.5, so * 0.54, 4, trim, 1, 'tb'), box(u - 0.02, u + 0.02, 0.07, 0.82, so * 0.95, so * 0.99, 4, trim, 1, 'tb');
+      for (const u of [1.24, 3.76]) box(u - 0.03, u + 0.03, 0.82, 0.9, so * 0.1, so * 1.44, TL, trim, 1), box(u - 0.02, u + 0.02, 0.07, 0.82, so * 0.5, so * 0.54, TL, trim, 1, 'tb'), box(u - 0.02, u + 0.02, 0.07, 0.82, so * 0.95, so * 0.99, TL, trim, 1, 'tb');
     }
     if ((v === 'win' || v === 'twin') && r < 0.62) for (const h of win) { // flowers on the sill
       const y = h[2] - 0.12; box(h[0] - 0.04, h[1] + 0.04, y - 0.24, y, so * 0.12, so * 0.38, 4, [0.42, 0.26, 0.15], 1); box(h[0], h[1], y, y + 0.09, so * 0.15, so * 0.35, 17, [0.5, 0.86, 0.32], 1, 'b');

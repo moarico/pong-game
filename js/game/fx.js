@@ -21,11 +21,11 @@ export class Fx {
         else { float a = p1.x, k = cos(a), n = sin(a); vec2 q = mat2(k, n, -n, k) * position.xy * p0.w; vW = c + r * q.x + u * q.y; }
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, `
       varying vec2 vQ; varying vec4 vC2; varying float vS; varying vec3 vW; uniform sampler2D uNoise;
-      void main() { float r = length(vQ), a = 0., add = 0.; vec3 c = vC2.rgb;
-        if (vS == 0.) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (vS == 1.) { a = max(0., 1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
-        else if (vS == 2.) { float n = texture2D(uNoise, vQ * .22 + vC2.rg * 3. + vC2.a * .07).r; a = smoothstep(1., .25, r + (n - .5) * .9) * .85; c *= .55 + .45 * (vQ.y * .5 + .5) + (n - .5) * .5; c *= (uSkyC * .5 + uSunC * .28); }
-        else if (vS == 3.) { a = smoothstep(.12, 0., abs(r - .86)); add = 1.; } else if (vS == 4.) { float t = atan(vQ.y, vQ.x); a = pow(max(0., 1. - r * (1.15 + .55 * sin(t * 5.) * sin(t * 3. + 1.))), 1.5) * 1.6; add = 1.; }
-        else if (vS == 5.) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else if (vS == 7.) { float t = atan(vQ.y, vQ.x); a = smoothstep(.07, .0, abs(r - .84)) * (.55 + .45 * smoothstep(-.2, .6, sin(t * 3.))) + smoothstep(.05, 0., abs(r - .66)) * .35 * step(.0, sin(t * 12.)) + pow(max(0., 1. - r), 1.4) * .5; add = 1.; }
+      void main() { int sh = int(vS + .5); float r = length(vQ), a = 0., add = 0.; vec3 c = vC2.rgb;
+        if (sh == 0) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (sh == 1) { a = max(0., 1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
+        else if (sh == 2) { float n = texture2D(uNoise, vQ * .22 + vC2.rg * 3. + vC2.a * .07).r; a = smoothstep(1., .25, r + (n - .5) * .9) * .85; c *= .55 + .45 * (vQ.y * .5 + .5) + (n - .5) * .5; c *= (uSkyC * .5 + uSunC * .28); }
+        else if (sh == 3) { a = smoothstep(.12, 0., abs(r - .86)); add = 1.; } else if (sh == 4) { float t = atan(vQ.y, vQ.x); a = pow(max(0., 1. - r * (1.15 + .55 * sin(t * 5.) * sin(t * 3. + 1.))), 1.5) * 1.6; add = 1.; }
+        else if (sh == 5) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .55 + uSunC * .3; } else if (sh == 7) { float t = atan(vQ.y, vQ.x); a = smoothstep(.07, .0, abs(r - .84)) * (.55 + .45 * smoothstep(-.2, .6, sin(t * 3.))) + smoothstep(.05, 0., abs(r - .66)) * .35 * step(.0, sin(t * 12.)) + pow(max(0., 1. - r), 1.4) * .5; add = 1.; }
         else { a = pow(max(0., 1. - abs(vQ.x)), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
         a *= vC2.a; if (a < .004) discard; if (add < .5) c = haze(c, vW); gl_FragColor = vec4(tone(c) * a, a * (1. - add * .92)); }`, { uNoise: { value: A.tex.noise } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, m);
@@ -70,12 +70,12 @@ export class Fx {
   light(p, c, r, t) { const s = this.pl[0].t < this.pl[1].t ? 0 : 1; this.pl[s] = { t, T: t, c, r, p: { x: p.x, y: p.y, z: p.z } }; }
 
   boom(p, r = 4) {
-    this.light(p, [22, 11, 4], r * 4, 0.35);
-    this.add({ ...p, vx: 0, vy: 0, vz: 0, g: 0, life: 0.13, size: r * 0.9, sh: 4, c: [9, 5.5, 2], a: 1 });
-    this.add({ ...p, vx: 0, vy: 0, vz: 0, g: 0, life: 0.3, size: r * 0.3, grow: r * 3.2, sh: 3, c: [3, 2, 1], a: 0.8 });
-    this.burst(p, 16, { v: r * 1.4, life: 0.4, size: r * 0.28, grow: 1, g: -2, drag: 4, sh: 0, c: [6, 2.2, 0.5] });
-    this.burst(p, 16, { v: r * 1.1, life: 1.5, size: r * 0.25, grow: 1.2, g: -1.2, drag: 3, sh: 2, c: [0.32, 0.29, 0.28], a: 0.8 });
-    this.burst(p, 24, { v: r * 3.4, life: 0.7, size: 0.05, sh: 0, c: [7, 3.5, 1], g: 12, up: 3 });
+    this.light(p, [20, 9, 3], r * 4, 0.3);
+    this.add({ ...p, vx: 0, vy: 0, vz: 0, g: 0, life: 0.07, size: r * 0.5, sh: 0, c: [4, 2.6, 1.2], a: 0.8 });
+    this.burst(p, 12, { v: r * 1.3, life: 0.32, size: r * 0.16, grow: 1.6, g: -2, drag: 5, sh: 2, c: [2.6, 0.85, 0.16], a: 0.75 });
+    this.burst(p, 9, { v: r * 0.8, life: 0.45, size: r * 0.12, grow: 1.4, g: -2.5, drag: 4, sh: 2, c: [1.5, 0.34, 0.06], a: 0.8 });
+    this.burst(p, 16, { v: r * 1.0, life: 1.7, size: r * 0.22, grow: 1.3, g: -1.3, drag: 3, sh: 2, c: [0.16, 0.145, 0.14], a: 0.75 });
+    this.burst(p, 26, { v: r * 3.4, life: 0.7, size: 0.045, sh: 0, c: [7, 3.2, 0.8], g: 12, up: 3 });
   }
 
   // building pieces, furniture and trees fly apart in lumps of their own material

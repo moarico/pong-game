@@ -19,7 +19,7 @@ export class Hud {
       <div id="feed"></div><div id="banner"></div><div id="elim"></div><div id="note"></div>
       <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="mark"><i></i><i></i></div>
       <div id="scope"><div></div></div><div id="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><circle id="rg" cx="50" cy="50" r="42"/></svg><b></b></div>
-      <div id="dirs"></div><div id="nums"></div><div id="tags"></div>
+      <div id="cine"><div>STORMDROP<small></small></div></div><div id="dirs"></div><div id="nums"></div><div id="tags"></div>
       <div id="tgt"><div><i></i></div></div>
       <div id="use"></div><div id="boss" hidden><b></b><div class="sh"><i></i></div><div class="hp"><i></i></div></div>
       <div id="bl"><div class="bar sh"><i></i><b></b></div><div class="bar hp"><em></em><i></i><b></b></div></div>

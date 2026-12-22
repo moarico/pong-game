@@ -1,4 +1,5 @@
 // One match from the bus to the last one standing: rules, shooting, building, storm and drawing.
+import { Intro, START } from './intro.js';
 import * as THREE from 'three';
 import { MAP, PLAYER, CAMERA, STORM, STORM_START, BUILD, PICK, WEAPONS, NAMES, MATS, TILE as T, LVL as L, BOT_DAMAGE, TIER_DAMAGE, GLIDERS, PICKS, OUTFITS, SKINS, HEALS } from '../config.js';
 import { G, matPool, material, depthMaterial, custom, Pool } from '../core/gfx.js';
@@ -121,6 +122,7 @@ export class Match {
     this.player = new Player(this);
     this.phase = 'bus'; this.time = 0;
     this.hud.start(this);
+    this.bus.d = START; this.intro = new Intro(this);
   }
 
   bakeShadow() {
@@ -148,7 +150,7 @@ export class Match {
     if (a.mode !== 'bus') return;
     const B = this.bus;
     a.mode = 'dive'; a.pos.x = B.x0 + B.dx * B.d; a.pos.z = B.z0 + B.dz * B.d; a.pos.y = B.y - 3; a.vel.x = B.dx * 16; a.vel.z = B.dz * 16; a.vel.y = -4;
-    if (a === this.me) { this.app.audio.play('whoosh', null, 0.8); this.phase = 'drop'; this.app.audio.play_music('drop', 0.55); }
+    if (a === this.me) { this.app.audio.play('whoosh', null, 0.8); this.intro?.stop(); this.phase = 'drop'; this.app.audio.play_music('drop', 0.55); }
   }
 
   onLand() { this.phase = 'play'; this.app.audio.play_music(null); this.me.select(-1, true); }
@@ -494,6 +496,7 @@ export class Match {
     const B = this.bus, me = this.me;
     if (B.d < B.len + 300) {
       B.d += dt * MAP.busSpeed;
+      this.intro?.update(dt);
       if (this.phase === 'bus' && B.d > MAP.doors && !this.doors) { this.doors = true; this.app.audio.play('horn', null, 0.5); this.hud.banner('Doors are open', 'info'); }
       for (const a of this.actors) if (a.mode === 'bus') { a.pos.x = B.x0 + B.dx * B.d; a.pos.z = B.z0 + B.dz * B.d; a.pos.y = B.y; if (a.bot && B.d >= a.jumpAt) this.jump(a); else if (B.d > MAP.run + MAP.last) this.jump(a); }
     }
@@ -520,7 +523,9 @@ export class Match {
   }
 
   // third-person camera with a wall check, recoil and shake
-  camera(dt) {
+  camera(dt) { this.view(dt); this.intro?.camera(this.cam); }
+
+  view(dt) {
     if (this.phase === 'lobby') {
       const cam = this.cam, a = this.me, w = LOBBY.yaw, side = this.app.lobbyShift ?? 0.55, d = 4.1, t = performance.now() / 1000;
       this.cs = this.cs === undefined ? side : this.cs + (side - this.cs) * Math.min(1, dt * 6);
@@ -611,9 +616,12 @@ export class Match {
 
   drawBus(md) {
     const B = this.bus;
-    if (B.d > B.len + 260) return;
+    if (B.d > B.len + 260 || B.d < -5) return;
     const m = new THREE.Matrix4().makeRotationY(B.yaw).setPosition(B.x0 + B.dx * B.d, B.y + Math.sin(this.time * 0.9) * 0.4, B.z0 + B.dz * B.d), d = Math.hypot(m.elements[12] - this.cam.position.x, m.elements[13] - this.cam.position.y, m.elements[14] - this.cam.position.z) * 0.35;
     md.add('bus', m, null, null, d); md.add('busballoon', m, null, null, d);
+    // burners at the back leave two blue trails
+    const fx = this.fx, c = Math.cos(B.yaw), s = Math.sin(B.yaw), P = (x, y, z) => [m.elements[12] + x * c + z * s, m.elements[13] + y, m.elements[14] - x * s + z * c];
+    for (const x of [-1.72, 1.72]) { const f = 0.85 + Math.random() * 0.3, a = P(x, 1.05, 5.0), b = P(x, 1.05, 5.8), e = P(x, 1.05, 6.9); fx.quad(...a, 0.55 * f, 0, 5, 8, 14, 0.9, 0); fx.quad(...b, 0.42 * f, 0, 1.6, 3.6, 10, 0.8, 0); fx.quad(...e, 0.3 * f, 0, 0.7, 1.4, 6, 0.6, 0); if (d < 60) fx.add({ x: e[0], y: e[1], z: e[2], vx: 0, vy: 0, vz: 0, g: 0, drag: 0, life: 1.1, size: 0.16, grow: 0.5, sh: 2, c: [0.55, 0.75, 1.3], a: 0.22 }); }
   }
 
   drawActors(dt, md) {
@@ -647,6 +655,7 @@ export class Match {
   indoor(a) { if ((a.inT = (a.inT || 0) - 1) < 0) { a.inT = 12; const i = Math.floor(a.pos.x / T), k = Math.floor(a.pos.z / T), l = Math.floor((a.pos.y + 0.5) / L); a.inA = this.pieces.get(FLOOR, i, k, l + 1) || this.pieces.get(ROOF, i, k, l + 1) ? 0.7 : 1; } a.inV = (a.inV ?? 1) + ((a.inA ?? 1) - (a.inV ?? 1)) * 0.1; return a.inV; }
 
   dispose() {
+    this.intro?.stop();
     this.stunts?.dispose();
     const g = this.gfx;
     for (const sc of [g.scene, g.shadow, g.over]) { const l = [...sc.children]; for (const o of l) { sc.remove(o); o.geometry?.dispose?.(); } }
