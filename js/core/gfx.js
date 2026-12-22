@@ -198,7 +198,7 @@ void main() { float ly = floor(vC.a * 32.); bool flatC = ly > 29.5; vec3 a, nr; 
   if (flatC) { a = ly > 30.5 ? vC.rgb : vA.rgb; ro = vU.x; met = step(.4, vU.y); if (ly < 30.5) { coat = 1.; ro = .35; met = 0.; } }
   else { a = tc; N = bump(M, vW, vU.xy, (nr.xy - .5) * vec2(2., -2.)); met = step(.5, nr.z); ro = met > .5 ? (nr.z - .55) / .45 : nr.z / .45; }
   vec3 em = vec3(0.); float k = vB.a;
-  if (k > 0. && !flatC) { float l = dot(a, vec3(.3, .59, .11)); vec2 q = vU.xy * 9.; float n = texture2D(uNoise, q * .11).r; float mask = k > 1. ? 1. : smoothstep(.52, .54, n); a = mix(a, vB.rgb * (.22 + sqrt(l) * 1.5), mask * min(k, 1.)); met = mix(met, 1., mask * .8 * min(k, 1.)); ro = mix(ro, .3, mask * .6); }
+  if (k > 0. && !flatC) { float l = dot(a, vec3(.3, .59, .11)); vec2 q = vU.xy * 9.; float n = texture2D(uNoise, q * .11).r; float mask = k > 1. ? 1. : smoothstep(.56, .575, n); a = mix(a, vec3(l) * vec3(.80, .84, .92), .82); a = mix(a, vB.rgb * (.10 + sqrt(l) * 1.0), mask * min(k, 1.)); met = mix(met, 1., mask * .8 * min(k, 1.)); ro = mix(ro, .28, mask * .7); }
   float fl = floor(vA.a), amb = vA.a - fl; amb = amb < .01 ? 1. : amb;
   vec3 c = lit(a, N, vW, clamp(ro, .1, 1.), met, amb, 0., .55) + em;
   if (coat > 0.) { float fr = .04 + .96 * pow(max(1. - max(dot(M, V), 0.), 0.), 5.); vec3 H = normalize(V + uSun); c = mix(c, envAt(reflect(-V, M), .03), fr) + uSunC * sunShadow(vW, M) * pow(max(dot(M, H), 0.), 700.) * 5. * step(0., dot(M, uSun)); }

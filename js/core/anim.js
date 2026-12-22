@@ -125,7 +125,7 @@ export class Body {
     let rel = 0, back = 1;
     if (sp > 0.4 && ground) { rel = wrapAngle(Math.atan2(-s.vx, -s.vz) - s.yaw); if (Math.abs(rel) > 1.95) { back = -1; rel = wrapAngle(rel + Math.PI); } }
     this.hipYaw += wrapAngle(rel - this.hipYaw) * Math.min(1, dt * 10);
-    const v = w.speed, stride = w.crouch > 0.5 ? 1.9 : v < 2.6 ? 2.0 : v < 6.6 ? 4.2 : 4.7;
+    const v = w.speed, stride = w.crouch > 0.5 ? 1.9 : v < 2.6 ? 2.0 : v < 6.6 ? 4.2 : 4.75;
     this.phase = (this.phase + (dt * v * back) / stride + 10) % 1;
     this.start();
     const P = (n) => this.phase * clip(n).T;
@@ -134,12 +134,13 @@ export class Body {
       this.lay('Idle_Loop', this.idle, 1);
       this.lay('Walk_Loop', P('Walk_Loop'), clamp(v / 2.2, 0, 1));
       this.lay('Jog_Fwd_Loop', P('Jog_Fwd_Loop'), clamp((v - 2.2) / 2.2, 0, 1));
-      this.lay('Sprint_Loop', P('Sprint_Loop'), clamp((v - 5.8) / 1.4, 0, 1));
+      this.lay('Sprint_Loop', P('Sprint_Loop'), clamp((v - 5.8) / 1.4, 0, 1) * 0.5);
+      if (w.sprint > 0.02) this.lay('Jog_Fwd_Loop', P('Jog_Fwd_Loop'), w.sprint * 0.5, UPPER); // a calmer upper body than a track sprinter's
       if (w.crouch > 0.01) { this.lay('Crouch_Idle_Loop', this.idle, w.crouch * (1 - clamp(v / 1.6, 0, 1))); this.lay('Crouch_Fwd_Loop', P('Crouch_Fwd_Loop'), w.crouch * clamp(v / 1.6, 0, 1)); }
       this.lay('Slide_Loop', this.idle, w.slide);
       this.lay('Jump_Loop', this.idle, w.air);
       if (w.swim > 0.01) { this.lay('Swim_Idle_Loop', this.idle, w.swim); this.lay('Swim_Fwd_Loop', this.idle, w.swim * clamp(v / 2, 0, 1)); }
-      this.lay('Jump_Loop', this.idle * 0.7, Math.max(w.glide, w.dive));
+      this.lay('Idle_Loop', this.idle, Math.max(w.glide, w.dive));
       this.lay('Driving_Loop', this.idle, w.sit);
       if (s.act) this.lay(s.act, s.actT, s.actW ?? 1, sp > 0.6 || !ground || s.upper ? UPPER : null);
       if (w.hold > 0.02 || s.item) this.lay('Pistol_Idle_Loop', 0, 1, FINGER);
@@ -148,13 +149,12 @@ export class Body {
   }
 
   solve(s) {
-    const R = this.rig, w = this.w, q = this.q, d = this.d, n = R.id, wq = this.wq, wp = this.wp;
+    const sp0 = Math.hypot(s.vx || 0, s.vz || 0), R = this.rig, w = this.w, q = this.q, d = this.d, n = R.id, wq = this.wq, wp = this.wp;
     for (let i = 0; i < NB; i++) qm(q, i * 4, R.Q, i * 4, d, i * 4);
-    if (w.dive > 0.01) for (let i = 7; i <= 44; i++) if (ARMS(i) && !FINGER(i)) { const o = i * 4, g = slerp([q[o], q[o + 1], q[o + 2], q[o + 3]], [R.Q[o], R.Q[o + 1], R.Q[o + 2], R.Q[o + 3]], w.dive * 0.8); q.set(g, o); }
     const alive = s.mode !== 'dead' && s.mode !== 'dance', hy = alive ? this.hipYaw : 0, pitch = alive ? clamp(s.pitch, -1.2, 1.2) : 0, hold = w.hold, chest = hold * (0.18 + w.aim * 0.28) * (s.gun?.one ? 0.4 : 1), acts = alive && s.mode === 'ground' ? 1 : hold;
     const lean = -this.lean;
     if (hy) { const y = ax(0, 1, 0, hy); q.set(qmul(y, [q[0], q[1], q[2], q[3]]), 0); }
-    const tw = ax(0, 1, 0, -hy / 3 - chest / 3), rec = s.mode === 'car' ? (s.seat?.rec ?? 0.15) / 3 : 0, bend = ax(1, 0, 0, -pitch * 0.24 * acts + this.flinch * 0.12 - w.sprint * 0.02 - rec), roll = ax(0, 0, 1, lean / 3);
+    const tw = ax(0, 1, 0, -hy / 3 - chest / 3), rec = s.mode === 'car' ? (s.seat?.rec ?? 0.15) / 3 : 0, bend = ax(1, 0, 0, -pitch * 0.24 * acts + this.flinch * 0.12 - w.sprint * 0.055 - rec + w.dive * -0.10), roll = ax(0, 0, 1, lean / 3);
     R.hook = (i) => {
       if (i === n.spine_01 || i === n.spine_02 || i === n.spine_03) { const a = qmul(qmul(bend, qmul(roll, tw)), [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]]); wq.set(a, i * 4); } else if (i === n.Head && alive) {
         const look = qmul(qmul(ax(1, 0, 0, -pitch * 0.75), ax(0, 0, 1, hold * w.aim * 0.10)), [R.wq[i * 4], R.wq[i * 4 + 1], R.wq[i * 4 + 2], R.wq[i * 4 + 3]]), a = [wq[i * 4], wq[i * 4 + 1], wq[i * 4 + 2], wq[i * 4 + 3]]; wq.set(slerp(a, look, s.act ? 0.35 : s.mode === 'car' ? 0.4 : 0.8), i * 4);
@@ -173,7 +173,8 @@ export class Body {
       let rQ = qmul(qmul(ax(0, 1, 0, 0.55), ax(1, 0, 0, 0.42 - pitch * 0.35)), ax(0, 1, 0, Math.PI)), pR = [sh[0] * 0.75, sh[1] - (long ? 0.24 : 0.22), sh[2] + (long ? 0.24 : 0.32)];
       // carried out to the right, so whoever looks over the shoulder sees the weapon
       if (s.carry) { rQ = qmul(qmul(ax(0, 1, 0, -0.42), ax(1, 0, 0, -0.16 - pitch * 0.5)), ax(0, 1, 0, Math.PI)); pR = [sh[0] * 1.38, sh[1] - (long ? 0.21 : 0.15), sh[2] + (long ? 0.20 : 0.34)]; }
-      const sQ = qmul(qmul(ax(0, 1, 0, 0.95), ax(1, 0, 0, -0.55)), ax(0, 1, 0, Math.PI)), pS = [sh[0] * 0.8, sh[1] - 0.26, sh[2] + 0.2];
+      // sprinting: held close across the chest, swinging a little with every stride
+      const st = this.phase * 6.2832, sQ = qmul(qmul(ax(0, 1, 0, 0.98 + Math.sin(st) * 0.09), ax(1, 0, 0, -0.42 + Math.sin(st * 2) * 0.05)), ax(0, 1, 0, Math.PI)), pS = [sh[0] * 0.42 + Math.sin(st) * 0.035, sh[1] - 0.27 + Math.sin(st * 2 + 0.6) * 0.018, sh[2] + 0.27];
       const ready = Math.max(w.aim, s.ready ? 0.92 : 0);
       this.rd = (this.rd ?? 0) + (ready - (this.rd ?? 0)) * 0.3;
       let gq = slerp(rQ, sQ, w.sprint * 0.9), gp = mix(pR, pS, w.sprint * 0.9);
@@ -191,7 +192,22 @@ export class Body {
       this.reach('l', add(add(L, LF, -R.arm.l.palm), LP, -0.03), LF, LP, [0.7, -1, 0.1], hold);
       this.gunQ = gq; this.gunP = gp;
     } else if (w.glide > 0.05 && s.mode === 'glide') {
-      for (const [k, x] of [['l', 0.30], ['r', -0.30]]) this.reach(k, [x, R.shoulder[1] + 0.52, 0.06], [0, 0.95, 0.3], [0, 0, 1], [x * 2, -0.4, -0.6], w.glide);
+      // hanging in the harness: hands on the toggles, legs together and trailing behind every swing
+      const t = this.idle, sw = Math.sin(t * 1.5) * 0.03, dr = clamp(sp0 * 0.016, 0, 0.26), h = P(1);
+      for (const [k, m] of [['l', 1], ['r', -1]]) {
+        const pull = clamp(-(s.bank || 0) * m, 0, 1) * 0.30;
+        this.reach(k, [m * 0.385, R.shoulder[1] + 0.40 - pull, 0.10], [m * -0.15, 0.95, 0.25], [0, 0.2, 1], [m * 0.9, -0.5, -0.35], w.glide);
+        this.reach(`leg_${k}`, [h[0] + m * 0.10 + sw, h[1] - 0.80 + (m > 0 ? 0.03 : 0), h[2] + 0.10 - dr + sw * m], [m * 0.12, -0.62, 0.72], [0, 0.75, 0.6], [m * 0.15, 0.1, 1], w.glide);
+      }
+    } else if (w.dive > 0.05 && s.mode === 'dive') {
+      // free fall: a flat arch with bent arms and legs, or a head-first dart when looking down
+      const t = this.idle, f = s.dart || 0, h = P(1), Y = R.shoulder[1], wb = (a, b) => Math.sin(t * a + b) * 0.022 + Math.sin(t * a * 2.7 + b * 2) * 0.010;
+      for (const [k, m] of [['l', 1], ['r', -1]]) {
+        const open = [m * (0.60 + wb(5, m)), Y + 0.24 + wb(4.1, m * 2), -0.10 + wb(6.3, m)], shut = [m * 0.36, h[1] - 0.02, -0.16 + wb(7, m)];
+        this.reach(k, mix(open, shut, f), nrm(mix([m * 0.25, 0.95, 0.05], [m * 0.1, -1, -0.12], f)), nrm(mix([0, -0.1, 1], [-m, 0, 0.2], f)), mix([m * 0.8, -0.9, -0.3], [m, 0.2, -0.6], f), w.dive);
+        const lo = [h[0] + m * (0.30 + wb(5.2, m)), h[1] - 0.60, h[2] - 0.40 + wb(4.7, m * 3)], ls = [h[0] + m * 0.10, h[1] - 0.80, h[2] - 0.16 + wb(6, m)];
+        this.reach(`leg_${k}`, mix(lo, ls, f), nrm(mix([m * 0.2, -0.35, -0.9], [0, -0.95, -0.2], f)), nrm([0, -0.9, 0.35]), [m * 0.35, -0.2, 1], w.dive);
+      }
     } else if (w.sit > 0.5) {
       // everything is measured from the hips, which rest exactly on the seat
       const h = P(1), S = s.seat || { foot: [-0.2, 0.6], rec: 0.15, wheel: 0.5 }, st = -(s.steer || 0) * 0.7;

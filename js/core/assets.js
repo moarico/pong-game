@@ -1,5 +1,6 @@
 // Loads every model, texture and animation once, behind the loading bar.
 import { busRig } from './rig.js';
+import { chute } from './chute.js';
 import * as THREE from 'three';
 import { loadPack, geometry, imagePixels, arrayTexture, progress } from './pack.js';
 import { G } from './gfx.js';
@@ -55,6 +56,7 @@ export async function loadAll(onProgress) {
     const c = A.geo[k]?.attributes.acol.array; if (!c) continue;
     for (let i = 0; i < c.length; i += 4) if (c[i + 3] > 246) { const r = c[i], g = c[i + 1], b = c[i + 2]; if (Math.min(r, g, b) > 110) { c[i] = 9; c[i + 1] = 40; c[i + 2] = 165; } else if (r > 90 && g < r * 0.35) { c[i] = 255; c[i + 1] = 135; c[i + 2] = 12; } }
   }
+  A.geo.glider = chute(); delete A.geo['glider~'];
   A.geo.busballoon = busRig(); for (const n of ['busballoon~', 'busballoon_1', 'busballoon_2', 'busballoon_low']) delete A.geo[n];
   A.tex.cc = arrayTexture(col, 1024, n, true, { repeat: false, aniso: 4 });
   A.tex.cn = arrayTexture(nor, 512, n, false, { repeat: false, aniso: 2 });

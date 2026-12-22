@@ -210,6 +210,8 @@ export class Actor {
     s.gun = info ? { fore: info.fore, mag: info.mag, stock: info.stock, one: d.model === 'pistol', shoulder: d.model === 'rocket' } : null;
     s.item = !g && !this.building && this.mode === 'ground' && !this.swim && (this.cur < 0 || this.item) ? 1 : 0;
     s.reload = this.reloadT >= 0 ? this.reloadT : -1; s.pump = d?.shell && this.pumpT < 1 ? this.pumpT : 0;
+    // banking in the air: into the turn while falling, a pendulum under the canopy
+    { const lat = this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw), fw = -this.vel.x * Math.sin(this.yaw) - this.vel.z * Math.cos(this.yaw), k = Math.min(1, dt * 4), air = this.mode === 'glide' || this.mode === 'dive'; this.bank = (this.bank || 0) + ((air ? clamp(lat / 14, -1, 1) : 0) - (this.bank || 0)) * k; this.surge = (this.surge || 0) + ((air ? clamp(fw / 14, -1, 1) : 0) - (this.surge || 0)) * k; this.dart = (this.dart || 0) + ((this.mode === 'dive' ? clamp((-this.pitch - 0.45) * 2.2, 0, 1) : 0) - (this.dart || 0)) * k; this.chuteT = this.mode === 'glide' ? (this.chuteT || 0) + dt : 0; s.bank = this.bank; s.dart = this.dart; }
     s.seat = this.car?.pose; s.steer = this.car?.steer || 0;
     s.act = null; s.upper = false;
     if (!this.alive) s.actT = this.deadT;
