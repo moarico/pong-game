@@ -16,6 +16,8 @@ Stormdrop's code is in this repository. The art and sound come from these free s
 
 **Gunshots**: The Free Firearm Sound Library (CC0).
 
+**Footsteps, engines, wind, sea, storm, birds, horn, tires, whooshes, parachute**: Joseph Sardin, [BigSoundBank.com](https://bigsoundbank.com) (CC0).
+
 **Other sounds** (CC0, from OpenGameArt and Kenney): 100 CC0 SFX 1 and 2, breaking and falling objects, independent.nu wood cracks, 25 CC0 bang sounds, 80 CC0 RPG SFX, CC0 sound loops, Kenney interface sounds, Fantozzi's footsteps, metal footsteps, qubodup's punches, starninjas' impacts, swishes, water splashes, reload and shotgun clips, park ambience.
 
 **Music** (CC0, OpenGameArt): Sidekick, The Rush, Determined Pursuit, Victory.

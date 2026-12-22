@@ -214,7 +214,6 @@ export class Match {
     if (p.y - g > 0.04) { const q = this.pieces.get(FLOOR, Math.floor(p.x / T), Math.floor(p.z / T), Math.round(p.y / L)); m = q ? (q.mat === 'wood' ? 'wood' : q.mat === 'metal' ? 'metal' : 'stone') : 'wood'; } else if (g < 0.05) m = 'water'; else { const L2 = this.land.paint, S = Math.round(Math.sqrt(L2.spl.length / 4)), q = S / MAP.size, i = (((p.z + MAP.half) * q) | 0) * S * 4 + (((p.x + MAP.half) * q) | 0) * 4; if (L2.spl[i + 3] < 30 && L2.spl[i] < 120) m = 'stone'; }
     const me = a === this.me, q = a.crouched ? 0.35 : a.sprinting ? 1 : 0.72, A1 = this.app.audio;
     A1.play(`st_${m}`, me ? null : p, (me ? 0.4 : 0.9) * q * (0.85 + Math.random() * 0.3), 0.97 + Math.random() * 0.06);
-    if (me && !a.crouched) A1.play('cloth', null, 0.16 * q);
     // a little dust kicked up behind a running foot
     if (a.sprinting && (m === 'grass' || m === 'water') && Math.hypot(p.x - this.cam.position.x, p.z - this.cam.position.z) < 40) for (let i = 0; i < 3; i++) this.fx.add({ x: p.x + (Math.random() - 0.5) * 0.2, y: p.y + 0.05, z: p.z + (Math.random() - 0.5) * 0.2, vx: -a.vel.x * 0.10 + (Math.random() - 0.5) * 0.7, vy: 0.5 + Math.random() * 0.6, vz: -a.vel.z * 0.10 + (Math.random() - 0.5) * 0.7, g: 0.6, drag: 3, life: 0.45, size: 0.05, grow: 0.7, sh: 2, c: m === 'water' ? [0.75, 0.85, 0.95] : [0.36, 0.32, 0.25], a: m === 'water' ? 0.4 : 0.2 });
   }
@@ -617,7 +616,6 @@ export class Match {
     a.loop('chest', 'l_chest', cd < 13 ? 0.4 * (1 - cd / 13) ** 1.3 : 0); a.loop('heal', 'l_heal', me.healT >= 0 ? 0.35 : 0);
     let e = null, ed = 90; for (const q of this.cars.list) if (q.driver && !q.dead) { const d = Math.hypot(q.pos.x - c.x, q.pos.z - c.z); if (d < ed) { ed = d; e = q; } }
     // the engine climbs through its gears: a low growl at idle fading into a howl near the top of each
-    a.inside = this.indoor(me) < 0.9 ? 1 : 0;
     let rv = 0; if (e) { const u = (Math.abs(e.sp) / 27) * (e.boat ? 1.2 : 3.6), k = e.boat ? 0 : Math.min(3, u | 0); rv = clamp(e.boat ? u : (u - k) * 0.62 + (k ? 0.36 : 0) + (e.boosting ? 0.2 : 0), 0, 1.15); }
     this.rev = (this.rev || 0) + (rv - (this.rev || 0)) * 0.12; rv = this.rev;
     const ev = e ? 0.42 * (1 - ed / 90) ** 1.5 : 0;
