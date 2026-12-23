@@ -36,7 +36,7 @@ const CONTROLS_HTML = `
       <tr><td>Quick chat</td><td>1 2 3 4</td><td>7 8 9 0</td></tr>
       <tr><td>Pause</td><td>Esc</td><td>P</td></tr>
     </table>
-    <p class="hint">In single player both key sets work. Flip = jump, then jump again while holding a direction.</p>
+    <p class="hint">With one keyboard player, both key sets work (WASD or the arrows). Flip = jump, then jump again while holding a direction.</p>
   </div>
 </div>`;
 

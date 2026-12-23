@@ -41,8 +41,9 @@ export class Match {
     this.ball = this.ballModel.mesh;
     this.group.add(this.ball, this.ballModel.marker);
 
-    // players
+    // players; a lone keyboard player gets both WASD and the arrow keys
     this.players = [];
+    const loneKeys = cfg.humans.filter((h) => h.device.type === 'kb').length === 1;
     const names = shuffle(BOT_NAMES.slice());
     const carNumbers = shuffle([7, 9, 11, 17, 21, 24, 33, 42, 55, 73, 88, 99]);
     for (const team of [0, 1]) {
@@ -53,7 +54,7 @@ export class Match {
         car.assist = !!h && !!app.settings.aimHelp;
         const model = new CarModel(team, carNumbers.pop(), q, h ? h.look : randomLook());
         this.group.add(model.root);
-        const p = { car, model, human: !!h, device: h ? h.device : null, bot: h ? null : new Bot(car, cfg.difficulty), name: car.name };
+        const p = { car, model, human: !!h, device: !h ? null : loneKeys && h.device.type === 'kb' ? { type: 'kb', layout: 'solo' } : h.device, bot: h ? null : new Bot(car, cfg.difficulty), name: car.name };
         this.players.push(p);
       }
     }

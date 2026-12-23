@@ -333,3 +333,7 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 .cine-text.dunk { top: 18.5%; }
 .cine-text.dunk .cine-main { font-size: clamp(36px, 9vmin, 104px); }
 .cine-text.dunk .cine-main { color: #fff3e2; text-shadow: 0 0 34px #ff6a1a, 0 0 80px #c8210a, 0 6px 14px rgba(0,0,0,0.7); }
+
+/* shown while another part of the page has the keyboard */
+.keys-hint { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #ffd23b; color: #10131c; padding: 9px 18px; z-index: 70; font-weight: 700; font-size: 19px; pointer-events: none; }
+.keys-hint.hidden { display: none; }

@@ -11,7 +11,7 @@
     "bake": "node scripts/bake-cars.mjs",
     "start": "npx --yes http-server -p 8080 -c-1 .",
     "test": "node tests/physics.test.mjs && node tests/modes.test.mjs && node tests/rules.test.mjs && node tests/ai.sim.mjs pro 1 60",
-    "test:browser": "node tests/browser/twoplayer.cjs && node tests/browser/mixed.cjs && node tests/browser/rumble.cjs && node tests/browser/flow.cjs && node tests/browser/settings.cjs",
+    "test:browser": "node tests/browser/twoplayer.cjs && node tests/browser/mixed.cjs && node tests/browser/rumble.cjs && node tests/browser/flow.cjs && node tests/browser/keys.cjs && node tests/browser/settings.cjs",
     "screenshots": "node tests/browser/screenshots.cjs"
   },
   "devDependencies": {

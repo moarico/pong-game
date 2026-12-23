@@ -74,6 +74,10 @@ class App {
     this.hud.show(false);
     this.menu = new Menu(this, document.getElementById('menu'));
     this.container = document.getElementById('game');
+    this.keysHint = document.createElement('div');
+    this.keysHint.className = 'keys-hint hidden';
+    this.keysHint.textContent = 'Click the game to use the keyboard';
+    document.body.appendChild(this.keysHint);
     this.paused = false;
     this.match = null;
     this.buildGraphics();
@@ -197,6 +201,8 @@ class App {
     this.input.update();
     const nav = this.input.menu();
     if (this.menu.visible) this.menu.update(nav);
+    // say so while keys cannot reach the game (controller players do not need to know)
+    this.keysHint.classList.toggle('hidden', document.hasFocus() || this.input.connectedPads().length > 0);
     if (this.match) {
       if (this.paused) {
         for (const e of this.match.engines) this.audio.updateEngine(e, 0, 0, false, false, false);

@@ -77,6 +77,11 @@ export class Input {
       if (this.onActivity) this.onActivity();
     });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    // inside another page the game only hears keys once it has focus, so take it whenever we may
+    const grab = () => { if (!document.hasFocus()) window.focus(); };
+    grab();
+    window.addEventListener('pointerdown', grab);
+    document.addEventListener('pointerenter', grab);
     window.addEventListener('blur', () => { this.keys.clear(); this.mouse.clear(); });
     window.addEventListener('pointerdown', () => { if (this.onActivity) this.onActivity(); });
     // mouse buttons drive the keyboard & mouse player; menus still get normal clicks
