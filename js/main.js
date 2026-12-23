@@ -124,6 +124,7 @@ class App {
   }
 
   apply() { const s = this.settings; this.audio.volume(); if (this.gfx && this.gfx.quality !== s.quality) { this.gfx.setQuality(s.quality); if (this.match) this.match.land.grassOn = s.quality > 0; } this.fpsEl.hidden = !s.fps; }
+  resetSettings() { const { name, outfit, glider, pick, players, difficulty } = this.settings; Object.assign(this.settings, DEF, { binds: {}, name, outfit, glider, pick, players, difficulty }); this.input.rebind(); } // keeps your name, look and match choices
   save() { try { localStorage.setItem(KEY, JSON.stringify({ settings: this.settings, stats: this.stats })); } catch { /* private window */ } }
 }
 
