@@ -161,24 +161,30 @@ export class Menu {
     const s = this.app.settings;
     const m = MODES[mode];
     const p = this.panel(m.title, mode === 'solo' ? 'You (blue) vs CPU (orange)' : mode === 'versus' ? 'Player 1 (blue) vs Player 2 (orange) · split screen' : 'Player 1 & Player 2 (blue) vs CPU (orange) · split screen');
-    this.option(p, 'Map', [{ label: 'Random', value: 'random' }].concat(list(MAPS)), () => s.map, (v) => {
-      s.map = v; place.textContent = placeText();
-      if (this.app.match.attract) this.app.match.setMap(v);
-    });
-    const placeText = () => (MAPS[s.map] ? MAPS[s.map].blurb : 'A different map every match.');
-    const place = el('div', 'mode-blurb', p, placeText());
     const teamSizes = mode === 'coop' ? [{ label: '2 vs 2', value: 2 }, { label: '3 vs 3', value: 3 }] : [{ label: '1 vs 1', value: 1 }, { label: '2 vs 2', value: 2 }, { label: '3 vs 3', value: 3 }];
     const key = 'teamSize_' + mode;
     if (!teamSizes.some((t) => t.value === s[key])) s[key] = teamSizes[0].value;
-    this.option(p, 'Game mode', GAME_MODES, () => s.gameMode, (v) => { s.gameMode = v; sync(); });
+    // the choices that matter most come first, so they are on screen when this opens
+    this.button(p, mode === 'solo' ? 'KICK OFF' : 'CONTINUE', () => go(), 'primary');
+    const room = (v) => { if (this.app.match.attract) this.app.match.setMap(v); };
+    const modeRow = this.option(p, 'Game mode', GAME_MODES, () => s.gameMode, (v) => {
+      const was = s.gameMode;
+      s.gameMode = v; sync();
+      if (v === 'hoops') room('hoops'); else if (was === 'hoops') room(s.map === 'random' ? 'stadium' : s.map);
+    });
     const blurb = el('div', 'mode-blurb', p);
     const power = this.option(p, 'Power-ups', [{ label: 'All, random', value: 'all' }].concat(ITEM_KEYS.map((k) => ({ label: `${ITEMS[k].name} only`, value: k }))), () => s.items, (v) => { s.items = v; });
+    const mapRow = this.option(p, 'Map', [{ label: 'Random', value: 'random' }].concat(list(MAPS)), () => s.map, (v) => { s.map = v; sync(); room(v); });
+    const place = el('div', 'mode-blurb', p);
+    // rows that do not apply to the chosen mode are hidden and skipped
     const sync = () => {
       blurb.textContent = (GAME_MODES.find((g) => g.value === s.gameMode) || GAME_MODES[0]).blurb;
-      const on = s.gameMode === 'rumble', at = this.items.indexOf(power);
-      power.el.classList.toggle('hidden', !on);
-      if (on && at < 0) this.items.splice(2, 0, power);
-      else if (!on && at >= 0) this.items.splice(at, 1);
+      place.textContent = MAPS[s.map] ? MAPS[s.map].blurb : 'A different map every match.';
+      const extra = [[power, s.gameMode === 'rumble'], [mapRow, s.gameMode !== 'hoops']];
+      this.items = this.items.filter((i) => i !== power && i !== mapRow);
+      this.items.splice(this.items.indexOf(modeRow) + 1, 0, ...extra.filter((e) => e[1]).map((e) => e[0]));
+      for (const [row, on] of extra) row.el.classList.toggle('hidden', !on);
+      place.classList.toggle('hidden', s.gameMode === 'hoops');
     };
     sync();
     this.option(p, 'Team size', teamSizes, () => s[key], (v) => { s[key] = v; });
@@ -201,10 +207,9 @@ export class Menu {
       if (mode === 'solo') this.app.startMatch({ mode, map: s.map, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: s[key], duration: s.duration, difficulty: s.difficulty, split: s.split, humans: [{ device: { type: 'any' }, team: 0, name: 'You', look: { ...s.looks[0] } }] });
       else this.show('join', mode);
     };
-    this.button(p, mode === 'solo' ? 'KICK OFF' : 'CONTINUE', go, 'primary');
     this.button(p, 'BACK', () => this.show('main'));
     this.onBack = () => this.show('main');
-    this.focus = this.items.length - 2;
+    this.focus = 0;
   }
 
   // picks one part of player i's look

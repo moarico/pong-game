@@ -23,7 +23,8 @@ test('random never repeats a map and reaches all of them', () => {
 });
 test('a named map is kept and an unknown one falls back', () => { assert.equal(pickMap('mars'), 'mars'); assert.equal(pickMap('nope'), 'stadium'); });
 test('hoops only apply to modes that can use them', () => {
-  for (const [mode, on] of [['soccar', true], ['rumble', true], ['snowday', false], ['spikerush', false], ['heatseeker', false]]) { setRules({}, mode, 'hoops'); assert.equal(RULES.hoops, on, mode); }
+  for (const [mode, on] of [['soccar', true], ['rumble', true], ['snowday', false], ['spikerush', false], ['heatseeker', false], ['hoops', true]]) { setRules({}, mode, 'hoops'); assert.equal(RULES.hoops, on, mode); }
+  setRules({}, 'hoops', 'mars'); assert.equal(RULES.hoops, true);
   setRules({}, 'soccar', 'mars'); assert.equal(RULES.hoops, false);
 });
 

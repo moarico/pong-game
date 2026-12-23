@@ -16,7 +16,7 @@ export class Showroom {
     this.engines = []; this.humans = []; this.players = [];
     this.state = 'menu';
     setRules();
-    this.setMap(app.settings.map);
+    this.setMap(app.settings.gameMode === 'hoops' ? 'hoops' : app.settings.map);
     app.arena.clearGround();
     this.group = new THREE.Group();
     app.gfx.scene.add(this.group);

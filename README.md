@@ -24,7 +24,7 @@ A Rocket League–style car soccer game that runs in the browser. It has 3D grap
 
 - **Physics close to the real game.** It uses Rocket League's units and numbers: 2300 uu/s top speed, boost, supersonic, jump and double jump, flips and dodges, air roll, powerslide, and Psyonix-style ball hits. Cars can drive up the curved walls. The ball bounces and spins realistically.
 - **Full soccar arena.** Standard field size with the corner walls and goals. All 34 boost pads are in their real positions: 6 big pads give 100 boost and 28 small pads give 12.
-- **Game modes**: Soccar (standard), **Heatseeker** (after every touch the ball homes in on a goal and curves in on its own) and **Rumble** (power-ups such as grappling hooks and tornadoes). Details are below.
+- **Game modes**: Soccar (standard), **Basketball** (raised hoops on the indoor court), **Heatseeker** (after every touch the ball homes in on a goal and curves in on its own) and **Rumble** (power-ups such as grappling hooks and tornadoes). Details are below.
 - **Ways to play**
   - *Play vs CPU*: 1v1, 2v2 or 3v3 against bots with three skill levels (Rookie, Pro, All-Star).
   - *2 Players — Versus*: split screen, Player 1 (blue) vs Player 2 (orange). You can fill the teams with bots for 2v2 or 3v3.

@@ -29,7 +29,7 @@ export class Match {
     this.app = app;
     this.cfg = cfg;
     this.gameMode = cfg.gameMode || 'soccar';
-    this.map = pickMap(cfg.map);
+    this.map = pickMap(this.gameMode === 'hoops' ? 'hoops' : cfg.map);
     setRules(cfg.mutators, this.gameMode, this.map);
     const q = app.settings.quality;
     const ice = this.gameMode === 'snowday';

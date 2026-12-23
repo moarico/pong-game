@@ -37,7 +37,7 @@ export function setRules(mutators = {}, gameMode = 'soccar', map = 'stadium') {
   RULES.puck = gameMode === 'snowday';
   BALL_R = RULES.puck ? BALL.puckR : BALL.radius * m.ballSize;
   // hoops need a ball you can lift; the other modes keep their goals on the court
-  RULES.hoops = map === 'hoops' && (gameMode === 'soccar' || gameMode === 'rumble');
+  RULES.hoops = gameMode === 'hoops' || (map === 'hoops' && (gameMode === 'soccar' || gameMode === 'rumble'));
   RULES.ballMax = m.ballSpeed;
   RULES.bounce = m.bounce;
   RULES.boost = m.boost;

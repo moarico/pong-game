@@ -16,6 +16,7 @@ export const MODES = {
 
 export const GAME_MODES = [
   { label: 'Soccar', value: 'soccar', blurb: 'Classic car soccer. Hit the ball into the other goal.' },
+  { label: 'Basketball', value: 'hoops', blurb: 'On the indoor court. Hit the ball toward the hoop and it lobs up: drop it through the rim.' },
   { label: 'Snow Day', value: 'snowday', blurb: 'Ice hockey with cars: a flat puck on a frozen rink.' },
   { label: 'Rumble', value: 'rumble', blurb: 'Grappling hooks, tornadoes, haymakers and more power-ups.' },
   { label: 'Spike Rush', value: 'spikerush', blurb: 'Touch the ball and it sticks to you. Carry it in, but carriers can be blown up.' },
