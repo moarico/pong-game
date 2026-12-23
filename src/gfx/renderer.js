@@ -54,7 +54,7 @@ export class GameRenderer {
     this.overrideScene = null;
     this.views = [];
     this.exposure = 1;
-    this.bloom = { strength: 1, radius: 1 }; // the cinematic softens this
+    this.bloom = { strength: 1, radius: 1 };
     this.shaft = 1;
     this.fade = 1;
     this.scale = 1;

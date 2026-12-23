@@ -120,6 +120,7 @@ export class Match {
 
   dispose() {
     if (this.cine) { this.cine.dispose(); this.cine = null; }
+    if (this.cup) { this.cup.dispose(); this.cup = null; }
     this.app.gfx.scene.remove(this.group);
     for (const p of this.players) p.model.dispose();
     if (this.modeFx) this.modeFx.dispose();

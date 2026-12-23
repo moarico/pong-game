@@ -2,7 +2,8 @@
 import { S, TEAM_COLORS } from '../config.js';
 import { restY } from '../physics/ball.js';
 import { SHAPE } from '../gfx/fx.js';
-import { VictoryCinematic } from '../gfx/victory.js';
+import { NightShow } from '../gfx/show.js';
+import { Trophy } from '../gfx/show/trophy.js';
 
 export const ending = {
   finish() {
@@ -16,14 +17,14 @@ export const ending = {
     this.app.arena.cheer(0.9);
     this.app.arena.celebrate(win);
     this.botTalk('end', 0.9);
-    // win or lose, a local player goes into the black hole before the results
+    // win or lose, the winners get their night show before the results
     const rank = (p) => (p.car.team === win ? 1e6 : 0) + p.car.stats.score;
     const champ = [...this.humans].sort((a, b) => rank(b) - rank(a))[0];
     if (champ && this.app.settings.victoryFx !== false) {
       this.app.hud.hideBanner();
       this.effects.clear();
       this.state = 'victory';
-      this.cine = new VictoryCinematic(this, champ, win);
+      this.cine = new NightShow(this, champ, win);
     } else this.podium();
   },
 
@@ -52,6 +53,11 @@ export const ending = {
     this.world.ball.pos.set(900, restY(), 1500);
     this.world.ball.prevPos.copy(this.world.ball.pos);
     this.ball.visible = true;
+    // the cup stands behind them
+    if (!this.cup) {
+      this.cup = new Trophy(this.group, TEAM_COLORS[win]);
+      this.cup.root.position.set(0, 0, 3.4);
+    }
     this.podiumT = 0;
     this.onPodium = true;
     app.gfx.setViews([this.replayView]);
@@ -64,6 +70,7 @@ export const ending = {
     this.podiumT += dt;
     const t = this.podiumT, cam = this.replayCam, u = 1 - Math.exp(-t * 0.6);
     const a = -0.75 + 1.05 * u;
+    this.cup.root.rotation.y = t * 0.35;
     cam.up.set(0, 1, 0);
     cam.position.set(Math.sin(a) * 7.4, 1.05 + 0.5 * u, -Math.cos(a) * 7.4);
     cam.lookAt(0, 0.95, 0);

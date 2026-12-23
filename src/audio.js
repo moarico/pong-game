@@ -1,12 +1,11 @@
 // All sounds are synthesized with WebAudio, so the game ships without audio files.
-import { cinematic } from './audio/cinematic.js';
+import { nightShow } from './audio/nightShow.js';
 
 export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.volume = 0.7;
     this.engines = [];
-    this.cineNodes = [];
   }
 
   init() {
@@ -125,7 +124,7 @@ export class AudioEngine {
     const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     let node = src.connect(f).connect(g);
     if (p) { p.pan.value = pan; node = node.connect(p); }
-    node.connect(this.master);
+    node.connect(this.out || this.master);
     src.start(t, Math.random() * 1.5);
     src.stop(t + dur + 0.05);
   }
@@ -141,7 +140,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.out || this.master);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -319,4 +318,4 @@ export class AudioEngine {
 }
 
 // the rest of AudioEngine lives next door, one file per job
-Object.assign(AudioEngine.prototype, cinematic);
+Object.assign(AudioEngine.prototype, nightShow);

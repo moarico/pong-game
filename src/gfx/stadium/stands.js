@@ -73,7 +73,7 @@ export const stands = {
       const hm = this.add(hd, new THREE.ShaderMaterial({ vertexShader: WALL_VERT, fragmentShader: BOARD_FRAG, uniforms: { ...this.boardU, uMetres: { value: 88 }, uGain: { value: 1.05 }, uScroll: { value: s > 0 ? 0.75 : 0.0 } } }));
       hm.position.set(0, GH + 3.2, hz - s * 0.02);
       if (s > 0) hm.rotation.y = Math.PI;
-      // gate the victory road drives out through: it sinks into the ground
+      // team-coloured gate behind the goal
       const gb = new Builder();
       gb.look([0.07, 0.075, 0.09], { gloss: 0.6, kind: KIND.METAL });
       gb.box(0, 0, 0, GAP * 2, GH + 0.6, 0.5);

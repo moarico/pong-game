@@ -26,6 +26,7 @@ export class Effects {
     scene.add(this.glow.mesh, this.smoke.mesh, this.ribbons.mesh);
     this.tasks = [];
     this.lights = [];
+    this.fixed = null; // lights that stay on: [{ p, col, radius }]
     this.time = 0;
     this.slots = new Map();
     // wheels that fly off demolished cars
@@ -168,6 +169,7 @@ export class Effects {
     // hand the brightest moving lights to the ground and car shaders
     const G = FIELD_UNIFORMS.uGlow.value, C = FIELD_UNIFORMS.uGlowCol.value;
     let n = 0;
+    if (this.fixed) for (const l of this.fixed) { G[n].set(l.p.x, l.p.y, l.p.z, l.radius); C[n].set(l.col[0], l.col[1], l.col[2]); n++; }
     for (let i = this.lights.length - 1; i >= 0; i--) {
       const l = this.lights[i]; l.t += dt;
       if (l.t > l.dur) { this.lights.splice(i, 1); continue; }

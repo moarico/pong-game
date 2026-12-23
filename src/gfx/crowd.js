@@ -6,8 +6,8 @@ import { NOISE, ATMOS, LIGHT_UNIFORMS } from './glsl.js';
 const VERT = /* glsl */ `
 attribute vec4 aPos;  // x, y, z, facing yaw
 attribute vec4 aRnd;
-uniform float uTime, uCheer, uParty, uPartyTeam;
-varying vec2 vQ; varying vec4 vR; varying vec3 vW; varying float vUp, vTeam;
+uniform float uTime, uCheer, uParty, uPartyTeam, uPhones;
+varying vec2 vQ; varying vec4 vR; varying vec3 vW; varying float vUp, vTeam, vPhone;
 void main() {
   vR = aRnd;
   float side = smoothstep(-14.0, 14.0, aPos.z); // 0 blue end, 1 orange end
@@ -17,6 +17,8 @@ void main() {
   float ph = aRnd.z * 6.283;
   float wave = sin(uTime * (5.5 + aRnd.w * 3.0) + ph);
   vUp = smoothstep(0.38, 0.8, ex + 0.12 * wave) ;
+  vPhone = step(aRnd.y, 0.62) * smoothstep(aRnd.w * 0.8, aRnd.w * 0.8 + 0.2, uPhones);
+  vUp = max(vUp, vPhone);
   float hop = max(0.0, wave) * 0.22 * smoothstep(0.3, 0.9, ex);
   vec3 c = vec3(aPos.x, aPos.y, aPos.z);
   vec3 toCam = cameraPosition - c; toCam.y = 0.0;
@@ -35,7 +37,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 precision highp float;
-varying vec2 vQ; varying vec4 vR; varying vec3 vW; varying float vUp, vTeam;
+varying vec2 vQ; varying vec4 vR; varying vec3 vW; varying float vUp, vTeam, vPhone;
 uniform float uParty, uCheer;
 uniform sampler2D tPal;
 ${NOISE}
@@ -52,6 +54,9 @@ void main() {
   float arm = seg(vec2(sx, p.y), vec2(0.165, 0.68), hand, 0.042);
   float d = min(head, min(body, arm));
   float w = max(fwidth(p.x), fwidth(p.y));
+  // a phone torch held up in one hand; never smaller than a pixel or so
+  float lamp = vPhone > 0.01 ? length(p - vec2(handUp.x * 0.8 + 0.05 * sin(uTime * 1.6 + vR.z * 6.0), 1.22)) / max(0.075, w * 1.1) : 9.0;
+  d = min(d, (lamp - 1.0) * 0.075);
   float a = clamp(0.5 - d / max(w, 1e-4), 0.0, 1.0);
   if (a < 0.08) discard;
   vec3 shirt = vTeam > 0.5 ? mix(vec3(0.72, 0.1, 0.008), vec3(0.95, 0.24, 0.02), vR.w) : mix(vec3(0.02, 0.11, 0.55), vec3(0.08, 0.32, 0.85), vR.w);
@@ -71,6 +76,7 @@ void main() {
   vec3 light = uSun * max(dot(N, uLightDir), 0.0) * 0.9 + ambient(N) * (0.3 + 0.7 * ao);
   light += vec3(0.6, 0.62, 0.7) * uNight * uLamps * (0.25 + 0.5 * ao);
   vec3 col = alb * light;
+  col = mix(col, mix(vec3(5.0, 4.6, 3.9), vec3(3.4, 4.4, 6.0), step(0.6, vR.z)) * vPhone, smoothstep(1.1, 0.7, lamp));
   // camera flashes
   float slot = floor(uTime * 3.0 + vR.z * 17.0);
   float fl = step(0.9992 - 0.004 * uParty - 0.0006 * uCheer, hash12(vec2(slot, vR.x * 913.0 + vR.y * 77.0))) * exp(-fract(uTime * 3.0 + vR.z * 17.0) * 14.0);
@@ -133,7 +139,7 @@ export class Crowd {
     g.setAttribute('aRnd', new THREE.InstancedBufferAttribute(new Uint8Array(this.rnd.map((v) => v * 255)), 4, true));
     g.instanceCount = this.pos.length / 4;
     this.count = g.instanceCount;
-    this.u = { ...LIGHT_UNIFORMS, uCheer: { value: 0 }, uParty: { value: 0 }, uPartyTeam: { value: 0 }, tPal: { value: null } };
+    this.u = { ...LIGHT_UNIFORMS, uCheer: { value: 0 }, uParty: { value: 0 }, uPhones: { value: 0 }, uPartyTeam: { value: 0 }, tPal: { value: null } };
     const msaa = this.quality !== 'low';
     this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, side: THREE.DoubleSide, alphaToCoverage: msaa });
     this.mesh = new THREE.Mesh(g, this.mat);

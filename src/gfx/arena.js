@@ -19,7 +19,7 @@ export class Arena {
     this.stadium = new Stadium(quality);
     this.city = new City(quality);
     this.rain = new Precipitation(gfx.scene, quality);
-    this.root = new THREE.Group(); // what the black hole tears off the ground
+    this.root = new THREE.Group();
     this.root.add(this.pitch.group, this.stadium.group);
     gfx.scene.add(this.sky.dome, this.root, this.city.group);
     // fire jets along the wall top behind each goal (uu)

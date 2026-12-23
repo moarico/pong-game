@@ -61,7 +61,6 @@ export const pitchside = {
       const top = this.add(plane(2 * GW, GD), netMat, { order: 2, parent: g });
       top.rotation.x = Math.PI / 2;
       top.position.set(0, GH, s * (HZ + GD / 2));
-      // the back is hinged at the ground so the cinematic can drop it like a drawbridge
       const hinge = new THREE.Group();
       hinge.position.set(0, 0, s * (HZ + GD));
       const back = this.add(plane(2 * GW, GH), netMat, { order: 2, parent: hinge });

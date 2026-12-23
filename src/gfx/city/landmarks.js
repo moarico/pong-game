@@ -51,7 +51,7 @@ export const landmarks = {
         if (r < 205 || r > R) continue;
         const az = Math.atan2(z, x);
         if (r > shore(az) - 45) continue;
-        // keep the victory road's corridor behind both goals clear
+        // keep a clear corridor behind both goals: the night show is filmed from there
         if (Math.abs(x) < 75 && Math.abs(z) < 520) continue;
         const hill = heightAt(x, z);
         if (hill > 14) continue;

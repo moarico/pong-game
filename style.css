@@ -302,7 +302,7 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 }
 @media (prefers-reduced-motion: reduce) { .pt, .rp-title i { animation: none; } }
 
-/* ---------- victory cinematic */
+/* ---------- night show */
 .cine { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .cine-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.8s ease; }
 .cine-bar.top { top: 0; }
@@ -319,20 +319,12 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 .cine-sub { margin-top: 8px; font-weight: 800; font-size: clamp(16px, 3vmin, 30px); color: #e8f0ff; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
 .cine-text.blue .cine-main { color: #d6ecff; text-shadow: 0 0 40px var(--blue), 0 0 80px var(--blue), 0 6px 14px rgba(0,0,0,0.6); }
 .cine-text.orange .cine-main { color: #fff1e0; text-shadow: 0 0 40px var(--orange), 0 0 80px var(--orange), 0 6px 14px rgba(0,0,0,0.6); }
-/* on the white-out after the universe explodes */
-.cine-text.final .cine-main { text-shadow: 0 4px 22px rgba(0,0,0,0.25); }
-.cine-text.final.blue .cine-main { color: var(--blue); }
-.cine-text.final.orange .cine-main { color: var(--orange); }
-.cine-text.final .cine-sub { color: #3a4458; text-shadow: none; }
 .cine-skip {
   position: absolute; right: 24px; bottom: calc(9vh + 14px); font-size: 13px; font-weight: 700; letter-spacing: 1px; color: rgba(255,255,255,0.55);
   opacity: 0; transition: opacity 1s ease 1s;
 }
 .cine.on .cine-skip { opacity: 1; }
 .cine.out .cine-skip { opacity: 0; transition-delay: 0s; }
-.cine-text.dunk { top: 18.5%; }
-.cine-text.dunk .cine-main { font-size: clamp(36px, 9vmin, 104px); }
-.cine-text.dunk .cine-main { color: #fff3e2; text-shadow: 0 0 34px #ff6a1a, 0 0 80px #c8210a, 0 6px 14px rgba(0,0,0,0.7); }
 
 /* shown while another part of the page has the keyboard */
 .keys-hint { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #ffd23b; color: #10131c; padding: 9px 18px; z-index: 70; font-weight: 700; font-size: 19px; pointer-events: none; }
