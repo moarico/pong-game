@@ -53,9 +53,11 @@ require('fs').mkdirSync(OUT, { recursive: true });
   // pause + quit to menu with keyboard
   await press('Escape');
   console.log('paused:', await ev(() => window.__app.paused), await ev(() => window.__app.menu.screen));
-  await press('ArrowDown'); await press('ArrowDown'); await press('ArrowDown');
+  await press('ArrowUp'); // wraps round to the last row: quit
   await press('Enter');
-  console.log('after quit:', await ev(() => ({ screen: window.__app.menu.screen, attract: window.__app.match.attract })));
+  const quit = await ev(() => ({ screen: window.__app.menu.screen, attract: window.__app.match.attract }));
+  console.log('after quit:', quit);
+  if (quit.screen !== 'main') process.exitCode = 1;
   console.log('errors:', errors.length ? errors.join('\n') : 'none');
   await browser.close();
 })();
