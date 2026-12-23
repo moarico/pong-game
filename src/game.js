@@ -19,6 +19,8 @@ import { ending } from './match/ending.js';
 import { render } from './match/render.js';
 export { QUICK_CHAT } from './match/shared.js';
 
+const clamp1 = (x) => Math.max(-1, Math.min(1, x));
+
 export class Match {
   // cfg: { mode, gameMode, mutators, teamSize, duration (s, 0 = unlimited), difficulty, humans:[{device, team, name, look}], split }
   constructor(app, cfg) {
@@ -48,8 +50,7 @@ export class Match {
       for (let i = 0; i < cfg.teamSize; i++) {
         const h = humans[i];
         const car = this.world.addCar(new Car(team, h ? h.name : names.pop()));
-        car.handling = app.settings.handling === 'realistic' ? 'realistic' : 'easy';
-        car.assist = !!h && car.handling === 'easy'; // gentle shot help for people
+        car.assist = !!h && !!app.settings.aimHelp;
         const model = new CarModel(team, carNumbers.pop(), q, h ? h.look : randomLook());
         this.group.add(model.root);
         const p = { car, model, human: !!h, device: h ? h.device : null, bot: h ? null : new Bot(car, cfg.difficulty), name: car.name };
@@ -247,9 +248,10 @@ export class Match {
         p.view.rig.ballCam = !p.view.rig.ballCam;
       }
       const ci = p.car.input;
-      ci.throttle = c.throttle; ci.pitch = c.pitch; ci.yaw = c.yaw; ci.roll = c.roll;
+      const air = app.settings.airSens;
+      ci.throttle = c.throttle; ci.pitch = clamp1(c.pitch * air); ci.yaw = clamp1(c.yaw * air); ci.roll = clamp1(c.roll * air);
       ci.jump = c.jump; ci.boost = c.boost; ci.powerslide = c.powerslide;
-      ci.steer = this.shapeSteer(p, c, dt);
+      ci.steer = clamp1(c.steer * app.settings.steerSens);
       ci.useItem = !!c.itemDown;
     }
     if (this.state === 'victory') {
@@ -355,22 +357,6 @@ export class Match {
 
     this.processEvents();
     this.renderFrame(dt);
-  }
-
-  // Smoother ground steering for people: keys/d-pad ease into full lock instead of
-  // snapping to it, and small stick movements give finer corrections.
-  shapeSteer(p, c, dt) {
-    const raw = c.steer;
-    if (this.app.settings.handling === 'realistic') { p.steerS = raw; return raw; }
-    if (c.digitalSteer) {
-      const cur = p.steerS || 0;
-      const easing = Math.sign(raw) !== Math.sign(cur) || Math.abs(raw) < Math.abs(cur);
-      const rate = easing ? 14 : 6;
-      p.steerS = cur + Math.max(-rate * dt, Math.min(rate * dt, raw - cur));
-    } else {
-      p.steerS = Math.sign(raw) * Math.pow(Math.abs(raw), 1.5);
-    }
-    return p.steerS;
   }
 
   clockText() {

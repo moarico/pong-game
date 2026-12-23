@@ -67,7 +67,7 @@ export const render = {
       }
       this.humans.forEach((p, i) => {
         const c = p.car;
-        app.audio.updateEngine(this.engines[i], c.vel.length(), c.input.throttle, c.boosting, c.onGround, !c.demolished && !c.frozen);
+        app.audio.updateEngine(this.engines[i], c.vel.length(), c.input.throttle, c.boosting, c.onGround, !c.demolished && !c.frozen, Math.abs(c.slip));
       });
       app.hud.setScore(this.scores[0], this.scores[1]);
       app.hud.setClock(this.clock, this.overtime, this.unlimited);

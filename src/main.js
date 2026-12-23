@@ -22,7 +22,7 @@ function loadSettings() {
   const d = {
     quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 74, camera: 'normal', replays: true, showFps: false,
     timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'rookie',
-    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, handling: 'easy', gameMode: 'soccar', items: 'all', victoryFx: true, mutators: {}, looks: [],
+    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, steerSens: 1, airSens: 1, deadzone: 0.16, aimHelp: false, gameMode: 'soccar', items: 'all', victoryFx: true, mutators: {}, looks: [],
   };
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
@@ -42,6 +42,8 @@ function loadSettings() {
     if (s.playVersion < 2) { for (const l of s.looks || []) if (l) { l.paint = 0; l.finish = 1; l.decal = 'none'; } s.playVersion = 2; }
     // once: a longer lens, so cars keep their true shape
     if (s.playVersion < 3) { delete s.fov; s.playVersion = 3; }
+    // the old sharp handling is gone
+    delete s.handling;
     return tidy({ ...d, ...s });
   } catch (e) {
     return tidy(d);
@@ -61,6 +63,7 @@ class App {
     const params = new URLSearchParams(location.search);
     if (params.get('quality')) this.settings.quality = params.get('quality');
     this.input = new Input();
+    this.input.deadzone = this.settings.deadzone;
     this.audio = new AudioEngine();
     this.audio.volume = this.settings.volume;
     this.input.onActivity = () => this.audio.resume();
@@ -111,6 +114,7 @@ class App {
 
   applySettings() {
     this.saveSettings();
+    this.input.deadzone = this.settings.deadzone;
     this.audio.setVolume(this.settings.volume);
     if (this.settings.quality !== this.builtQuality) {
       this.disposeMatch();

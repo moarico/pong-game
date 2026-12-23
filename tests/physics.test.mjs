@@ -197,32 +197,57 @@ edgeTest('six cars + ball step cost', () => {
   assert.ok(ms < 1.5, 'step too slow: ' + ms + 'ms');
 });
 
-// ---- handling + boost demolitions
-function turnTest(handling) {
-  const w = new World();
-  const car = w.addCar(new Car(0));
-  car.handling = handling;
-  car.place(0, -3000, 0, 100);
-  car.input.throttle = 1; car.input.boost = true;
-  run(w, 1.4);
-  car.input.boost = false; car.input.steer = 1;
-  const f = new THREE.Vector3();
-  let slipMax = 0;
-  const yaw0 = Math.atan2(car.forward(f).x, f.z);
-  run(w, 0.6, () => {
-    car.forward(f);
-    const v = car.vel.clone().setY(0).normalize();
-    slipMax = Math.max(slipMax, Math.acos(Math.min(1, Math.max(-1, v.dot(f.setY(0).normalize())))));
-  });
-  car.forward(f);
-  const turned = Math.abs(Math.atan2(f.x, f.z) - yaw0);
-  return { turned, slipDeg: (slipMax * 180) / Math.PI, speed: car.vel.length() };
+// ---- handling, against values measured in Rocket League
+// full-lock turning curvature by speed (github.com/samuelpmish)
+edgeTest('turns as wide as Rocket League at every speed', () => {
+  for (const [v, want] of [[500, 0.00398], [1000, 0.00235], [1500, 0.001375], [1750, 0.0011], [2300, 0.00088]]) {
+    const w = new World(), car = w.addCar(new Car(0));
+    car.place(0, 0, 0, 100);
+    car.vel.set(0, 0, v);
+    car.input.throttle = 1; car.input.steer = 1;
+    let turned = 0, went = 0;
+    for (let i = 0; i < 90; i++) {
+      car.vel.multiplyScalar(v / car.vel.length());
+      w.step(DT);
+      if (i > 55) { turned += Math.abs(car.yawRate); went += car.vel.length(); }
+    }
+    const got = turned / went;
+    edge.push(['info', `curvature at ${v}: ${got.toFixed(5)} (Rocket League ${want})`]);
+    assert.ok(Math.abs(got / want - 1) < 0.1, `curvature at ${v}: ${got}`);
+  }
+});
+function slideTest(powerslide) {
+  const w = new World(), car = w.addCar(new Car(0)), f = new THREE.Vector3();
+  car.place(0, -2000, 0, 100);
+  car.vel.set(0, 0, 1400);
+  car.input.throttle = 1; car.input.steer = 1; car.input.powerslide = powerslide;
+  run(w, 0.5);
+  const slip = Math.atan2(Math.abs(car.slip), car.vel.dot(car.forward(f))) * 57.3;
+  car.input.powerslide = false; car.input.steer = 0;
+  run(w, 0.1);
+  const after = car.slide;
+  run(w, 1);
+  return { slip, after, settled: Math.abs(car.slip) };
 }
-edgeTest('easy handling turns tighter and slides less than realistic', () => {
-  const easy = turnTest('easy'), real = turnTest('realistic');
-  edge.push(['info', `0.6s full lock at speed: easy turned ${(easy.turned * 57.3).toFixed(0)}deg slip ${easy.slipDeg.toFixed(1)}deg | realistic turned ${(real.turned * 57.3).toFixed(0)}deg slip ${real.slipDeg.toFixed(1)}deg`]);
-  assert.ok(easy.turned > real.turned * 1.15, 'easy should turn more');
-  assert.ok(easy.slipDeg < real.slipDeg, 'easy should slide less');
+edgeTest('power slide drifts, fades out after release, then grips again', () => {
+  const s = slideTest(true), g = slideTest(false);
+  edge.push(['info', `drift angle: power slide ${s.slip.toFixed(0)}deg, normal ${g.slip.toFixed(0)}deg`]);
+  assert.ok(s.slip > 25 && g.slip < 8);
+  assert.ok(s.after > 0.5, 'still sliding just after release');
+  assert.ok(s.settled < 30, 'grips again ' + s.settled);
+});
+edgeTest('a spin in the air carries into the landing', () => {
+  const w = new World(), car = w.addCar(new Car(0));
+  car.place(0, 0, 0); car.pos.y = 60; car.onGround = false; car.angVel.set(0, 3, 0); car.vel.set(0, -200, 800);
+  let yaw = 0;
+  run(w, 0.5, () => { if (!yaw && car.onGround) yaw = car.yawRate; });
+  assert.ok(yaw > 1, 'yaw at landing ' + yaw);
+});
+edgeTest('tapping boost gives a short burst', () => {
+  const w = new World(), car = w.addCar(new Car(0));
+  car.place(0, 0, 0, 50);
+  car.input.boost = true; w.step(DT); car.input.boost = false; run(w, 0.5);
+  assert.ok(50 - car.boost > 3 && 50 - car.boost < 4, 'used ' + (50 - car.boost));
 });
 
 function ram({ boost, speed, sameTeam = false, headOn = false }) {

@@ -90,8 +90,6 @@ export const CAR = {
   boostAccelGround: 991.67,
   boostAccelAir: 1058.33,
   boostUsePerSec: 33.3,
-  brakeAccel: 3500,
-  coastDecel: 525,
   airThrottleAccel: 66.67,
   jumpImpulse: 291.67,
   jumpHoldAccel: 1458.33,
@@ -102,12 +100,15 @@ export const CAR = {
   stickyAccel: 325,
   maxAngVel: 5.5,
   // air control (rad/s^2) and damping, after Rocket League
-  airRoll: 36.08,
-  airPitch: 12.15,
-  airYaw: 8.92,
-  dampRoll: 4.47,
-  dampPitch: 2.8,
-  dampYaw: 1.89,
+  airRoll: 38.35,
+  airPitch: 12.46,
+  airYaw: 9.11,
+  dampRoll: 4.79,
+  dampPitch: 2.88,
+  dampYaw: 1.92,
+  // how hard a flip spins the car up (rad/s^2)
+  flipPitch: 224,
+  flipRoll: 260,
 };
 
 export const BOOST_START = 33;

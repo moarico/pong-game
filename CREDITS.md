@@ -29,3 +29,5 @@ Oxanium and Rajdhani, SIL Open Font License 1.1.
 ## Code
 
 [three.js](https://threejs.org), MIT licence.
+
+The car handling follows measurements of Rocket League published by [RocketSim](https://github.com/ZealanL/RocketSim) (MIT licence, Copyright (c) 2022 ZealanL) and [Sam Mish](https://github.com/samuelpmish).

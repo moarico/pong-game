@@ -1,7 +1,8 @@
 import { MUTATORS, DEFAULT_MUTATORS } from './config.js';
 import { padLabel } from './input.js';
 import { ITEMS, ITEM_KEYS } from './physics/modes.js';
-import { el, MODES, GAME_MODES } from './menu/shared.js';
+import { BODIES, BOOSTS } from './gfx/car/looks.js';
+import { el, list, MODES, GAME_MODES } from './menu/shared.js';
 import { garage } from './menu/garage.js';
 import { join } from './menu/join.js';
 import { settings } from './menu/settings.js';
@@ -131,7 +132,7 @@ export class Menu {
     this.button(p, 'PLAY VS CPU', () => this.show('setup', 'solo'), 'primary');
     this.button(p, '2 PLAYERS: VERSUS', () => this.show('setup', 'versus'));
     this.button(p, '2 PLAYERS: CO-OP', () => this.show('setup', 'coop'));
-    this.button(p, 'GARAGE', () => this.show('garage'));
+    this.button(p, 'CHANGE CAR &amp; BOOST', () => this.show('garage'));
     this.button(p, 'SETTINGS', () => this.show('settings'));
     this.button(p, 'CONTROLS', () => this.show('controls'));
     this.button(p, 'CREDITS', () => this.show('credits'));
@@ -178,6 +179,14 @@ export class Menu {
     this.option(p, 'CPU skill', [{ label: 'Rookie', value: 'rookie' }, { label: 'Pro', value: 'pro' }, { label: 'All-Star', value: 'allstar' }], () => s.difficulty, (v) => { s.difficulty = v; });
     this.worldOptions(p);
     if (mode !== 'solo') this.option(p, 'Split screen', [{ label: 'Top / Bottom', value: 'horizontal' }, { label: 'Side by side', value: 'vertical' }], () => s.split, (v) => { s.split = v; });
+    // your car and boost, shown live behind the menu
+    for (let i = 0; i < (mode === 'solo' ? 1 : 2); i++) {
+      const who = mode === 'solo' ? '' : `P${i + 1} `, room = this.app.match, side = mode === 'versus' ? i : 0;
+      const show = () => { if (room.attract) room.show(i, side); };
+      this.carOption(p, who + 'Car', 'body', i, show);
+      this.carOption(p, who + 'Boost trail', 'boost', i, () => { show(); if (room.attract) room.tryBoost(); });
+    }
+    for (const k of ['boost', 'boostPower']) this.option(p, MUTATORS[k].label, MUTATORS[k].options.map(([value, label]) => ({ value, label })), () => s.mutators[k], (v) => { s.mutators[k] = v; });
     const changed = Object.keys(MUTATORS).filter((k) => s.mutators[k] !== DEFAULT_MUTATORS[k]).length;
     this.button(p, `MUTATORS<em>${changed ? changed + ' on' : 'Default'}</em>`, () => this.show('mutators', mode));
     const go = () => {
@@ -189,6 +198,12 @@ export class Menu {
     this.button(p, 'BACK', () => this.show('main'));
     this.onBack = () => this.show('main');
     this.focus = this.items.length - 2;
+  }
+
+  // picks one part of player i's look
+  carOption(parent, label, key, i, after) {
+    const looks = this.app.settings.looks;
+    this.option(parent, label, list(key === 'body' ? BODIES : BOOSTS), () => looks[i][key], (v) => { looks[i][key] = v; this.app.saveSettings(); after(); });
   }
 
   screen_mutators(mode) {
@@ -204,6 +219,14 @@ export class Menu {
   screen_pause() {
     const p = this.panel('PAUSED');
     this.button(p, 'RESUME', () => this.app.resume(), 'primary');
+    // swap cars without leaving the match
+    const m = this.app.match;
+    m.humans.forEach((h, i) => {
+      const who = m.humans.length > 1 ? `P${i + 1} ` : '';
+      const wear = () => { h.model.setLook(this.app.settings.looks[i]); this.app.lastCfg.humans[i].look = { ...this.app.settings.looks[i] }; };
+      this.carOption(p, who + 'Car', 'body', i, wear);
+      this.carOption(p, who + 'Boost trail', 'boost', i, wear);
+    });
     this.button(p, 'RESTART MATCH', () => this.app.restartMatch());
     this.button(p, 'CONTROLS', () => this.show('pauseControls'));
     this.button(p, 'QUIT TO MENU', () => this.app.quitToMenu());

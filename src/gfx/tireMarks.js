@@ -57,7 +57,7 @@ export class TireMarks {
     const fwd = car.vel.dot(_f);
     const inp = car.input;
     let k = 0;
-    if (inp.powerslide && sp > 250) k = Math.max(k, 0.9);
+    if (car.slide > 0.25 && slip > 60 && sp > 250) k = Math.max(k, 0.9);
     if (slip > 140) k = Math.max(k, Math.min(1, (slip - 140) / 400));
     if ((inp.throttle > 0.5 || car.boosting) && Math.abs(fwd) < 650) k = Math.max(k, 0.7); // wheelspin launch
     if (inp.throttle * fwd < 0 && Math.abs(fwd) > 450) k = Math.max(k, 0.8); // hard braking

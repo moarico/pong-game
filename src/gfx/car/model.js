@@ -9,7 +9,7 @@ import { decalTexture } from './decals.js';
 import { carMaterial, glassMaterial, blankDecal, M } from './shader.js';
 import { paintHex, ACCENTS, BOOSTS, cleanLook } from './looks.js';
 
-const _a = new THREE.Vector3(), _qi = new THREE.Quaternion(), _c = new THREE.Color();
+const _a = new THREE.Vector3(), _qi = new THREE.Quaternion(), _c = new THREE.Color(), _c3 = new THREE.Vector3();
 
 // ---------------------------------------------------------------- boost jets
 const JET_VERT = /* glsl */ `
@@ -116,6 +116,8 @@ export class CarModel {
     this.chassis.add(this.jet);
     this.topper = null;
     this.tilt = new THREE.Vector2();
+    this.sway = new THREE.Vector3(); // spring speeds: pitch, roll, height
+    this.heave = 0; this.fall = 0; this.wasDown = true;
     this.heat = 0; this.power = 0; this.brake = 0;
     this.hitFlash = 0;
     this.setLook(look);
@@ -216,11 +218,21 @@ export class CarModel {
       this.prevVel.copy(car.vel);
       _a.applyQuaternion(_qi.copy(quat).invert());
       const grounded = car.onGround !== false;
-      const pt = grounded ? THREE.MathUtils.clamp(-_a.z * 0.000022, -0.055, 0.055) : 0;
-      const rt = grounded ? THREE.MathUtils.clamp(_a.x * 0.000024, -0.065, 0.065) : 0;
-      const k = Math.min(1, dt * 7);
-      this.tilt.x += (pt - this.tilt.x) * k;
-      this.tilt.y += (rt - this.tilt.y) * k;
+      const cl = THREE.MathUtils.clamp;
+      const pt = grounded ? cl(-_a.z * 0.000026, -0.07, 0.07) : 0;
+      const rt = grounded ? cl(_a.x * 0.000032, -0.1, 0.1) : 0;
+      // springs with weight: they overshoot a little, and a landing squashes them
+      if (grounded && !this.wasDown) this.sway.z -= cl(this.fall * 0.11, 0, 85);
+      this.wasDown = grounded;
+      _c3.set(0, 1, 0).applyQuaternion(quat);
+      this.fall = Math.max(0, -car.vel.dot(_c3));
+      for (let left = Math.min(dt, 0.1); left > 1e-5;) {
+        const h = Math.min(left, 1 / 120); left -= h;
+        this.sway.x += ((pt - this.tilt.x) * 210 - this.sway.x * 15) * h; this.tilt.x += this.sway.x * h;
+        this.sway.y += ((rt - this.tilt.y) * 210 - this.sway.y * 15) * h; this.tilt.y += this.sway.y * h;
+        this.sway.z += (-this.heave * 260 - this.sway.z * 16) * h; this.heave = cl(this.heave + this.sway.z * h, -3.6, 3);
+      }
+      this.chassis.position.y = this.heave;
       this.chassis.rotation.set(this.tilt.x, 0, this.tilt.y);
       const slowing = grounded && _a.z < -900 && !car.boosting ? 1 : 0;
       this.brake += (slowing - this.brake) * Math.min(1, dt * 14);

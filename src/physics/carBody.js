@@ -26,24 +26,3 @@ BODY_POINTS.push(
   new THREE.Vector3(HO.x, HO.y, HO.z + HB.z),
   new THREE.Vector3(HO.x, HO.y, HO.z - HB.z),
 );
-
-export function throttleAccel(speed) {
-  if (speed < 1400) return 1600 - (1440 * speed) / 1400;
-  if (speed < 1410) return 160 * (1 - (speed - 1400) / 10);
-  return 0;
-}
-
-// Max turning curvature (1/uu) at a given forward speed.
-const CURV = [[0, 0.0069], [500, 0.00398], [1000, 0.00235], [1500, 0.001375], [1750, 0.0011], [2500, 0.00088]];
-
-export function curvature(speed) {
-  speed = Math.abs(speed);
-  for (let i = 1; i < CURV.length; i++) {
-    if (speed <= CURV[i][0]) {
-      const a = CURV[i - 1], b = CURV[i];
-      const t = (speed - a[0]) / (b[0] - a[0]);
-      return a[1] + (b[1] - a[1]) * t;
-    }
-  }
-  return CURV[CURV.length - 1][1];
-}

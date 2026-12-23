@@ -167,12 +167,17 @@ export class AudioEngine {
     const bg = ctx.createGain(); bg.gain.value = 0;
     bn.connect(bf).connect(bg);
     if (p) bg.connect(p); else bg.connect(this.master);
-    const e = { out, o1, o2, lp, bg, bf, nodes: [o1, o2, bn] };
+    // tyres scrubbing sideways over the turf
+    const sn = this.loopNoise(), sf = ctx.createBiquadFilter(), sg = ctx.createGain();
+    sf.type = 'bandpass'; sf.frequency.value = 520; sf.Q.value = 1.6; sg.gain.value = 0;
+    sn.connect(sf).connect(sg);
+    if (p) sg.connect(p); else sg.connect(this.master);
+    const e = { out, o1, o2, lp, bg, bf, sg, sf, nodes: [o1, o2, bn, sn] };
     this.engines.push(e);
     return e;
   }
 
-  updateEngine(e, speed, throttle, boosting, onGround, active) {
+  updateEngine(e, speed, throttle, boosting, onGround, active, slip = 0) {
     if (!e || !this.ctx) return;
     const t = this.ctx.currentTime;
     const th = Math.abs(throttle);
@@ -181,19 +186,22 @@ export class AudioEngine {
     e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.06);
     e.lp.frequency.setTargetAtTime(240 + speed * 0.9 + th * 700, t, 0.08);
     e.out.gain.setTargetAtTime(active ? 0.05 + th * 0.06 + (onGround ? 0.02 : 0) : 0, t, 0.1);
+    const scrub = active && onGround ? Math.min(1, Math.max(0, slip - 110) / 700) : 0;
+    e.sg.gain.setTargetAtTime(scrub * 0.3, t, 0.05);
+    e.sf.frequency.setTargetAtTime(380 + slip * 0.35, t, 0.08);
     e.bg.gain.setTargetAtTime(active && boosting ? 0.22 : 0, t, 0.04);
     e.bf.frequency.setTargetAtTime(boosting ? 700 + speed * 0.4 : 900, t, 0.1);
   }
 
   stopEngine(e) {
     if (!e) return;
-    try { e.out.gain.value = 0; e.bg.gain.value = 0; for (const n of e.nodes) n.stop(); } catch (err) { /* already stopped */ }
+    try { e.out.gain.value = 0; e.bg.gain.value = 0; e.sg.gain.value = 0; for (const n of e.nodes) n.stop(); } catch (err) { /* already stopped */ }
     this.engines = this.engines.filter((x) => x !== e);
   }
 
   stopEngines() {
     for (const e of this.engines) {
-      try { e.out.gain.value = 0; e.bg.gain.value = 0; for (const n of e.nodes) n.stop(); } catch (err) { /* already stopped */ }
+      try { e.out.gain.value = 0; e.bg.gain.value = 0; e.sg.gain.value = 0; for (const n of e.nodes) n.stop(); } catch (err) { /* already stopped */ }
     }
     this.engines = [];
   }

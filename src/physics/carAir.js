@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CAR, GRAVITY, RULES } from '../config.js';
 import { arenaDist, arenaNormal } from '../arena.js';
 import { BODY_POINTS } from './carBody.js';
+import { updateSlide } from './tires.js';
 
 const UP = new THREE.Vector3(0, 1, 0), _fwd = new THREE.Vector3(), _up = new THREE.Vector3(), _left = new THREE.Vector3(), _right = new THREE.Vector3(), _n = new THREE.Vector3(), _p = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _J = new THREE.Vector3(), _vp = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 
@@ -15,7 +16,8 @@ export const air = {
       if (!this.hasJumped) { this.canDodge = true; this.sinceJump = 0; this.hasJumped = true; this.leftWithoutJump = true; }
     }
     this.onGround = false;
-    this.yawRate = 0;
+    updateSlide(this, dt); // hold power slide before landing and the car lands sliding
+    this.slip = 0;
 
     this.forward(_fwd);
     this.up(_up);
@@ -24,11 +26,13 @@ export const air = {
 
     this.vel.y -= GRAVITY * dt;
 
-    // holding jump makes the first jump higher
+    // holding jump makes the first jump higher; even a tap lasts a moment
     if (this.jumpHold > 0) {
-      if (inp.jump) {
-        this.vel.addScaledVector(_up, CAR.jumpHoldAccel * dt);
+      const held = CAR.jumpHoldTime - this.jumpHold;
+      if (inp.jump || held < 0.025) {
+        this.vel.addScaledVector(_up, CAR.jumpHoldAccel * (held < 0.025 ? 0.62 : 1) * dt);
         this.jumpHold -= dt;
+        this.sinceJump = 0; // the time to use the second jump starts when the first one ends
       } else {
         this.jumpHold = 0;
       }
@@ -39,27 +43,28 @@ export const air = {
     if (jumpPressed && this.canDodge && this.sinceJump < jumpWindow) {
       this.canDodge = false;
       this.jumpHold = 0;
-      const fwdAmt = -inp.pitch;
-      const sideAmt = inp.yaw;
-      if (Math.abs(fwdAmt) + Math.abs(sideAmt) >= 0.5) {
-        let fx = fwdAmt, sx = sideAmt;
-        const l = Math.hypot(fx, sx);
-        if (l > 1) { fx /= l; sx /= l; }
+      let fx = -inp.pitch, sx = inp.yaw + inp.roll;
+      if (Math.abs(inp.pitch) + Math.abs(inp.yaw) + Math.abs(inp.roll) >= 0.5) {
+        // always a full flip in the direction of the stick
+        const l = Math.hypot(fx, sx) || 1;
+        fx /= l; sx /= l;
+        this.dodgePitch = -fx * CAR.flipPitch;
+        this.dodgeRoll = sx * CAR.flipRoll;
+        if (Math.abs(fx) < 0.1) fx = 0;
+        if (Math.abs(sx) < 0.1) sx = 0;
         // horizontal frame from the car heading
         _t.set(_fwd.x, 0, _fwd.z);
         if (_t.lengthSq() < 1e-4) _t.set(-_up.x, 0, -_up.z);
         _t.normalize();
         _t2.set(-_t.z, 0, _t.x); // right of heading
-        const fImp = fx >= 0 ? CAR.dodgeImpulse : CAR.dodgeImpulse * 1.066;
-        const spd = this.vel.length();
-        const sImp = CAR.dodgeImpulse * (1 + 0.9 * Math.min(1, spd / CAR.maxSpeed));
-        this.vel.addScaledVector(_t, fx * fImp).addScaledVector(_t2, sx * sImp * 0.9);
-        this.vel.y *= 0.35;
-        // flip spin around the car's own axes
-        this.angVel.copy(_right).multiplyScalar(-fx * CAR.maxAngVel).addScaledVector(_fwd, sx * CAR.maxAngVel);
+        // flipping sideways or against the way you travel pushes harder the faster you go
+        const vf = this.vel.dot(_fwd), k = Math.min(1, Math.abs(vf) / CAR.maxSpeed);
+        const back = Math.abs(vf) < 100 ? fx < 0 : (fx >= 0) !== (vf >= 0);
+        const fImp = CAR.dodgeImpulse * (back ? (1 + 1.5 * k) * (16 / 15) : 1);
+        const sImp = CAR.dodgeImpulse * (1 + 0.9 * k);
+        this.vel.addScaledVector(_t, fx * fImp).addScaledVector(_t2, sx * sImp);
         this.dodgeTime = CAR.dodgeTime;
-        this.dodgeAxis.copy(this.angVel);
-        this.dodgePitchSign = Math.sign(-fx);
+        this.flipLock = CAR.dodgeTime + 0.3;
         if (this.events) this.events.push({ type: 'dodge', car: this });
       } else {
         this.vel.addScaledVector(_up, CAR.jumpImpulse);
@@ -78,39 +83,37 @@ export const air = {
       _q2.setFromAxisAngle(UP, Math.atan2(_t.x, _t.z));
       this.quat.slerp(_q2, 1 - Math.exp(-dt * 9));
       this.angVel.set(0, 0, 0);
-    } else if (this.dodgeTime > 0) {
-      this.dodgeTime -= dt;
-      // flip cancel: pull the stick against the flip to stop the rotation
-      const pitchAgainst = this.dodgePitchSign !== 0 && Math.sign(inp.pitch) === this.dodgePitchSign && Math.abs(inp.pitch) > 0.5;
-      if (pitchAgainst) {
-        const wP = this.angVel.dot(_right);
-        this.angVel.addScaledVector(_right, -wP * Math.min(1, dt * 20));
-      }
     } else {
-      let pitchIn = inp.pitch;
-      let yawIn = inp.yaw;
-      let rollIn = inp.roll;
-      if (inp.powerslide) { rollIn = Math.max(-1, Math.min(1, rollIn + inp.yaw)); yawIn = 0; }
-      let wP = this.angVel.dot(_right);
-      let wY = this.angVel.dot(_up);
-      let wR = this.angVel.dot(_fwd);
-      wP += (CAR.airPitch * pitchIn - CAR.dampPitch * wP * (1 - Math.abs(pitchIn))) * dt;
-      wY += (-CAR.airYaw * yawIn - CAR.dampYaw * wY * (1 - Math.abs(yawIn))) * dt;
-      wR += (CAR.airRoll * rollIn - CAR.dampRoll * wR) * dt;
+      let wP = this.angVel.dot(_right), wY = this.angVel.dot(_up), wR = this.angVel.dot(_fwd);
+      let control = true;
+      if (this.dodgeTime > 0) {
+        // the flip spins the car up; pulling the stick against it cancels the pitch
+        const cancel = this.dodgePitch * inp.pitch > 0 ? Math.min(1, Math.abs(inp.pitch)) : 0;
+        wP += this.dodgePitch * (1 - cancel) * dt;
+        wR += this.dodgeRoll * dt;
+        control = cancel > 0;
+        // height is kept at first, then the flip levels out
+        const age = CAR.dodgeTime - this.dodgeTime;
+        if (age >= 0.15 && (this.vel.y < 0 || age < 0.21)) this.vel.y *= Math.pow(0.65, dt * 120);
+        this.dodgeTime -= dt;
+      }
+      if (control) {
+        const pitchIn = this.flipLock > 0 ? 0 : inp.pitch;
+        let yawIn = inp.yaw, rollIn = inp.roll;
+        if (inp.powerslide) { rollIn = Math.max(-1, Math.min(1, rollIn + inp.yaw)); yawIn = 0; }
+        wP += (CAR.airPitch * pitchIn - CAR.dampPitch * wP * (1 - Math.abs(pitchIn))) * dt;
+        wY += (-CAR.airYaw * yawIn - CAR.dampYaw * wY * (1 - Math.abs(yawIn))) * dt;
+        wR += (CAR.airRoll * rollIn - CAR.dampRoll * wR) * dt;
+      }
       this.angVel.copy(_right).multiplyScalar(wP).addScaledVector(_up, wY).addScaledVector(_fwd, wR);
     }
+    if (this.flipLock > 0) this.flipLock -= dt;
     const w = this.angVel.length();
     if (w > CAR.maxAngVel) this.angVel.multiplyScalar(CAR.maxAngVel / w);
 
     // boost / air throttle
-    const boosting = inp.boost && this.boost > 0;
-    if (boosting) {
-      this.vel.addScaledVector(_fwd, CAR.boostAccelAir * RULES.boostPower * dt);
-      this.boost = Math.max(0, this.boost - CAR.boostUsePerSec * dt);
-    } else if (inp.throttle !== 0) {
-      this.vel.addScaledVector(_fwd, CAR.airThrottleAccel * inp.throttle * dt);
-    }
-    this.boosting = boosting;
+    if (this.useBoost(dt)) this.vel.addScaledVector(_fwd, CAR.boostAccelAir * RULES.boostPower * dt);
+    if (inp.throttle !== 0) this.vel.addScaledVector(_fwd, CAR.airThrottleAccel * inp.throttle * dt);
 
     // integrate
     this.pos.addScaledVector(this.vel, dt);

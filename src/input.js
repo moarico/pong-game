@@ -29,7 +29,7 @@ const KEY_LAYOUTS = {
 
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'ShiftLeft', 'ShiftRight', 'ControlLeft']);
 
-function deadzone2(x, y, dz = 0.16) {
+function deadzone2(x, y, dz) {
   const m = Math.hypot(x, y);
   if (m < dz) return [0, 0];
   const s = Math.min(1, (m - dz) / (1 - dz)) / m;
@@ -61,6 +61,7 @@ export class Input {
     this.mouse = new Set();
     this.mousePressed = new Set();
     this.gamepadBlocked = false;
+    this.deadzone = 0.16;
     this.rbIsItem = false;
     this.pads = [];
     this.onActivity = null;
@@ -134,8 +135,8 @@ export class Input {
     const ax = (i) => (gp.axes[i] !== undefined ? gp.axes[i] : 0);
     if (gp.mapping === 'standard' || gp.axes.length < 6) {
       BTN.forEach((k, i) => { st.b[k] = bv(i); });
-      [st.lx, st.ly] = deadzone2(ax(0), ax(1));
-      [st.rx, st.ry] = deadzone2(ax(2), ax(3));
+      [st.lx, st.ly] = deadzone2(ax(0), ax(1), this.deadzone);
+      [st.rx, st.ry] = deadzone2(ax(2), ax(3), this.deadzone);
     } else {
       // Xbox pad on Firefox/Linux: triggers are axes 2 and 5 (-1..1), d-pad axes 6/7
       const map = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, view: 6, menu: 7, guide: 8, ls: 9, rs: 10 };
@@ -152,8 +153,8 @@ export class Input {
       st.b.right = ax(6) > 0.5 ? 1 : 0;
       st.b.up = ax(7) < -0.5 ? 1 : 0;
       st.b.down = ax(7) > 0.5 ? 1 : 0;
-      [st.lx, st.ly] = deadzone2(ax(0), ax(1));
-      [st.rx, st.ry] = deadzone2(ax(3), ax(4));
+      [st.lx, st.ly] = deadzone2(ax(0), ax(1), this.deadzone);
+      [st.rx, st.ry] = deadzone2(ax(3), ax(4), this.deadzone);
     }
   }
 

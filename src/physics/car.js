@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CAR, GRAVITY, RULES, BOOST_START } from '../config.js';
 import { arenaNormal, arenaRay } from '../arena.js';
-import { HO, INV_I, throttleAccel, curvature } from './carBody.js';
+import { HO, INV_I } from './carBody.js';
+import { updateSlide, tireForces } from './tires.js';
 import { air } from './carAir.js';
 
 const UP = new THREE.Vector3(0, 1, 0), _fwd = new THREE.Vector3(), _up = new THREE.Vector3(), _left = new THREE.Vector3(), _right = new THREE.Vector3(), _n = new THREE.Vector3(), _nSum = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qInv = new THREE.Quaternion();
@@ -10,6 +11,7 @@ export function emptyInput() {
   return { throttle: 0, steer: 0, pitch: 0, yaw: 0, roll: 0, jump: false, boost: false, powerslide: false, useItem: false };
 }
 
+const _tire = { f: 0, r: 0, w: 0 };
 let carIds = 0;
 
 export class Car {
@@ -25,8 +27,7 @@ export class Car {
     this.prevQuat = new THREE.Quaternion();
     this.input = emptyInput();
     this.hitPower = 1; // Rumble power hitter raises this
-    this.handling = 'easy'; // 'easy' (arcade grip, default) or 'realistic' (Rocket League values)
-    this.assist = false; // easy handling for people: hits bend a little toward the goal
+    this.assist = false; // aim help: hits bend toward the goal
     this.prevJump = false;
     this.boost = BOOST_START;
     this.onGround = false;
@@ -39,8 +40,9 @@ export class Car {
     this.noGround = 0;
     this.sinceJump = 10;
     this.dodgeTime = 0;
-    this.dodgeAxis = new THREE.Vector3();
-    this.dodgePitchSign = 0;
+    this.dodgePitch = 0;
+    this.dodgeRoll = 0;
+    this.flipLock = 0; // no pitch control during a flip and just after
     this.boosting = false;
     this.supersonic = false;
     this.demolished = false;
@@ -49,6 +51,10 @@ export class Car {
     this.turtleTime = 0;
     this.selfRight = 0;
     this.yawRate = 0;
+    this.slide = 0; // how far into a power slide the tyres are, 0..1
+    this.slip = 0; // sideways speed on the ground
+    this.boostT = 0;
+    this.superT = 0;
     this.steerVisual = 0;
     this.wheelSpin = 0;
     this.lastBallHit = -10;
@@ -85,6 +91,9 @@ export class Car {
     this.boosting = false;
     this.turtleTime = 0;
     this.yawRate = 0;
+    this.slide = 0;
+    this.slip = 0;
+    this.boostT = 0;
   }
 
   demolish() {
@@ -166,6 +175,7 @@ export class Car {
       // jump off whatever surface we are on
       this.vel.addScaledVector(_up, CAR.jumpImpulse);
       this.jumpHold = CAR.jumpHoldTime;
+      this.flipLock = 0;
       this.hasJumped = true;
       this.leftWithoutJump = false;
       this.canDodge = true;
@@ -187,13 +197,21 @@ export class Car {
     // speed cap + supersonic state
     const sp = this.vel.length();
     if (sp > CAR.maxSpeed) this.vel.multiplyScalar(CAR.maxSpeed / sp);
-    if (sp >= CAR.supersonic) this.supersonic = true;
-    else if (sp < CAR.supersonic - 100) this.supersonic = false;
+    if (sp >= CAR.supersonic) { this.supersonic = true; this.superT = 1; }
+    else if (sp < CAR.supersonic - 100 || (this.superT -= dt) <= 0) this.supersonic = false;
 
     // visuals
     this.steerVisual += (inp.steer - this.steerVisual) * Math.min(1, dt * 12);
     this.forward(_fwd);
     this.wheelSpin += (this.vel.dot(_fwd) / 14) * dt;
+  }
+
+  // burns boost while the button is held; a tap always gives a short burst
+  useBoost(dt) {
+    const on = this.boost > 0 && (this.input.boost || (this.boosting && this.boostT < 0.1));
+    this.boostT = on ? this.boostT + dt : 0;
+    if (on) this.boost = Math.max(0, this.boost - CAR.boostUsePerSec * dt);
+    return (this.boosting = on);
   }
 
   groundStep(dt, n, avgDist) {
@@ -210,6 +228,7 @@ export class Car {
     this.selfRight = 0;
 
     if (wasAir) {
+      this.yawRate = this.angVel.dot(n); // a spin in the air carries into the landing
       const impact = -this.vel.dot(n);
       if (this.events && impact > 250) this.events.push({ type: 'land', car: this, strength: impact });
     }
@@ -230,53 +249,16 @@ export class Car {
     _fwd.addScaledVector(n, -_fwd.dot(n)).normalize();
     _right.crossVectors(_fwd, n).normalize();
 
-    const vf = this.vel.dot(_fwd);
-    let throttle = inp.throttle;
-    const boosting = inp.boost && this.boost > 0;
-    if (boosting) throttle = 1;
-    let accel = 0;
-    if (throttle !== 0) {
-      if (vf * throttle >= 0 || Math.abs(vf) < 25) {
-        accel = throttleAccel(Math.abs(vf)) * throttle;
-      } else {
-        accel = CAR.brakeAccel * Math.sign(throttle);
-        if (Math.abs(vf) < CAR.brakeAccel * dt) accel = -vf / dt;
-      }
-    } else if (Math.abs(vf) > 0) {
-      const dec = Math.min(CAR.coastDecel, Math.abs(vf) / dt);
-      accel = -Math.sign(vf) * dec;
-    }
-    this.vel.addScaledVector(_fwd, accel * dt);
-    if (boosting) {
-      this.vel.addScaledVector(_fwd, CAR.boostAccelGround * RULES.boostPower * dt);
-      this.boost = Math.max(0, this.boost - CAR.boostUsePerSec * dt);
-    }
-    this.boosting = boosting;
-
-    // steering: yaw about the surface normal
-    const easy = this.handling !== 'realistic';
-    const vf2 = this.vel.dot(_fwd);
-    let curv = curvature(vf2);
-    // easy handling: tighter turning at speed so high-speed corrections don't feel sluggish
-    if (easy) curv *= 1 + 0.85 * Math.min(1, Math.max(0, (Math.abs(vf2) - 300) / 1300));
-    let targetYaw = -inp.steer * curv * vf2;
-    if (inp.powerslide) targetYaw *= 1.35;
-    this.yawRate += (targetYaw - this.yawRate) * (1 - Math.exp(-dt * (easy ? 26 : 18)));
-    if (Math.abs(this.yawRate) > 1e-5) {
-      _q.setFromAxisAngle(n, this.yawRate * dt);
-      this.quat.premultiply(_q).normalize();
-      // easy handling: the tyres carry the velocity round with the car, so it goes where it points
-      if (easy && !inp.powerslide) this.vel.applyQuaternion(_q2.identity().slerp(_q, 0.85));
-    }
-
-    // lateral tire friction (weaker on walls, much weaker while power sliding)
-    const grip = Math.min(1, Math.max(0.3, (GRAVITY * Math.max(0, n.y) + CAR.stickyAccel) / (GRAVITY + CAR.stickyAccel)));
-    const k = (inp.powerslide ? 2.2 : easy ? 30 : 14) * grip;
-    this.forward(_fwd);
-    _fwd.addScaledVector(n, -_fwd.dot(n)).normalize();
-    _right.crossVectors(_fwd, n).normalize();
-    const vl = this.vel.dot(_right);
-    this.vel.addScaledVector(_right, -vl * (1 - Math.exp(-dt * k)));
+    // the four tyres drive, brake, hold and turn the car
+    const boosting = this.useBoost(dt);
+    updateSlide(this, dt);
+    const vf = this.vel.dot(_fwd), vr = this.vel.dot(_right);
+    tireForces(this, vf, vr, this.yawRate, boosting ? 1 : inp.throttle, Math.max(0, n.y), dt, _tire);
+    this.vel.addScaledVector(_fwd, _tire.f + (boosting ? CAR.boostAccelGround * RULES.boostPower * dt : 0)).addScaledVector(_right, _tire.r);
+    this.yawRate = Math.max(-CAR.maxAngVel, Math.min(CAR.maxAngVel, this.yawRate + _tire.w));
+    this.slip = vr;
+    _q.setFromAxisAngle(n, this.yawRate * dt);
+    this.quat.premultiply(_q).normalize();
 
     // integrate + keep the car at ride height
     this.pos.addScaledVector(this.vel, dt);

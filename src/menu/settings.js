@@ -57,7 +57,11 @@ export const settings = {
     const p = this.panel('SETTINGS');
     this.option(p, 'Graphics', [{ label: 'High', value: 'high' }, { label: 'Medium', value: 'medium' }, { label: 'Low (fast)', value: 'low' }], () => s.quality, (v) => { s.quality = v; });
     this.worldOptions(p);
-    this.option(p, 'Handling', [{ label: 'Easy (recommended)', value: 'easy' }, { label: 'Realistic (Rocket League)', value: 'realistic' }], () => s.handling, (v) => { s.handling = v; });
+    const sens = [0.6, 0.8, 1, 1.2, 1.4, 1.7, 2].map((v) => ({ label: v === 1 ? '1.0 (Rocket League)' : v.toFixed(1), value: v }));
+    this.option(p, 'Steering sensitivity', sens, () => s.steerSens, (v) => { s.steerSens = v; });
+    this.option(p, 'Air sensitivity', sens, () => s.airSens, (v) => { s.airSens = v; });
+    this.option(p, 'Stick deadzone', [0.05, 0.1, 0.16, 0.2, 0.3].map((v) => ({ label: v.toFixed(2), value: v })), () => s.deadzone, (v) => { s.deadzone = v; });
+    this.option(p, 'Aim help', [{ label: 'Off (Rocket League)', value: false }, { label: 'On: shots bend to goal', value: true }], () => s.aimHelp, (v) => { s.aimHelp = v; });
     this.option(p, 'Default camera', [{ label: 'Ball cam', value: true }, { label: 'Car cam', value: false }], () => s.ballCam, (v) => { s.ballCam = v; });
     this.option(p, 'Camera distance', Object.entries(CAMERAS).map(([value, c]) => ({ label: c.label, value })), () => s.camera, (v) => { s.camera = v; });
     this.option(p, 'Field of view', [65, 74, 82, 90, 100].map((v) => ({ label: v + '°', value: v })), () => s.fov, (v) => { s.fov = v; });
