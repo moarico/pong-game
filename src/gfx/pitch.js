@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ARENA, S } from '../config.js';
 import { wallOutline } from '../arena.js';
+import { FLOOR } from '../maps.js';
 import { U } from './env.js';
 import { LIGHT_UNIFORMS } from './glsl.js';
 import { SHADOW_UNIFORMS, REFLECT_UNIFORMS, LAYER } from './renderer.js';
@@ -100,9 +101,10 @@ export class Pitch {
     void LAYER;
   }
 
-  setIce(on) {
-    FIELD_UNIFORMS.uIce.value = on ? 1 : 0;
-    if (this.shell) this.shell.visible = !on;
+  setFloor(f) {
+    FIELD_UNIFORMS.uIce.value = f === FLOOR.ICE ? 1 : 0;
+    FIELD_UNIFORMS.uFloor.value = f === FLOOR.ICE ? 0 : f;
+    if (this.shell) this.shell.visible = f === FLOOR.GRASS;
   }
 
   dispose() {

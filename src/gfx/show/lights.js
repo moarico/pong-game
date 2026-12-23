@@ -53,11 +53,11 @@ export const lights = {
       U.uLamps.value = this.was.lamps * (t < 0.35 ? 1 : t < 0.65 ? 0.6 : 0.25);
       return;
     }
-    const back = smooth(T.boom, T.boom + 0.25, t);
-    this.dim(Math.max(0.04 + 0.5 * smooth(T.up + 0.6, T.pop, t), back * 1.15)); // the city stays lit behind the drones
+    const back = 0.6 * smooth(T.land, T.land + 0.2, t); // the lamps slam back on as the car lands
+    this.dim(Math.max(0.04 + 0.5 * smooth(T.up + 0.6, T.pop, t) - 0.3 * smooth(T.fall - 0.3, T.fall, t), back)); // the city stays lit behind the drones
     crowd.uPhones.value = clamp01((t - T.phones) / 1.5) * (1 - back);
     // spotlights: on the ring while they ride, then searching the sky
-    const ride = smooth(5.3, 5.9, t) * (1 - smooth(T.up, T.up + 0.5, t)), sky = smooth(T.pop, T.pop + 1.5, t) * (1 - smooth(T.gather, T.gather + 0.8, t)) + back;
+    const ride = smooth(5.3, 5.9, t) * (1 - smooth(T.up, T.up + 0.5, t)), sky = smooth(T.pop, T.pop + 1.5, t) * (1 - smooth(T.gather, T.gather + 0.8, t)) + 2 * smooth(T.boom, T.boom + 0.3, t) * (1 - smooth(T.fall - 0.2, T.fall, t)) + back * 1.5;
     const kick = 0.75 + 0.25 * Math.pow(1 - (((t - T.ride) / 0.29) % 1 + 1) % 1, 2);
     for (const b of this.beams) {
       const g = b.m.material.uniforms.uGain;

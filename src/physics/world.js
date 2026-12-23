@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ARENA, BALL, BALL_R, RULES, CAR, BIG_PADS, SMALL_PADS, RESPAWN_SPOTS } from '../config.js';
 import { Ball } from './ball.js';
+import { lob } from './hoops.js';
 import { closestOnPuck, puckInvInertia } from './puck.js';
 
 const _c = new THREE.Vector3();
@@ -119,12 +120,12 @@ export function collideCarBall(car, ball, time, events) {
   if (time - car.lastBallHit > 0.1) {
     car.forward(_f);
     _dir.copy(ball.pos).sub(_c);
-    _dir.y *= RULES.puck ? 0.2 : 0.35;
+    _dir.y *= RULES.puck ? 0.2 : RULES.hoops ? 0.6 : 0.35; // shots at a hoop need some lift
     _dir.addScaledVector(_f, -0.35 * _dir.dot(_f));
     _dir.normalize();
     ball.vel.addScaledVector(_dir, dvHit * hitScale(dvHit) * (car.hitPower || 1));
     strength = Math.max(strength, dvHit);
-    if (car.assist) aimAssist(car, ball);
+    if (RULES.hoops) { if (car.lob) lob(car, ball); } else if (car.assist) aimAssist(car, ball);
   }
   car.lastBallHit = time;
   const sp = ball.vel.length();

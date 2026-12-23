@@ -2,9 +2,9 @@
 import { ARENA, CAR, GRAVITY } from '../config.js';
 
 export const DIFFICULTY = {
-  rookie: { itemDelay: 2.5, replan: 0.32, aimError: 650, boost: 0.35, dodge: false, kickoffFlip: false, jumpReach: 200, aerial: false, maxSpeed: 1900, wrongSideCare: 0.4 },
-  pro: { itemDelay: 1.0, replan: 0.14, aimError: 260, boost: 0.85, dodge: true, kickoffFlip: true, jumpReach: 420, aerial: false, maxSpeed: 2300, wrongSideCare: 0.8 },
-  allstar: { itemDelay: 0.4, replan: 0.05, aimError: 90, boost: 1, dodge: true, kickoffFlip: true, jumpReach: 1300, aerial: true, maxSpeed: 2300, wrongSideCare: 1 },
+  rookie: { lob: { chance: 0.4, error: 560 }, itemDelay: 2.5, replan: 0.32, aimError: 650, boost: 0.35, dodge: false, kickoffFlip: false, jumpReach: 200, aerial: false, maxSpeed: 1900, wrongSideCare: 0.4 },
+  pro: { lob: { chance: 0.65, error: 400 }, itemDelay: 1.0, replan: 0.14, aimError: 260, boost: 0.85, dodge: true, kickoffFlip: true, jumpReach: 420, aerial: false, maxSpeed: 2300, wrongSideCare: 0.8 },
+  allstar: { lob: { chance: 0.85, error: 270 }, itemDelay: 0.4, replan: 0.05, aimError: 90, boost: 1, dodge: true, kickoffFlip: true, jumpReach: 1300, aerial: true, maxSpeed: 2300, wrongSideCare: 1 },
 };
 
 export const HZ = ARENA.halfZ;

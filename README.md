@@ -1,10 +1,8 @@
 # Rocket Arena
 
-A Rocket League–style car soccer game that runs in the browser. It has 3D graphics, physics modelled on the real game, CPU opponents, **local 2-player split screen**, and full **Xbox controller** support. Matches are played in a Minecraft-style block world with cinematic lighting: a giant block stadium surrounded by hills, forests, snowy mountains, an ocean and floating islands with castles and waterfalls, under a dramatic sunset sky, with day-night cycles and weather.
+A Rocket League–style car soccer game that runs in the browser. It has 3D graphics, physics modelled on the real game, CPU opponents, **local 2-player split screen**, and full **Xbox controller** support. There are five maps, from a coastal city stadium to an indoor basketball court and the surface of Mars.
 
 ![Gameplay at sunset](docs/gameplay-sunset.jpg)
-
-![The world around the stadium](docs/world.jpg)
 
 | Main menu | 2-player split screen |
 | --- | --- |
@@ -14,9 +12,13 @@ A Rocket League–style car soccer game that runs in the browser. It has 3D grap
 | --- | --- |
 | ![Storm](docs/gameplay-storm.jpg) | ![Goal explosion](docs/goal-explosion.jpg) |
 
-| The cars | Victory cinematic |
+| Basketball court | The ending |
 | --- | --- |
-| ![Car close-up](docs/car.jpg) | ![Black hole eating the Earth](docs/victory-black-hole.jpg) |
+| ![Basketball court](docs/map-hoops.jpg) | ![The winner's car beside the trophy](docs/night-show.jpg) |
+
+| Neon City | Red Planet |
+| --- | --- |
+| ![Neon City](docs/map-neon.jpg) | ![Red Planet](docs/map-mars.jpg) |
 
 ## Features
 
@@ -28,18 +30,13 @@ A Rocket League–style car soccer game that runs in the browser. It has 3D grap
   - *2 Players — Versus*: split screen, Player 1 (blue) vs Player 2 (orange). You can fill the teams with bots for 2v2 or 3v3.
   - *2 Players — Co-op*: split screen, both players on blue against CPU opponents.
 - **Match rules.** Kickoff countdown, 3/5/7-minute or unlimited matches, and a golden-goal overtime. Time runs out only once the ball touches the ground. Goal explosions are followed by an instant replay. Supersonic hits demolish cars. The post-game screen shows stats (score, goals, assists, saves, shots, demos) and an MVP.
-- **A block world around the stadium.** The stadium sits in a large landscape built from pixel-art blocks: grassy hills and forests, snowy mountains, beaches, an ocean with islands, floating sky islands with waterfalls and castles, a hilltop castle, a lighthouse and airships. The world is up to 4.8 km across. Distant ground uses bigger blocks, so it stays fast.
-- **A huge block stadium.** Two tiers of stands hold a crowd of block fans in team colours. A roof edge lined with lamps, hanging team banners, giant ROCKET ARENA screens, six block floodlight towers, big score screens, concourse ad boards and glowing team parapets ring the pitch. A floating castle island and an airship drift over the stands, and the sunset glows above them. The pixel-grass pitch is wet: on Medium and High graphics it reflects the lights as long streaks, and rain soaks it further.
+- **Five maps.** City Stadium (grass, by the bay), Basketball Court (indoors on hardwood; in Soccar and Rumble you score through raised hoops with rims, nets and backboards), Neon City, Red Planet and Frozen Rink. **Random** picks a different map every match, rematches included. The basketball, neon and Mars maps bring their own light, so Time of day does not apply there.
 - **Sky, time of day and weather.** The sky is rendered live, with moving clouds that glow gold toward the sun, sun, moon and stars, and it lights the whole scene. A film-style colour grade finishes the picture. Pick sunset, day, night or a full day-night cycle (a day lasts 8 minutes). Weather can be clear, cloudy, rain, thunderstorm (lightning bolts, flashes and thunder) or thick fog. Rain soaks the pitch and makes it shinier.
-- **Block cars and ball.** The Octane is built from small blocks, with team paint, tinted glass, chrome, square red tail lights, twin glowing exhausts and treaded block tyres. Cars switch to fewer blocks when they are far from the camera, which keeps the frame rate up on Xbox. The body leans as it brakes, accelerates and corners. The ball is a stone-grey block sphere with glowing blue cores. It flares up on every hit and crackles with energy at speed. Goals and demolitions throw out showers of blocks, tyres kick up grass and dirt blocks, and sparks are square pixels.
-- **Other looks.** Pick **Realistic** as the World in Settings for smooth cars and terrain, or **Classic night city** for the original stadium.
-- **Smooth Octane (Realistic world).** In the Realistic world the cars are smooth models built after the Rocket League Octane. Each has a wedge nose with bulging front fenders, a compact glass cab and big chunky tyres. The rear is open and mechanical, with a red supercharger with chrome intake trumpets, round red tail lamps, twin boost exhausts and a big body-coloured wing on leaning struts. The wheels have spoked rims, brake discs and calipers. The paint is metallic with a clear coat, and racing numbers sit on the doors. The cars are the same size as the Octane hitbox, so the handling is unchanged.
 - **Stadium details from the reference photos.** Tyre marks are torn into the grass and dirt flies off the wheels. Cars have racing numbers on the doors. Big score screens show "GOAL!!" and fire jets go off when someone scores. Flags wave over the stands, chevrons glow on the walls, and searchlights sweep the sky at night.
-- **Classic stadium.** Settings also offer the original night or sunset stadium with a city skyline, a crowd and floodlights. The grass is mowed in stripes. Goals glow and the walls are hex-glass. Lighting is physically based, with shadows and bloom. The ball has glowing panels, and boost flames and smoke trails come in team colours.
 - **HUD in Rocket League style.** Score and clock bar, circular boost meter, name plates, a minimap of the pitch with your coordinates, and a ball cam / car cam indicator.
 - **Sound effects** for the engine, boost, hits, goals and the crowd. All of them are generated in code, so no audio files are needed.
 - **Controller rumble** on hits, bumps, demolitions and goals.
-- **Victory cinematic.** When your team wins, the back of the other team's goal flaps down and a glowing road builds itself up into the sky. Your car drives up it and falls off the end into a black hole, where it explodes. The black hole swells and sucks in the stadium and everything around it. The camera pulls out into space to show a black hole far bigger than the Earth swallowing the planet, and then the whole universe explodes. Press **A**, **Space** or **Start** to skip it, or turn it off in **Settings**.
+- **A night show to end on.** The stadium goes dark and the crowd holds up its phones. The winners drift a ring of fire around the trophy and rocket into the sky, where thousands of drones draw the winning car and the score. They collapse into one firework, and out of it drops the car, which dives back into the stadium and spins to a stop beside the trophy. Press **A**, **Space** or **Start** to skip it, or turn it off in **Settings**.
 
 ## Playing
 
@@ -113,7 +110,7 @@ Moves to try:
 
 ## Settings
 
-**World** (Block world, Realistic or Classic night city), **Time of day** (Sunset, Day, Night or Day–night cycle) and **Weather** (Clear, Cloudy, Rain, Thunderstorm or Fog) can be picked on the match setup screen or in **Settings**. **Handling** (Easy or Realistic), graphics quality, default camera, field of view, goal replays, the victory cinematic, rumble, volume and an FPS counter can be changed in **Settings**. *Easy* handling, the default, grips harder, turns tighter at speed, and eases keyboard steering in smoothly. *Realistic* uses Rocket League's exact turning and grip. The defaults are **High** on desktop and **Medium** on Xbox. Choose **Low** on slower machines. You can also force a quality level with the URL, e.g. `index.html?quality=low`.
+**Map** (City Stadium, Basketball Court, Neon City, Red Planet, Frozen Rink or Random) is picked on the match setup screen. **Time of day** (Sunset, Day, Night or Day–night cycle) and **Weather** (Clear, Cloudy, Rain, Thunderstorm or Fog) can be picked on the match setup screen or in **Settings**. **Handling** (Easy or Realistic), graphics quality, default camera, field of view, goal replays, the night show ending, rumble, volume and an FPS counter can be changed in **Settings**. *Easy* handling, the default, grips harder, turns tighter at speed, and eases keyboard steering in smoothly. *Realistic* uses Rocket League's exact turning and grip. The defaults are **High** on desktop and **Medium** on Xbox. Choose **Low** on slower machines. You can also force a quality level with the URL, e.g. `index.html?quality=low`.
 
 ## Development
 
@@ -136,6 +133,8 @@ src/
   arena.js                 arena collision (signed distance field) + outline for meshes
   game.js, match/          a match: kickoff and rules, then events, replay, ending, render
   physics/                 car, ball and world simulation (fixed 120 Hz step)
+  maps.js                  the list of maps and the Random pick
+  physics/hoops.js         basketball rims, backboards and scoring
   physics/modes.js, modes/ Heatseeker, Rumble power-ups, Spike Rush
   ai.js, ai/               CPU players: choosing what to do, timing it, driving there
   input.js                 keyboard + Gamepad API (Xbox mapping, rumble)
@@ -143,7 +142,7 @@ src/
   menu.js, menu/           menus: garage, two-player join, settings
   audio.js, audio/         WebAudio sound effects, and the finale's own sounds
   gfx/                     everything drawn. A big part `name.js` has a folder `name/`
-                           with its pieces: stadium, pitch, city, fx, victory, dunk, space
+                           with its pieces: stadium, pitch, city, fx, maps, show (the ending)
   gfx/car/                 cars: shader, looks, wheels; real/ holds one data file per car
 scripts/                   import cars, bake models and fonts
 tests/                     node + Playwright tests

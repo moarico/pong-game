@@ -29,8 +29,8 @@ export const fireworks = {
     const fx = this.match.effects, at = new THREE.Vector3(0, TOP, 0), fl = this.tc.flame, fe = this.tc.flameEnd;
     this.shell(at, 1500, 185, 3.8, 1.5, mul(GOLD, 5), mul(fe, 1.4, 0));
     this.shell(at, 260, 230, 2.8, 1.5, mul(fl, 5), mul(fe, 1.5, 0), true);
-    const cols = [fe, GOLD, [1, 1, 1], fe, [1, 0.35, 0.5], GOLD, fe, [0.5, 0.9, 1]];
-    cols.forEach((c, i) => fx.after(0.55 + i * 0.32, () => {
+    const cols = [fe, GOLD, [1, 1, 1]];
+    cols.forEach((c, i) => fx.after(0.3 + i * 0.24, () => {
       this.shell(new THREE.Vector3((i % 2 ? 1 : -1) * rand(50, 130), rand(60, 165), rand(-20, 60)), 170, 75, 1.8, 1.1, mul(c, 4.5), mul(c, 0.9, 0), i % 3 === 2);
       this.app.audio.cine('crackle');
     }));

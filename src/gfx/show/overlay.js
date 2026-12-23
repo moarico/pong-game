@@ -1,4 +1,4 @@
-// Screen flashes, captions and letterbox.
+// Screen flashes, the score and letterbox.
 
 export const overlay = {
   // ------------------------------------------------------------------ overlay (DOM)
@@ -6,13 +6,11 @@ export const overlay = {
     const el = document.createElement('div');
     el.className = 'cine';
     el.innerHTML = '<div class="cine-fill"></div><div class="cine-bar top"></div><div class="cine-bar bottom"></div>'
-      + '<div class="cine-text"><div class="cine-main"></div><div class="cine-sub"></div></div><div class="cine-skip">Press A / Space to skip</div>';
+      + '<div class="cine-text"><b class="blue"></b><i></i><b class="orange"></b></div><div class="cine-skip">Press A / Space to skip</div>';
     document.body.appendChild(el);
     this.overlay = el;
     this.fill = el.querySelector('.cine-fill');
     this.textEl = el.querySelector('.cine-text');
-    this.mainEl = el.querySelector('.cine-main');
-    this.subEl = el.querySelector('.cine-sub');
     this.flashes = [];
     requestAnimationFrame(() => el.classList.add('on'));
   },
@@ -39,9 +37,8 @@ export const overlay = {
     this.fill.style.background = color;
   },
 
-  caption(main, sub = '', cls = '') {
-    this.mainEl.textContent = main;
-    this.subEl.textContent = sub;
+  showScore(scores, cls = '') {
+    this.textEl.querySelectorAll('b').forEach((b, i) => { b.textContent = scores[i]; });
     this.textEl.className = 'cine-text show ' + cls;
   },
 

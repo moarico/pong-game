@@ -23,9 +23,19 @@ export const camera = {
       // at the foot of the trophy, looking up after them
       const u = smooth(T.up, 10.1, t), a = 0.55;
       p.set(Math.cos(a) * 14.5, 1.1, Math.sin(a) * 14.5); look.set(0, 3.2, 0).lerp(_w.set(0, this.lead.y, 0), 0.72 * u);
+    } else if (t > T.land - 0.6) {
+      // on the grass as it comes in: it lands beside the trophy and slides up to us
+      const u = smooth(T.land - 0.6, T.end, t);
+      p.set(-1.2 + 1.6 * u, 0.62 + 0.25 * u, -20 + 2.7 * u);
+      look.copy(this.lead).setY(this.lead.y + 0.6).lerp(_w.set(0.9, 2.1, -6), smooth(T.land - 0.1, T.land + 1.4, t) * 0.85);
+    } else if (t > T.fall) {
+      // falling with it, the lights of the stadium rushing up
+      const u = (t - T.fall) / (T.land - T.fall), a = 0.95 - 1.1 * u, r = 5.6 - 1.4 * u;
+      p.set(this.lead.x + Math.sin(a) * r, this.lead.y + 4.4, this.lead.z + Math.cos(a) * r);
+      look.copy(this.lead).lerp(_w.set(0, 0, 0), 0.05);
     } else {
       // over the end stand: stadium below, city behind, pictures above
-      const u = (t - 10.25) / (T.end - 10.25), back = easeOut((t - T.boom) / 1.2) * 26;
+      const u = (t - 10.25) / 15.35, back = easeOut((t - T.boom) / 1.2) * 26;
       p.set(-46 + 82 * u, 74 - 8 * u, -212 - back); look.set(0, TOP * 0.74, 0);
     }
     this.shake = Math.max(0, this.shake - this.dt * 0.8);

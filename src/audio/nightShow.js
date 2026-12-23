@@ -108,6 +108,18 @@ const cues = {
     this.crowd(4.6, 0.75, 750, 950);
     for (const [d, c, len] of [[0.5, 1, 0.5], [1.1, 3, 0.5], [1.7, 2, 2.6]]) for (const f of CHORDS[c]) this.tone({ freq: f * 2, dur: len, gain: 0.07, type: 'sawtooth', delay: d, attack: 0.02 });
   },
+  // wind past the falling car, rising until it hits
+  dive() {
+    this.burst({ dur: 3.1, gain: 0.45, freq: 300, endFreq: 3800, type: 'bandpass' });
+    this.tone({ freq: 60, endFreq: 240, dur: 3.05, gain: 0.16, type: 'sawtooth', attack: 1.2 });
+  },
+  land() {
+    this.burst({ dur: 0.9, gain: 0.95, freq: 1800, endFreq: 50 });
+    this.tone({ freq: 95, endFreq: 26, dur: 1.3, gain: 1.0 });
+    this.burst({ dur: 0.25, gain: 0.4, freq: 3200, type: 'highpass' });
+    this.crowd(3.2, 0.8, 800, 1000);
+    for (const f of CHORDS[2]) this.tone({ freq: f * 2, dur: 2.8, gain: 0.07, type: 'sawtooth', delay: 0.05, attack: 0.02 });
+  },
   crackle() {
     this.tone({ freq: 100, endFreq: 40, dur: 0.4, gain: 0.35 });
     this.burst({ dur: 0.6, gain: 0.35, freq: 2600, endFreq: 150 });

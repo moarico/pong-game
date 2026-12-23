@@ -9,7 +9,7 @@ import { DT, KICKOFF_SPOTS, setRules } from '../src/config.js';
 const diff = process.argv[2] || 'pro';
 const size = +(process.argv[3] || 1);
 const seconds = +(process.argv[4] || 180);
-setRules({}, process.env.MODE);
+setRules({}, process.env.MODE, process.env.MAP);
 const w = new World();
 const cars = [], bots = [];
 for (const team of [0, 1]) for (let i = 0; i < size; i++) {

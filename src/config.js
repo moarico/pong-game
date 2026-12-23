@@ -9,7 +9,7 @@ export let GRAVITY = 650;
 export let BALL_R = 93; // collision radius of the ball in play
 
 // Match rules that mutators and game modes can change.
-export const RULES = { puck: false, ballMax: 6000, bounce: 0.6, boost: 'default', boostPower: 1, demolish: 'default', respawn: 3, speed: 1 };
+export const RULES = { puck: false, ballMax: 6000, bounce: 0.6, boost: 'default', boostPower: 1, demolish: 'default', respawn: 3, speed: 1, hoops: false };
 
 export const MUTATORS = {
   boost: { label: 'Boost amount', options: [['default', 'Default'], ['unlimited', 'Unlimited'], ['fast', 'Recharge fast'], ['slow', 'Recharge slow'], ['none', 'No boost']] },
@@ -31,11 +31,13 @@ export function cleanMutators(m) {
   return out;
 }
 
-export function setRules(mutators = {}, gameMode = 'soccar') {
+export function setRules(mutators = {}, gameMode = 'soccar', map = 'stadium') {
   const m = cleanMutators(mutators);
   GRAVITY = 650 * m.gravity;
   RULES.puck = gameMode === 'snowday';
   BALL_R = RULES.puck ? BALL.puckR : BALL.radius * m.ballSize;
+  // hoops need a ball you can lift; the other modes keep their goals on the court
+  RULES.hoops = map === 'hoops' && (gameMode === 'soccar' || gameMode === 'rumble');
   RULES.ballMax = m.ballSpeed;
   RULES.bounce = m.bounce;
   RULES.boost = m.boost;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BALL, BALL_R, GRAVITY, RULES, ARENA } from '../config.js';
 import { stepPuck } from './puck.js';
+import { goalAt, hitHoop } from './hoops.js';
 import { arenaDist, arenaNormal } from '../arena.js';
 
 const _n = new THREE.Vector3();
@@ -26,9 +27,10 @@ export function stepBallState(st, dt, force) {
   st.vel.multiplyScalar(1 - BALL.drag * dt);
   const sp = st.vel.length();
   if (sp > RULES.ballMax) st.vel.multiplyScalar(RULES.ballMax / sp);
+  const prevY = st.pos.y;
   st.pos.addScaledVector(st.vel, dt);
 
-  let impact = 0;
+  let impact = RULES.hoops ? hitHoop(st, prevY) : 0;
   for (let iter = 0; iter < 2; iter++) {
     const d = arenaDist(st.pos.x, st.pos.y, st.pos.z);
     if (d >= R) break;
@@ -117,12 +119,7 @@ export class Ball {
 
   // Which goal the ball is fully inside: 0 = blue's goal, 1 = orange's goal, -1 none.
   goalState() {
-    const R = BALL_R;
-    if (Math.abs(this.pos.x) < ARENA.goalHalfW && this.pos.y < ARENA.goalH) {
-      if (this.pos.z > ARENA.halfZ + R) return 1;
-      if (this.pos.z < -ARENA.halfZ - R) return 0;
-    }
-    return -1;
+    return goalAt(this.pos);
   }
 }
 

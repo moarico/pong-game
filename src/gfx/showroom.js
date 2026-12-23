@@ -2,6 +2,7 @@
 // The Garage uses it to try things on, fire the boost and set off goal explosions.
 import * as THREE from 'three';
 import { setRules } from '../config.js';
+import { MAPS, FLOOR } from '../maps.js';
 import { CarModel } from './car/model.js';
 import { Effects } from './fx.js';
 
@@ -15,7 +16,7 @@ export class Showroom {
     this.engines = []; this.humans = []; this.players = [];
     this.state = 'menu';
     setRules();
-    app.arena.setIce(false);
+    this.setMap(app.settings.map);
     app.arena.clearGround();
     this.group = new THREE.Group();
     app.gfx.scene.add(this.group);
@@ -31,6 +32,9 @@ export class Showroom {
     this.close = 0;
     this.show(0, 0);
   }
+
+  // the menus play out on the chosen map (random keeps whatever is there)
+  setMap(map) { if (MAPS[map]) this.app.arena.setMap(map, { hoops: map === 'hoops' }); else if (this.app.arena.floor === FLOOR.ICE) this.app.arena.setMap('stadium'); }
 
   // put a player's saved car on display
   show(player, team = this.team) {

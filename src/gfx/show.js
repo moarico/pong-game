@@ -1,7 +1,8 @@
 // The night show, played after every match with a local player. The stadium goes dark and the
 // crowd lights it with phones; the winners drift a ring of fire around the trophy and spiral
 // into the sky, where they burst into thousands of drones that draw the winning car and the
-// score over the city, then fall together into one last firework.
+// score over the city. They fall together into one last firework, and out of it drops the car.
+// Nothing is written on screen but the score.
 import * as THREE from 'three';
 import { S, TEAM_COLORS } from '../config.js';
 import { T, TOP, BAR, clamp01, smooth, easeOut } from './show/shared.js';
@@ -13,9 +14,8 @@ import { lights } from './show/lights.js';
 import { stunt } from './show/stunt.js';
 import { camera } from './show/camera.js';
 import { fireworks } from './show/fireworks.js';
+import { dive } from './show/dive.js';
 import { overlay } from './show/overlay.js';
-
-const NAME = ['BLUE', 'ORANGE'], CLS = ['blue', 'orange'];
 
 export class NightShow {
   // me: the best local player; win: the team that won
@@ -48,9 +48,8 @@ export class NightShow {
     this.sky = new THREE.Group();
     this.sky.position.set(0, TOP, 0); this.sky.rotation.y = Math.PI; // facing the camera
     this.group.add(this.sky);
-    this.drones = new Drones(this.sky, n, [cluster(n, 4), galaxy(n, win), carShape(n, this.star.model.look, win), scoreShape(n, match.scores, win), cluster(n, 5)], q === 'low' ? 2.1 : q === 'medium' ? 1.5 : 1.25);
-    const s = `${match.scores[0]} - ${match.scores[1]}`;
-    this.caption(`${NAME[win]} WINS!`, this.won ? s : `${s}. Tonight is theirs`, CLS[win]);
+    this.drones = new Drones(this.sky, n, [cluster(n, 4), galaxy(n, win), carShape(n, this.star.model.look, win), scoreShape(n, match.scores), cluster(n, 5)], q === 'low' ? 2.1 : q === 'medium' ? 1.5 : 1.25);
+    this.showScore(match.scores);
     app.audio.cine(this.won ? 'win' : 'lose');
     this.updateStunt(0, 0);
   }
@@ -68,15 +67,16 @@ export class NightShow {
     this.trophy.root.visible = t > T.rise;
     this.trophy.root.position.y = -6 + 6 * easeOut((t - T.rise) / 2.2);
     this.trophy.root.rotation.y = t * 0.7;
-    this.updateStunt(t, dt);
+    if (t < T.fall) this.updateStunt(t, dt); else this.updateDive(t, dt);
     this.updateDrones(t);
-    const ride = t > T.ride && t < T.pop;
-    au.updateEngine(this.engine, ride ? 1900 + Math.max(0, t - T.up) * 300 : 0, ride ? 1 : 0, ride, t < T.up, ride, ride && t < T.up ? 650 * smooth(4.4, 4.9, t) : 0);
+    const ride = (t > T.ride && t < T.pop) || (t > T.fall && t < T.land + 1.5);
+    au.updateEngine(this.engine, ride ? 1900 + Math.max(0, t - T.up) * 300 : 0, ride ? 1 : 0, ride, t < T.up, ride, ride && t < T.up ? 650 * smooth(4.4, 4.9, t) : t > T.land && ride ? 700 : 0);
     this.updateCamera(t);
-    if (t > T.boom && t < T.boom + 2.6) this.match.effects.pyro(app.arena.pyroPoints, this.win, dt);
+    if (t > T.land && t < T.land + 1.8) this.match.effects.pyro(app.arena.pyroPoints, this.win, dt);
     this.match.effects.update(dt, this.camera);
     app.arena.update(dt);
     this.updateLights(t);
+    app.arena.openRoof(t > 10.25 ? 2 : smooth(7.4, 9.3, t));
     this.drones.lens(this.camera, app.gfx.sceneRT.height);
     app.gfx.render();
     return true;
@@ -103,7 +103,9 @@ export class NightShow {
       this.finale();
       this.app.arena.celebrate(this.win); this.app.arena.cheer(1);
     });
-    this.at(T.boom + 0.9, 'final', () => this.caption(this.won ? 'CHAMPIONS' : 'NEXT TIME', this.won ? 'The cup is yours' : 'Go again and take it back', CLS[this.win]));
+    this.at(T.fall, 'fall', () => { au.cine('dive'); this.escort(); });
+    this.at(T.land, 'land', () => { au.cine('land'); this.flash('#fff4dc', 0.3, 0.02, 0.02, 0.35); this.slam(); this.app.arena.cheer(1); });
+    this.at(T.land + 1.1, 'final', () => this.showScore(this.match.scores, 'side'));
     this.at(T.end - 0.5, 'fade', () => { this.hideCaption(); this.flash('#000', 1, 0.45, 1, 0.1); });
   }
 
@@ -118,7 +120,7 @@ export class NightShow {
     else if (t < T.gather) d.show(2, clamp01((t - T.score) / fly), swing, 0.05 * Math.sin(t));
     else d.show(3, Math.pow(clamp01((t - T.gather) / 1.15), 1.7), 0, t * 6);
     d.u.uBurst.value = Math.max(0, t - T.boom);
-    d.u.uFade.value = smooth(T.pop, T.pop + 0.3, t) * (1 - 0.75 * smooth(T.gather + 0.7, T.boom, t) * (t < T.boom ? 1 : 0));
+    d.u.uFade.value = smooth(T.pop, T.pop + 0.3, t) * (1 - 0.75 * smooth(T.gather + 0.7, T.boom, t) * (t < T.boom ? 1 : 0)) * (1 - 0.75 * smooth(T.boom + 0.7, T.fall, t));
   }
 
   // ------------------------------------------------------------------ end
@@ -137,6 +139,7 @@ export class NightShow {
 
   restore() {
     const m = this.match;
+    this.app.arena.openRoof(0);
     this.lightsBack();
     this.trophy.dispose();
     for (const p of m.players) { p.model.root.scale.setScalar(S); p.model.root.visible = true; }
@@ -158,4 +161,4 @@ export class NightShow {
 }
 
 // the rest of NightShow lives next door, one file per job
-Object.assign(NightShow.prototype, lights, stunt, camera, fireworks, overlay);
+Object.assign(NightShow.prototype, lights, stunt, camera, fireworks, dive, overlay);

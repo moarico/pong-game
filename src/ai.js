@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { ARENA, BALL_R as R } from './config.js';
+import { ARENA, BALL_R as R, RULES } from './config.js';
 import { wallDist2D } from './arena.js';
+import { goalAt, HOOP } from './physics/hoops.js';
 import { DIFFICULTY, HZ, GW, travelTime } from './ai/timing.js';
 import { driving } from './ai/driving.js';
 
@@ -10,6 +11,7 @@ export class Bot {
   constructor(car, difficulty = 'pro') {
     this.car = car;
     this.cfg = DIFFICULTY[difficulty] || DIFFICULTY.pro;
+    car.lob = this.cfg.lob;
     this.replanT = Math.random() * 0.1;
     this.target = new THREE.Vector3();
     this.ballTarget = new THREE.Vector3();
@@ -147,7 +149,7 @@ export class Bot {
     let ownGoalDanger = null;
     for (let i = 2; i < pred.length; i += 2) {
       const s = pred[i];
-      if (!ownGoalDanger && s.pos.z * as < -(HZ + R * 0.5) && Math.abs(s.pos.x) < GW + 100) ownGoalDanger = s;
+      if (!ownGoalDanger && (RULES.hoops ? goalAt(s.pos) === car.team : s.pos.z * as < -(HZ + R * 0.5) && Math.abs(s.pos.x) < GW + 100)) ownGoalDanger = s;
       if (hit) continue;
       if (s.pos.y > reach + R) continue;
       this.shotDir(s.pos, ownGoalDanger || ctx.threatOwn, _a);
@@ -226,6 +228,7 @@ export class Bot {
       // clear it toward the side wall, away from our goal
       return _aim.set(ballPos.x >= 0 ? 4000 : -4000, 0, ballPos.z + as * 3000);
     }
+    if (RULES.hoops) return _aim.set(THREE.MathUtils.clamp(this.aimOffset, -200, 200), 0, as * HOOP.z);
     return _aim.set(THREE.MathUtils.clamp(ballPos.x * 0.25 + this.aimOffset, -GW + 150, GW - 150), 0, as * (HZ + 300));
   }
 

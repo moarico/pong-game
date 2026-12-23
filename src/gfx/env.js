@@ -52,6 +52,29 @@ const PRESETS = {
     glow: rgb(0.12, 0.14, 0.22), cloudSun: rgb(0.2, 0.23, 0.36), cloudAway: rgb(0.13, 0.14, 0.24), cloudAmb: rgb(0.035, 0.045, 0.085),
     night: 1, lamps: 1.25, exposure: 1.12,
   },
+  // under the roof of the basketball arena: white light straight down, no sky to speak of
+  indoor: {
+    sunEl: 82, lightEl: 80, sun: rgb(1.55, 1.46, 1.3), disc: rgb(0, 0, 0),
+    ambUp: rgb(0.5, 0.49, 0.5), ambDown: rgb(0.24, 0.17, 0.12), ambSun: rgb(0.05, 0.05, 0.05),
+    hazeSun: rgb(0.06, 0.06, 0.075), hazeAway: rgb(0.06, 0.06, 0.075), mid: rgb(0.09, 0.09, 0.105), top: rgb(0.2, 0.19, 0.18),
+    glow: rgb(0, 0, 0), cloudSun: rgb(0, 0, 0), cloudAway: rgb(0, 0, 0), cloudAmb: rgb(0, 0, 0),
+    night: 0.7, lamps: 1.15, exposure: 1.0,
+  },
+  neon: {
+    sunEl: 9, lightEl: 50, sun: rgb(0.75, 0.42, 1.35), disc: rgb(0, 0, 0),
+    ambUp: rgb(0.24, 0.16, 0.52), ambDown: rgb(0.13, 0.05, 0.17), ambSun: rgb(0.42, 0.05, 0.24),
+    hazeSun: rgb(0.62, 0.06, 0.3), hazeAway: rgb(0.13, 0.035, 0.25), mid: rgb(0.07, 0.02, 0.17), top: rgb(0.01, 0.006, 0.04),
+    glow: rgb(0.28, 0.02, 0.12), cloudSun: rgb(0.6, 0.06, 0.32), cloudAway: rgb(0.1, 0.05, 0.25), cloudAmb: rgb(0.03, 0.015, 0.07),
+    night: 1, lamps: 1.35, exposure: 1.1,
+  },
+  // dust makes the Martian sky butterscotch, and blue-white close to the sun
+  mars: {
+    sunEl: 24, lightEl: 33, sun: rgb(4.1, 3.1, 2.25), disc: rgb(40, 42, 46),
+    ambUp: rgb(0.62, 0.42, 0.28), ambDown: rgb(0.26, 0.12, 0.07), ambSun: rgb(0.26, 0.2, 0.16),
+    hazeSun: rgb(0.95, 0.66, 0.43), hazeAway: rgb(0.62, 0.37, 0.215), mid: rgb(0.44, 0.255, 0.15), top: rgb(0.19, 0.105, 0.07),
+    glow: rgb(0.42, 0.52, 0.66), cloudSun: rgb(1.1, 0.8, 0.56), cloudAway: rgb(0.66, 0.42, 0.27), cloudAmb: rgb(0.2, 0.12, 0.08),
+    night: 0.1, lamps: 0.9, exposure: 0.95,
+  },
 };
 
 export const WEATHER = {

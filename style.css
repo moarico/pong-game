@@ -311,14 +311,15 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 .cine.out .cine-bar { height: 0; transition-duration: 0.5s; }
 .cine-fill { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .cine-text {
-  position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(0.85); text-align: center; white-space: nowrap;
-  opacity: 0; transition: opacity 0.5s ease, transform 0.8s ease;
+  position: absolute; left: 50%; bottom: calc(9vh + 3vmin); transform: translateX(-50%); display: flex; align-items: center; gap: 3vmin;
+  font: 800 clamp(48px, 12vmin, 150px)/1 var(--display); text-shadow: 0 3px 14px rgba(0,0,0,0.75); opacity: 0; transition: opacity 0.6s ease;
 }
-.cine-text.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.cine-main { font-family: var(--display); font-size: clamp(44px, 11vmin, 130px); color: #fff; }
-.cine-sub { margin-top: 8px; font-weight: 800; font-size: clamp(16px, 3vmin, 30px); color: #e8f0ff; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
-.cine-text.blue .cine-main { color: #d6ecff; text-shadow: 0 0 40px var(--blue), 0 0 80px var(--blue), 0 6px 14px rgba(0,0,0,0.6); }
-.cine-text.orange .cine-main { color: #fff1e0; text-shadow: 0 0 40px var(--orange), 0 0 80px var(--orange), 0 6px 14px rgba(0,0,0,0.6); }
+.cine-text.show { opacity: 1; }
+.cine-text.side { left: 73%; bottom: calc(9vh + 9vmin); } /* clear of the car in the last shot */
+.cine-text b { font-weight: inherit; }
+.cine-text i { width: 0.3em; height: 0.08em; background: #fff; box-shadow: 0 3px 14px rgba(0,0,0,0.75); }
+.cine-text .blue { color: #5aa8ff; }
+.cine-text .orange { color: #ff9a3c; }
 .cine-skip {
   position: absolute; right: 24px; bottom: calc(9vh + 14px); font-size: 13px; font-weight: 700; letter-spacing: 1px; color: rgba(255,255,255,0.55);
   opacity: 0; transition: opacity 1s ease 1s;

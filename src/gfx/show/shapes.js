@@ -86,18 +86,14 @@ export function carShape(n, look, team) {
   return s;
 }
 
-// the final score and who won, set in the game's own lettering
-export function scoreShape(n, scores, win) {
+// the final score, set in the game's own lettering
+export function scoreShape(n, scores) {
   const W = 760, H = 420, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const col = [0, 1].map((t) => TEAM_COLORS[t].css);
-  g.font = "800 270px Oxanium, 'Segoe UI', Arial, sans-serif";
-  g.fillStyle = col[0]; g.fillText(String(scores[0]), W * 0.25, 150, 330);
-  g.fillStyle = col[1]; g.fillText(String(scores[1]), W * 0.75, 150, 330);
-  g.fillStyle = '#ffffff'; g.fillRect(W * 0.5 - 34, 138, 68, 26);
-  g.font = "800 98px Oxanium, 'Segoe UI', Arial, sans-serif";
-  g.fillStyle = '#ffd98a'; g.fillText(win ? 'ORANGE WINS' : 'BLUE WINS', W / 2, 352, W - 20);
+  g.font = "800 370px Oxanium, 'Segoe UI', Arial, sans-serif";
+  for (const t of [0, 1]) { g.fillStyle = TEAM_COLORS[t].css; g.fillText(String(scores[t]), W * (0.23 + 0.54 * t), 222, 330); }
+  g.fillStyle = '#ffffff'; g.fillRect(W * 0.5 - 38, 196, 76, 30);
   const d = g.getImageData(0, 0, W, H).data, lit = (x, y) => d[(y * W + x) * 4 + 3] > 120;
   let count = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] > 120) count++;

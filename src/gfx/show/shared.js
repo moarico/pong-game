@@ -11,7 +11,9 @@ export const T = {
   score: 16.6,
   gather: 19.7,
   boom: 21.0,
-  end: 25.6,
+  fall: 22.1, // the car drops out of the firework
+  land: 25.2,
+  end: 28.6,
 };
 export const RING = 9; // radius the cars drift at
 export const FIRE = 7.3; // radius of the ring of fire

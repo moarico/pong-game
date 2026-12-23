@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { DT, BALL, BALL_R, RULES, KICKOFF_SPOTS, ARENA, setRules, CAMERAS } from './config.js';
+import { DT, BALL, BALL_R, RULES, KICKOFF_SPOTS, setRules, CAMERAS } from './config.js';
+import { goalAt } from './physics/hoops.js';
+import { MAPS, FLOOR, pickMap } from './maps.js';
 import { World } from './physics/world.js';
 import { Car } from './physics/car.js';
 import { predictBall } from './physics/ball.js';
@@ -27,16 +29,18 @@ export class Match {
     this.app = app;
     this.cfg = cfg;
     this.gameMode = cfg.gameMode || 'soccar';
-    setRules(cfg.mutators, this.gameMode);
+    this.map = pickMap(cfg.map);
+    setRules(cfg.mutators, this.gameMode, this.map);
     const q = app.settings.quality;
     const ice = this.gameMode === 'snowday';
-    app.arena.setIce(ice);
+    app.arena.setMap(this.map, { ice, hoops: RULES.hoops });
+    const turf = app.arena.floor === FLOOR.GRASS;
     this.world = new World();
     this.group = new THREE.Group();
     app.gfx.scene.add(this.group);
     this.effects = new Effects(this.group, q);
     this.effects.ballSize = BALL_R / BALL.radius;
-    this.tireMarks = new TireMarks(this.group, q === 'low' ? 900 : 2400, q === 'low' || ice ? 0.02 : 0.055, ice);
+    this.tireMarks = new TireMarks(this.group, q === 'low' ? 900 : 2400, q === 'low' || !turf ? 0.02 : 0.055, app.arena.floor === FLOOR.ICE);
     this.ballModel = new BallModel(ice);
     this.ball = this.ballModel.mesh;
     this.group.add(this.ball, this.ballModel.marker);
@@ -52,6 +56,7 @@ export class Match {
         const h = humans[i];
         const car = this.world.addCar(new Car(team, h ? h.name : names.pop()));
         car.assist = !!h && !!app.settings.aimHelp;
+        if (h) car.lob = { chance: 1, error: car.assist ? 170 : 360 }; // on the basketball court a touch at the hoop goes up
         const model = new CarModel(team, carNumbers.pop(), q, h ? h.look : randomLook());
         this.group.add(model.root);
         const p = { car, model, human: !!h, device: !h ? null : loneKeys && h.device.type === 'kb' ? { type: 'kb', layout: 'solo' } : h.device, bot: h ? null : new Bot(car, cfg.difficulty), name: car.name };
@@ -61,7 +66,8 @@ export class Match {
     this.humans = this.players.filter((p) => p.human);
 
     // game mode rules (Soccar has none)
-    const pool = !cfg.items || cfg.items === 'all' ? ITEM_KEYS : [cfg.items];
+    let pool = !cfg.items || cfg.items === 'all' ? ITEM_KEYS : [cfg.items];
+    if (RULES.hoops && pool.includes('curveball')) pool = ITEM_KEYS.filter((k) => k !== 'curveball'); // it homes in on a goal that is not there
     this.world.mode = createMode(this.world, this.gameMode, pool);
     this.modeFx = this.world.mode ? new ModeFx(this.group, this.effects, this.world.mode) : null;
     app.input.rbIsItem = this.gameMode === 'rumble' || this.gameMode === 'spikerush';
@@ -195,6 +201,7 @@ export class Match {
     this.goalKind = sp ? sp.model.look.explosion : 'supernova';
     this.effects.explosion(point, team, true, this.goalKind);
     this.app.arena.goalFlash(goalOf);
+    this.app.arena.swish(goalOf);
     this.app.arena.celebrate(team);
     this.app.arena.cheer(1);
     // shockwave pushes cars away
@@ -283,7 +290,7 @@ export class Match {
         const n = Math.ceil(this.stateT);
         if (n < this.lastBeep && n > 0) {
           this.lastBeep = n;
-          app.hud.showBanner(String(n), this.overtime ? 'OVERTIME' : '', 'count', 1);
+          app.hud.showBanner(String(n), this.overtime ? 'OVERTIME' : MAPS[this.map].label.toUpperCase(), 'count', 1);
           app.audio.beep(false);
         }
         if (this.stateT <= 0) this.startPlay();
@@ -369,10 +376,8 @@ export class Match {
 
   goalIn(pred) {
     for (const s of pred) {
-      if (Math.abs(s.pos.x) < ARENA.goalHalfW && s.pos.y < ARENA.goalH) {
-        if (s.pos.z > ARENA.halfZ + BALL_R) return 1;
-        if (s.pos.z < -ARENA.halfZ - BALL_R) return 0;
-      }
+      const g = goalAt(s.pos);
+      if (g >= 0) return g;
     }
     return -1;
   }

@@ -1,6 +1,7 @@
 import { MUTATORS, DEFAULT_MUTATORS } from './config.js';
 import { padLabel } from './input.js';
 import { ITEMS, ITEM_KEYS } from './physics/modes.js';
+import { MAPS } from './maps.js';
 import { BODIES, BOOSTS } from './gfx/car/looks.js';
 import { el, list, MODES, GAME_MODES } from './menu/shared.js';
 import { garage } from './menu/garage.js';
@@ -160,6 +161,12 @@ export class Menu {
     const s = this.app.settings;
     const m = MODES[mode];
     const p = this.panel(m.title, mode === 'solo' ? 'You (blue) vs CPU (orange)' : mode === 'versus' ? 'Player 1 (blue) vs Player 2 (orange) · split screen' : 'Player 1 & Player 2 (blue) vs CPU (orange) · split screen');
+    this.option(p, 'Map', [{ label: 'Random', value: 'random' }].concat(list(MAPS)), () => s.map, (v) => {
+      s.map = v; place.textContent = placeText();
+      if (this.app.match.attract) this.app.match.setMap(v);
+    });
+    const placeText = () => (MAPS[s.map] ? MAPS[s.map].blurb : 'A different map every match.');
+    const place = el('div', 'mode-blurb', p, placeText());
     const teamSizes = mode === 'coop' ? [{ label: '2 vs 2', value: 2 }, { label: '3 vs 3', value: 3 }] : [{ label: '1 vs 1', value: 1 }, { label: '2 vs 2', value: 2 }, { label: '3 vs 3', value: 3 }];
     const key = 'teamSize_' + mode;
     if (!teamSizes.some((t) => t.value === s[key])) s[key] = teamSizes[0].value;
@@ -170,7 +177,7 @@ export class Menu {
       blurb.textContent = (GAME_MODES.find((g) => g.value === s.gameMode) || GAME_MODES[0]).blurb;
       const on = s.gameMode === 'rumble', at = this.items.indexOf(power);
       power.el.classList.toggle('hidden', !on);
-      if (on && at < 0) this.items.splice(1, 0, power);
+      if (on && at < 0) this.items.splice(2, 0, power);
       else if (!on && at >= 0) this.items.splice(at, 1);
     };
     sync();
@@ -191,7 +198,7 @@ export class Menu {
     this.button(p, `MUTATORS<em>${changed ? changed + ' on' : 'Default'}</em>`, () => this.show('mutators', mode));
     const go = () => {
       this.app.saveSettings();
-      if (mode === 'solo') this.app.startMatch({ mode, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: s[key], duration: s.duration, difficulty: s.difficulty, split: s.split, humans: [{ device: { type: 'any' }, team: 0, name: 'You', look: { ...s.looks[0] } }] });
+      if (mode === 'solo') this.app.startMatch({ mode, map: s.map, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: s[key], duration: s.duration, difficulty: s.difficulty, split: s.split, humans: [{ device: { type: 'any' }, team: 0, name: 'You', look: { ...s.looks[0] } }] });
       else this.show('join', mode);
     };
     this.button(p, mode === 'solo' ? 'KICK OFF' : 'CONTINUE', go, 'primary');

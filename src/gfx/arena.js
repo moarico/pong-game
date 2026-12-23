@@ -6,11 +6,22 @@ import { Pitch, FIELD_UNIFORMS, MAX_OBJ } from './pitch.js';
 import { Stadium } from './stadium.js';
 import { City } from './city.js';
 import { Precipitation } from './weather.js';
+import { MAPS, FLOOR } from '../maps.js';
+import { Hoops } from './maps/hoop.js';
+import { Hall } from './maps/hall.js';
+import { Mars } from './maps/mars.js';
+import { NeonSun } from './maps/neonSun.js';
 import { ENV_UNIFORMS } from './car/shader.js';
 
 export class Arena {
   constructor(gfx, { quality, timeOfDay, weather }) {
     this.gfx = gfx;
+    this.quality = quality;
+    this.pref = { time: timeOfDay, weather };
+    this.map = 'stadium';
+    this.floor = FLOOR.GRASS;
+    this.hoops = false;
+    this.extra = {}; // scenery of the other maps, built the first time it is needed
     this.env = new Env(timeOfDay, weather);
     gfx.setExposure(this.env.state.exposure);
     this.sky = new Sky(gfx.renderer, quality, this.env);
@@ -24,14 +35,20 @@ export class Arena {
     gfx.scene.add(this.sky.dome, this.root, this.city.group);
     // fire jets along the wall top behind each goal (uu)
     this.pyroPoints = [-1, 1].map((s) => [-3000, -2300, -1650, 1650, 2300, 3000].map((x) => ({ x, y: 660, z: s * 5230 })));
-    this.ice = false;
     this.stadium.update(0.016);
     this.city.update(0.016);
     this.capture([]);
   }
 
+  // the player's own choice of light and weather; some maps bring their own instead
   setLook(timeOfDay, weather, hide) {
-    this.env.set(timeOfDay, weather);
+    this.pref = { time: timeOfDay, weather };
+    this.relight(hide);
+  }
+
+  relight(hide) {
+    const l = MAPS[this.map].look || {};
+    this.env.set(l.time || this.pref.time, l.weather || this.pref.weather);
     this.gfx.setExposure(this.env.state.exposure);
     this.sky.repaint();
     this.capture(hide);
@@ -49,12 +66,31 @@ export class Arena {
   // during the day-night cycle, re-photograph the arena now and then (called between kickoffs)
   freshen(hide) { if (this.env.time === 'cycle' && Math.abs(this.env.clock - this.captured) > 0.06) this.capture(hide); }
 
-  setIce(on) {
-    if (on === this.ice) return;
-    this.ice = on;
-    this.pitch.setIce(on);
-    this.capture([]);
+  // builds a map's own scenery once and keeps it
+  part(name, make) {
+    if (!this.extra[name]) { this.extra[name] = make(); this.root.add(this.extra[name].group); }
+    return this.extra[name];
   }
+
+  // ice: Snow Day freezes any map. hoops: baskets instead of goals.
+  setMap(map, { ice = false, hoops = false } = {}) {
+    const floor = ice ? FLOOR.ICE : MAPS[map].floor;
+    if (map === this.map && floor === this.floor && hoops === this.hoops) return;
+    this.map = map; this.floor = floor; this.hoops = hoops;
+    this.pitch.setFloor(floor);
+    for (const k of Object.keys(this.extra)) this.extra[k].group.visible = false;
+    if (map === 'hoops') { const h = this.part('hall', () => new Hall()); h.group.visible = true; h.open(0); }
+    if (map === 'mars') this.part('mars', () => new Mars(this.quality)).group.visible = true;
+    if (map === 'neon') this.part('sun', () => new NeonSun()).group.visible = true;
+    if (hoops) this.part('hoops', () => new Hoops(this.stadium)).group.visible = true;
+    this.city.group.visible = map !== 'mars';
+    for (const g of this.stadium.goals) g.hinge.parent.visible = !hoops;
+    this.relight([]);
+  }
+
+  // the hall slides its roof open for the night show, and gets out of the way outside it
+  openRoof(u) { const h = this.extra.hall; if (h && this.map === 'hoops') { h.open(Math.min(1, u)); h.group.visible = u < 1.5; } }
+  swish(team) { if (this.hoops) this.extra.hoops.swish(team); }
 
   bindPads(list) { this.stadium.bindPads(list); }
   goalFlash(team) { this.stadium.goalFlash(team); }
@@ -78,13 +114,15 @@ export class Arena {
     this.sky.update(dt);
     this.stadium.update(dt);
     this.city.update(dt);
+    if (this.hoops) this.extra.hoops.update(dt);
     this.rain.update();
-    this.gfx.wantReflection = this.ice || U.uWet.value > 0.3;
+    this.gfx.wantReflection = this.floor === FLOOR.ICE || this.floor === FLOOR.WOOD || this.floor === FLOOR.NEON || U.uWet.value > 0.3;
   }
 
   dispose() {
     this.clearGround();
-    FIELD_UNIFORMS.uIce.value = 0;
+    this.pitch.setFloor(FLOOR.GRASS);
+    for (const k of Object.keys(this.extra)) this.extra[k].dispose();
     this.gfx.scene.remove(this.sky.dome, this.root, this.city.group);
     this.sky.dispose(); this.pitch.dispose(); this.stadium.dispose(); this.city.dispose(); this.rain.dispose();
   }

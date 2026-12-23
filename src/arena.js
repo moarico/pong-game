@@ -2,7 +2,7 @@
 // is from the nearest solid surface (positive inside the playable space).
 // The field is a rounded octagon with curved floor/ceiling ramps, unioned with
 // the two goal boxes. The same shape description drives the stadium meshes.
-import { ARENA } from './config.js';
+import { ARENA, RULES } from './config.js';
 
 const HX = ARENA.halfX;
 const HZ = ARENA.halfZ;
@@ -57,6 +57,7 @@ function goalDist(x, y, z) {
 
 export function arenaDist(x, y, z) {
   const a = fieldDist(x, y, z);
+  if (RULES.hoops) return a; // the goal mouths are walled up
   const b = goalDist(x, y, z);
   return a > b ? a : b;
 }

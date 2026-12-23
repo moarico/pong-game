@@ -41,7 +41,7 @@ export const render = {
       app.arena.ground(i, _p, ...this.facing(_q), 0.44, 0.98, 17, !c.demolished);
       const skid = this.state === 'replay' ? 0 : TireMarks.skid(c);
       this.tireMarks.update(c, _p, _q, skid);
-      this.effects.dirt(c, _p, _q, skid, dt, app.arena.ice);
+      this.effects.dirt(c, _p, _q, skid, dt, app.arena.floor);
       this.effects.carTrail(c, _p, _q, dt, p.model.look);
       carPos.push({ car: c, pos: p.ipos, name: p.name });
     });

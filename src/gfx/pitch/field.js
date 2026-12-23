@@ -18,6 +18,7 @@ export const FIELD_UNIFORMS = {
   uOrange: { value: new THREE.Color(1.0, 0.2, 0.01) },
   uGoalFlash: { value: new THREE.Vector2(0, 0) },
   uIce: { value: 0 },
+  uFloor: { value: 0 }, // see FLOOR in maps.js
 };
 
 export const FIELD_GLSL = /* glsl */ `
@@ -31,7 +32,7 @@ uniform vec4 uObj[${MAX_OBJ}], uObjDir[${MAX_OBJ}], uGlow[${MAX_OBJ}];
 uniform vec3 uGlowCol[${MAX_OBJ}];
 uniform vec3 uBlue, uOrange;
 uniform vec2 uGoalFlash;
-uniform float uIce;
+uniform float uIce, uFloor;
 uniform highp sampler2DShadow tShadow;
 uniform mat4 uShadowMat;
 uniform float uShadowOn;

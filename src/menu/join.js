@@ -44,7 +44,7 @@ export const join = {
       if (!ready()) return;
       const humans = this.joinSlots.map((d, i) => ({ device: d, team: mode === 'versus' ? i : 0, name: `Player ${i + 1}`, look: { ...s.looks[i] } }));
       const ts = s['teamSize_' + mode];
-      this.app.startMatch({ mode, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: ts, duration: s.duration, difficulty: s.difficulty, split: s.split, humans });
+      this.app.startMatch({ mode, map: s.map, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: ts, duration: s.duration, difficulty: s.difficulty, split: s.split, humans });
     };
     const startBtn = this.button(p, 'START MATCH', start, 'primary');
     this.button(p, 'BACK', () => this.show('setup', mode));

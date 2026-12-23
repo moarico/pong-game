@@ -1,5 +1,6 @@
 // Particles, trails, shock waves, bolts and goal explosions. Particles are simulated entirely
 // on the graphics card: the CPU only writes a particle once, when it is born.
+import { FLOOR } from '../maps.js';
 import * as THREE from 'three';
 import { S, TEAM_COLORS } from '../config.js';
 import { FIELD_UNIFORMS, MAX_OBJ } from './pitch.js';
@@ -88,20 +89,21 @@ export class Effects {
   }
 
   // grass and soil thrown up by sliding tyres (k = strength 0..1); ice throws frost
-  dirt(car, pos, quat, k, dt, ice = false) {
-    if (k <= 0) return;
+  dirt(car, pos, quat, k, dt, floor = FLOOR.GRASS) {
+    if (k <= 0 || floor === FLOOR.WOOD || floor === FLOOR.NEON) return; // hard floors have nothing to throw up
+    const ice = floor === FLOOR.ICE, sand = floor === FLOOR.SAND;
     _f.set(0, 0, 1).applyQuaternion(quat); _l.set(1, 0, 0).applyQuaternion(quat);
     const n = Math.round(dt * (ice ? 50 : 80) * k * this.mult + Math.random() * 0.9);
     for (let i = 0; i < n; i++) {
       const w = i % 2 ? 1 : -1, back = rand(1.5, 5.5);
       _e.copy(pos).addScaledVector(_l, w * 36).addScaledVector(_f, -36).multiplyScalar(S);
-      const c = ice ? [0.9, 0.96, 1.0, 0.9] : Math.random() < 0.6 ? [0.07, 0.19, 0.025, 1] : [0.1, 0.07, 0.035, 1];
+      const c = ice ? [0.9, 0.96, 1.0, 0.9] : sand ? [0.4, 0.17, 0.07, 1] : Math.random() < 0.6 ? [0.07, 0.19, 0.025, 1] : [0.1, 0.07, 0.035, 1];
       this.smoke.emit(_e.x + rand(-0.05, 0.05), 0.08, _e.z + rand(-0.05, 0.05), car.vel.x * S * 0.22 - _f.x * back + _l.x * w * rand(0, 2), rand(1.6, 4.6), car.vel.z * S * 0.22 - _f.z * back + _l.z * w * rand(0, 2),
         rand(0.4, 0.85), rand(0.04, 0.09), rand(0.03, 0.06), c, [c[0], c[1], c[2], 0.6], 0.3, 13, rand(-14, 14), ice ? SHAPE.SOFT : SHAPE.SHARD);
     }
     if (Math.random() < dt * 12 * k * this.mult) {
       _e.copy(pos).addScaledVector(_f, -40).multiplyScalar(S);
-      const c = ice ? [0.85, 0.93, 1, 0.4] : [0.42, 0.38, 0.27, 0.22];
+      const c = ice ? [0.85, 0.93, 1, 0.4] : sand ? [0.62, 0.32, 0.16, 0.42] : [0.42, 0.38, 0.27, 0.22];
       this.smoke.emit(_e.x, 0.15, _e.z, car.vel.x * S * 0.15 - _f.x * 1.5, rand(0.3, 0.9), car.vel.z * S * 0.15 - _f.z * 1.5, rand(0.6, 1.1), 0.3, rand(1, 1.8), c, [c[0], c[1], c[2], 0], 1, -0.2, rand(-1, 1), SHAPE.SMOKE);
     }
   }

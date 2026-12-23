@@ -1,6 +1,7 @@
 // Shaders for the turf: the floor and the layers of grass blades above it.
 import { NOISE, ATMOS } from '../glsl.js';
 import { MAX_OBJ, FIELD_GLSL } from './field.js';
+import { FLOORS } from './floors.js';
 
 const GRASS = /* glsl */ `
 uniform sampler2D tBlade;
@@ -63,6 +64,7 @@ vec3 mirrorSample(vec2 off, float blur) {
   }
   return s / ws;
 }
+${FLOORS}
 float ripples(vec2 p, out vec2 g) {
   g = vec2(0.0);
   float a = 0.0;
@@ -116,7 +118,10 @@ void main() {
     col = mix(col, rf, F * 0.62 * (0.7 + 0.3 * ao));
     vec3 H = normalize(uLightDir - V);
     col += uSun * pow(max(H.y, 0.0), 420.0) * 3.0 * shadow * (1.0 - scr);
-  } else {
+  } else if (uFloor > 2.5) col = sandFloor(p, V, cosT, shadow, ao, spill, dist);
+  else if (uFloor > 1.5) col = neonFloor(p, V, cosT, ao, spill, dist);
+  else if (uFloor > 0.5) col = woodFloor(p, V, cosT, shadow, ao, spill);
+  else {
     vec2 uv = p / TILE;
     vec4 b = texture2D(tBlade, uv);
     vec4 b2 = texture2D(tBlade, uv * 0.31 + 0.37);
