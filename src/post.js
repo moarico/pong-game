@@ -177,6 +177,76 @@ void main() {
 }
 `;
 
+// Ambient occlusion from the depth buffer (after McGuire's Scalable Ambient Obscurance),
+// at half resolution: the dark that gathers where things meet, under a chin, between
+// stones, round a planted foot.
+const aoFrag = /* glsl */ `
+${lumaFn}
+uniform sampler2D tDepth;
+uniform vec2 uClip;
+uniform vec2 uTan;
+uniform float uRadius;
+uniform vec2 uTexel;
+varying vec2 vUv;
+float viewZ(float d) {
+  float z = d * 2.0 - 1.0;
+  return 2.0 * uClip.x * uClip.y / (uClip.y + uClip.x - z * (uClip.y - uClip.x));
+}
+vec3 pos(vec2 uv) {
+  float z = viewZ(textureLod(tDepth, uv, 0.0).r);
+  return vec3((uv * 2.0 - 1.0) * uTan * z, -z);
+}
+void main() {
+  vec3 P = pos(vUv);
+  float z = -P.z;
+  if (z > 60.0) { gl_FragColor = vec4(1.0, z, 0.0, 1.0); return; }
+  // The nearer neighbour on each side, so normals hold at silhouettes.
+  vec3 r = pos(vUv + vec2(uTexel.x, 0.0)) - P;
+  vec3 l = P - pos(vUv - vec2(uTexel.x, 0.0));
+  vec3 u = pos(vUv + vec2(0.0, uTexel.y)) - P;
+  vec3 d = P - pos(vUv - vec2(0.0, uTexel.y));
+  vec3 N = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+  float sr = min(uRadius / (z * uTan.y) * 0.5, 0.16);
+  float rot = ign(gl_FragCoord.xy) * 6.2831853;
+  float R2 = uRadius * uRadius;
+  float sum = 0.0;
+  const int TAPS = 11;
+  for (int i = 0; i < TAPS; i++) {
+    float t = (float(i) + 0.5) / float(TAPS);
+    float a = float(i) * 2.39996 + rot;
+    vec3 v = pos(vUv + vec2(cos(a) * uTan.y / uTan.x, sin(a)) * t * sr) - P;
+    float vv = dot(v, v);
+    float vn = dot(v, N) - 0.012 - z * 0.0015;
+    float f = max(R2 - vv, 0.0) / R2;
+    sum += f * f * f * max(vn / (vv + 0.01), 0.0);
+  }
+  float ao = max(0.0, 1.0 - sum * uRadius * 1.5 / float(TAPS));
+  gl_FragColor = vec4(mix(ao, 1.0, smoothstep(26.0, 55.0, z)), z, 0.0, 1.0);
+}
+`;
+
+// Smooths the grain out of it without bleeding across edges in depth.
+const aoBlurFrag = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uStep;
+varying vec2 vUv;
+void main() {
+  vec2 c = texture(tSrc, vUv).rg;
+  float sum = c.r * 0.28;
+  float w = 0.28;
+  for (int i = 1; i <= 3; i++) {
+    float g = i == 1 ? 0.22 : i == 2 ? 0.13 : 0.06;
+    for (int s = -1; s <= 1; s += 2) {
+      vec2 q = texture(tSrc, vUv + uStep * float(i * s)).rg;
+      float k = g * max(0.0, 1.0 - abs(q.g - c.g) / (0.08 + c.g * 0.025));
+      sum += q.r * k;
+      w += k;
+    }
+  }
+  gl_FragColor = vec4(sum / w, c.g, 0.0, 1.0);
+}
+`;
+
 // Eye adaptation plus how much of the sun disc is currently unobstructed.
 const exposureFrag = /* glsl */ `
 ${lumaFn}
@@ -243,6 +313,8 @@ uniform vec3 uSunTint;
 uniform vec2 uRes;
 uniform int uDebug;
 uniform float uGrain;
+uniform sampler2D tAo;
+uniform float uAo;
 varying vec2 vUv;
 
 // ACES fitted (Stephen Hill).
@@ -298,6 +370,14 @@ void main() {
     col = mix(col, dof.rgb, smoothstep(0.35, 1.2, dof.a));
   }
 
+  vec3 ex = texture(tExposure, vec2(0.5)).rgb;
+  if (uAo > 0.0) {
+    // Fire, glass and glowing crystal make their own light: leave them be.
+    float ao = texture(tAo, uv).r;
+    ao = mix(1.0, ao, uAo * (1.0 - smoothstep(0.35, 1.3, lum(col) * ex.r)));
+    col *= vec3(ao, mix(ao, 1.0, 0.03), mix(ao, 1.0, 0.07));
+  }
+
   vec3 bloom = texture(tBloom, uv).rgb * uBloomNorm;
   vec3 rays = texture(tRays, uv).rgb * uRays;
   if (uDebug == 1) { bloom = col; rays = vec3(0.0); }
@@ -306,7 +386,6 @@ void main() {
   col = mix(col, bloom, uBloom);
   col += rays;
 
-  vec3 ex = texture(tExposure, vec2(0.5)).rgb;
   // Debug: raw scene light (a quarter of it, no tone curve), exposure in the corner.
   if (uDebug == 4) {
     vec3 raw = gl_FragCoord.x < 6.0 && gl_FragCoord.y < 6.0 ? vec3(ex.r * 0.5) : col * 0.25;
@@ -415,6 +494,8 @@ export class Post {
         uDof: { value: new THREE.Vector3(4, 2, 7) }, uMaxBlur: { value: 12 },
       }),
       dofGather: mat(dofGather, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uMaxBlur: { value: 12 } }),
+      ao: mat(aoFrag, { tDepth: { value: null }, uClip: { value: new THREE.Vector2(0.1, 1000) }, uTan: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 1.1 }, uTexel: { value: new THREE.Vector2() } }),
+      aoBlur: mat(aoBlurFrag, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } }),
       exposure: mat(exposureFrag, {
         tLum: { value: null }, tPrev: { value: null }, tScene: { value: null },
         uSunUV: { value: new THREE.Vector2() }, uSunRadius: { value: 0.02 }, uAspect: { value: 1 },
@@ -425,7 +506,7 @@ export class Post {
         uSunUV: { value: new THREE.Vector2() }, uSunOn: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 },
         uBloom: { value: 0.06 }, uBloomNorm: { value: 1 }, uRays: { value: 0.26 }, uFlare: { value: 4 },
         uSunTint: { value: new THREE.Color().setRGB(1.0, 0.72, 0.42) }, uRes: { value: new THREE.Vector2() }, uDebug: { value: 0 }, tDof: { value: null }, uDofOn: { value: 0 },
-        uGrain: { value: 1 },
+        uGrain: { value: 1 }, tAo: { value: null }, uAo: { value: 0 },
       }),
       upscale: mat(upscaleFrag, { tSrc: { value: null }, uSrcSize: { value: new THREE.Vector2() }, uTime: { value: 0 } }),
     };
@@ -437,6 +518,7 @@ export class Post {
     this.targets = null;
     this.focus = 4;
     this.dof = 1;
+    this.ao = 0;
   }
 
   rt(w, h, opts = {}) {
@@ -466,6 +548,8 @@ export class Post {
     const raysB = this.rt(hw, hh);
     const dofA = this.rt(hw, hh);
     const dofB = this.rt(hw, hh);
+    const aoA = this.rt(hw, hh);
+    const aoB = this.rt(hw, hh);
     const bloom = [];
     let bw = w;
     let bh = h;
@@ -490,8 +574,8 @@ export class Post {
       stencilBuffer: false,
       generateMipmaps: false,
     });
-    this.targets = { scene, raysA, raysB, bloom, dofA, dofB, ldr };
-    this.all = [scene, raysA, raysB, dofA, dofB, ...bloom, ...(ldr ? [ldr] : [])];
+    this.targets = { scene, raysA, raysB, bloom, dofA, dofB, aoA, aoB, ldr };
+    this.all = [scene, raysA, raysB, dofA, dofB, aoA, aoB, ...bloom, ...(ldr ? [ldr] : [])];
     this.msaa = msaa;
     this.outW = outW;
     this.outH = outH;
@@ -541,6 +625,26 @@ export class Post {
       g.uMaxBlur.value = 12 * k;
       this.pass(m.dofGather, T.dofB);
     }
+
+    // Contact shade (the halls; the open field has no corners to need it).
+    const aoOn = this.ao > 0;
+    if (aoOn) {
+      const a = m.ao.uniforms;
+      a.tDepth.value = T.scene.depthTexture;
+      a.uClip.value.set(camera.near, camera.far);
+      const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      a.uTan.value.set(tan * aspect, tan);
+      a.uTexel.value.set(1 / T.aoA.width, 1 / T.aoA.height);
+      this.pass(m.ao, T.aoA);
+      m.aoBlur.uniforms.tSrc.value = T.aoA.texture;
+      m.aoBlur.uniforms.uStep.value.set(1 / T.aoA.width, 0);
+      this.pass(m.aoBlur, T.aoB);
+      m.aoBlur.uniforms.tSrc.value = T.aoB.texture;
+      m.aoBlur.uniforms.uStep.value.set(0, 1 / T.aoA.height);
+      this.pass(m.aoBlur, T.aoA);
+    }
+    m.composite.uniforms.tAo.value = T.aoA.texture;
+    m.composite.uniforms.uAo.value = aoOn ? this.ao : 0;
 
     // Where is the sun on screen, and is it in front of us at all?
     camera.getWorldDirection(this.fwd);

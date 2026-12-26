@@ -66,10 +66,10 @@ void main() {
   // Slow swell and fine ripples, calmer as they fade with distance.
   vec2 p = vWorld.xz;
   vec2 g = vec2(0.0);
-  g += vec2(cos(p.x * 0.9 + uTime * 0.7), sin(p.y * 0.8 - uTime * 0.6)) * 0.012;
-  g += vec2(sin(p.y * 2.3 + uTime * 1.3 + p.x), cos(p.x * 2.1 - uTime * 1.1)) * 0.008;
+  g += vec2(cos(p.x * 0.9 + uTime * 0.7), sin(p.y * 0.8 - uTime * 0.6)) * 0.02;
+  g += vec2(sin(p.y * 2.3 + uTime * 1.3 + p.x), cos(p.x * 2.1 - uTime * 1.1)) * 0.018;
   float fade = 1.0 - smoothstep(10.0, 45.0, dist);
-  g += (vec2(vnoise(p * 3.1 + uTime * 0.3), vnoise(p * 3.1 - uTime * 0.27 + 7.0)) - 0.5) * 0.05 * fade;
+  g += (vec2(vnoise(p * 3.1 + uTime * 0.3), vnoise(p * 3.1 - uTime * 0.27 + 7.0)) - 0.5) * 0.11 * fade;
   // Rings from footsteps, splashes, tentacles.
   for (int i = 0; i < 16; i++) {
     vec4 r = uRipples[i];
@@ -87,9 +87,11 @@ void main() {
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
   float NdV = max(dot(N, V), 1e-3);
   vec3 R = reflect(-V, N);
-  float F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
+  float F = 0.05 + 0.95 * pow(1.0 - NdV, 4.0);
   // The hall mirrored: dark stone, the windows and flames as bright smears.
   vec3 refl = mix(uEnvGround, uEnvSky, smoothstep(-0.2, 0.5, R.y)) * 0.8;
+  // The lit haze at the far end lies along the water in broken bars.
+  refl += uFogSunColor * pow(max(dot(R, uSunDisc), 0.0), 5.0) * 1.1;
   for (int i = 0; i < 6; i++) {
     vec4 gp = uGlowPos[i];
     if (gp.w <= 0.0) continue;
@@ -118,7 +120,7 @@ void main() {
   float scum = smoothstep(0.62, 0.8, vnoise(p * 0.45) * 0.6 + vnoise(p * 1.7) * 0.4) * 0.35;
   col = mix(col, vec3(0.05, 0.07, 0.04) * (uAmbSky * 3.0 + 0.2), scum * (1.0 - F));
   col = applyFog(col, vWorld);
-  float alpha = mix(0.5, 0.97, murk);
+  float alpha = mix(0.72, 0.98, murk);
   alpha = max(alpha, F);
   gl_FragColor = vec4(col, alpha);
 }
@@ -135,16 +137,17 @@ export class CathedralStage extends Stage {
     this.camDist = 1.4;
     this.pitchBias = -0.1;
     this.lighting = {
-      sunDir: [0.08, 0.52, -0.85],
+      sunDir: [-0.5, 0.62, 0.6],
       lightDir: [0, 0.32, -0.95],
-      sun: [0.5, 1.0, 0.95].map((v) => v * 1.25),
-      ambSky: [0.07, 0.15, 0.17],
-      ambGround: [0.025, 0.045, 0.045],
-      fog: [0.03, 0.075, 0.08],
-      fogSun: [0.35, 0.8, 0.72],
-      fogDensity: 0.022,
+      sun: [0.72, 1.05, 1.0].map((v) => v * 1.15),
+      back: [0.7, 1.7, 1.6],
+      ambSky: [0.12, 0.2, 0.22],
+      ambGround: [0.05, 0.08, 0.075],
+      fog: [0.026, 0.06, 0.066],
+      fogSun: [0.26, 0.6, 0.55],
+      fogDensity: 0.0125,
       fogFalloff: 0.03,
-      mist: [0.22, 1.1],
+      mist: [0.085, 1.1],
       envSky: [0.12, 0.3, 0.3],
       envGround: [0.02, 0.05, 0.05],
       rays: 0.55,

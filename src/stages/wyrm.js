@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Boss, vol, clamp, lerp, smooth, easeOut, easeIn, easeInOut, damp, wrapAngle } from '../boss.js';
 import { MeshBuilder, mat } from '../meshbuilder.js';
+import { Clay, spike, shard, noise3, ridge3 } from '../sculpt.js';
 import { PAT } from '../charmat.js';
 import { DynamicTube } from '../tube.js';
 import { PK, SHAPE } from '../vfx.js';
@@ -21,13 +22,21 @@ const BODY_LEN = 26;
 const SPACING = 0.2;
 const COIL_R = 4.6;
 const RINGS = 64;
-const SPINES = 34;
+// Rows of crystal armour round the body: angle from the crest, how many, length, girth.
+const ROWS = [
+  { a: 0, n: 40, len: 1.55, w: 1.0 },
+  { a: 0.42, n: 38, len: 1.15, w: 0.9 },
+  { a: 0.86, n: 36, len: 0.92, w: 0.85 },
+  { a: 1.32, n: 34, len: 0.7, w: 0.8 },
+  { a: 1.8, n: 28, len: 0.46, w: 0.7 },
+];
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _u = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -66,145 +75,148 @@ export class Wyrm extends Boss {
 
   build() {
     const rnd = this.rand;
-    const scales = mat('#ffffff', { pat: PAT.scales, rough: 0.33, rim: 1.3 });
-    const crystal = mat('#9fd6ff', { pat: PAT.crystal, rough: 0.1, rim: 2.2 });
-    const bone = mat('#cfd6e6', { pat: PAT.bone, rough: 0.3, trans: 0.3 });
-    const eye = mat('#c8f4ff', { pat: PAT.glow, rim: 8 });
-    const mouth = mat('#5a2040', { rough: 0.4 });
-    const scaleTint = (p, n) => {
-      const top = n ? clamp(n.y * 0.5 + 0.5, 0, 1) : 0.7;
-      const k = 0.85 + 0.25 * Math.sin(p.x * 5 + p.z * 3);
-      return [lerp(0.28, 0.07, top) * k, lerp(0.24, 0.08, top) * k, lerp(0.4, 0.2, top) * k];
-    };
-    // Body.
+    const hide = mat('#343a6c', { pat: PAT.leather, rough: 0.5, bump: 2.6, rim: 1.0 });
+    const pale = mat('#4a4668', { pat: PAT.leather, rough: 0.45, bump: 3.2, rim: 0.8 });
+    const bone = mat('#aeb6cc', { pat: PAT.bone, rough: 0.3, trans: 0.3, rim: 0.7 });
+    const horn = mat('#3a3f66', { pat: PAT.bone, rough: 0.35, rim: 1.0 });
+    const eye = mat('#35c8ff', { pat: PAT.glow, rim: 1.1 });
+    const pupil = mat('#05060a', { rough: 0.1 });
+    const flesh = mat('#5a1c3a', { pat: PAT.leather, rough: 0.28, bump: 3, rim: 0.5 });
+    const cry = (hex, k = 1.5) => mat(hex, { pat: PAT.crystal, rough: 0.1, rim: k });
+    const blue = cry('#2f6bff');
+    const violet = cry('#7a3cff');
+    const ice = cry('#6fc4ff', 1.3);
+
+    // Body: scaled hide, paler and plated under the belly.
     this.tube = new DynamicTube(this.material, {
       rings: RINGS,
       sides: 14,
+      around: 4,
       length: BODY_LEN,
       radius: bodyRadius,
-      surface: scales,
+      surface: mat('#ffffff', { pat: PAT.scales, rough: 0.36, rim: 1.0 }),
       tint: (t, u) => {
         const belly = Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 2);
-        const k = 0.85 + 0.2 * Math.sin(t * 90);
-        return [lerp(0.07, 0.3, belly) * k, lerp(0.09, 0.26, belly) * k, lerp(0.2, 0.36, belly) * k];
+        const k = 0.8 + 0.3 * noise3(t * 40, u * 6, 0);
+        return [lerp(0.035, 0.2, belly) * k, lerp(0.045, 0.18, belly) * k, lerp(0.13, 0.3, belly) * k];
       },
     });
     this.root.add(this.tube.mesh);
-    // Spine crystals, instanced along the back.
+
+    // Armour: shards laid back along the body in rows, thick as feathers.
     {
       const B = new MeshBuilder(null);
-      const pts = [new THREE.Vector2(0.001, -0.2), new THREE.Vector2(0.24, 0), new THREE.Vector2(0.28, 0.5), new THREE.Vector2(0.2, 1.0), new THREE.Vector2(0.001, 1.35)];
-      const g = new THREE.LatheGeometry(pts, 6).toNonIndexed();
-      g.computeVertexNormals();
-      B.add(g, crystal, null, {});
-      g.dispose();
-      this.spines = new THREE.InstancedMesh(B.build(), this.material, SPINES);
+      const r2 = mulberry32(5);
+      shard(B, [0, 0, 0], [0, 1, 0], 1, 0.17, cry('#ffffff', 1.5), { sides: 6, flat: 0.6, tip: 0.42, rnd: r2 });
+      const list = [];
+      const pal = [new THREE.Color('#1d4dff'), new THREE.Color('#2f7dff'), new THREE.Color('#4a34f0'), new THREE.Color('#8236ee'), new THREE.Color('#4ab4ff')];
+      ROWS.forEach((R, row) => {
+        for (const side of row === 0 ? [1] : [-1, 1]) {
+          for (let k = 0; k < R.n; k++) {
+            const t = 0.03 + ((k + (row % 2) * 0.5) / R.n) * 0.93;
+            // Violet floods the middle of the body, ice shows at neck and tail.
+            const v = noise3(t * 7, row * 0.6 + side, 3);
+            const c = v > 0.7 ? pal[3] : v > 0.58 ? pal[2] : v < 0.24 ? pal[4] : v < 0.38 ? pal[1] : pal[0];
+            list.push({
+              t, a: side * (R.a + (rnd() - 0.5) * 0.2),
+              len: R.len * (0.72 + rnd() * 0.56), w: R.w * (0.8 + rnd() * 0.5),
+              lean: 0.75 + rnd() * 0.5, twist: rnd() * 6, c,
+            });
+          }
+        }
+      });
+      this.plates = list;
+      this.spines = new THREE.InstancedMesh(B.build(), this.material, list.length);
       this.spines.frustumCulled = false;
-      this.spineSeed = Array.from({ length: SPINES }, () => ({ tilt: (rnd() - 0.5) * 0.5, s: 0.7 + rnd() * 0.6, twist: rnd() * 6 }));
+      list.forEach((q, i) => this.spines.setColorAt(i, q.c));
       this.root.add(this.spines);
     }
-    // Head (local +Z forward): skull, jaw, horns, crystal mane, eyes.
+
+    // The skull (local +Z forward), sculpted: heavy brow, long hooked snout, flared cheeks.
     this.headGroup = new THREE.Group();
     this.root.add(this.headGroup);
     const H = new MeshBuilder(null);
-    const skull = [];
-    const prof = (z) => {
-      // half width, top, bottom along the head (z from -1.4 at the neck to 2.3 at the snout)
-      const t = (z + 1.4) / 3.7;
-      const w = lerp(0.95, 0.32, Math.pow(t, 1.2)) * (1 + 0.15 * Math.exp(-((t - 0.3) ** 2) * 40));
-      const top = lerp(0.8, 0.28, Math.pow(t, 0.9)) + 0.12 * Math.exp(-((t - 0.32) ** 2) * 60);
-      const bot = lerp(-0.45, -0.12, t);
-      return [w, top, bot];
-    };
-    for (let j = 0; j <= 18; j++) {
-      const z = -1.4 + (j / 18) * 3.7;
-      const [w, top, bot] = prof(z);
-      const ring = [];
-      for (let i = 0; i <= 20; i++) {
-        const a = (i / 20) * Math.PI * 2;
-        const c = Math.cos(a);
-        const s = Math.sin(a);
-        ring.push(new THREE.Vector3(w * Math.sign(c) * Math.pow(Math.abs(c), 0.85), s > 0 ? top * Math.pow(s, 0.8) : bot * Math.pow(-s, 0.9), z));
+    {
+      const C = new Clay({ mirror: true });
+      C.ell(0, 0.22, -0.45, 0.74, 0.56, 0.95, { m: hide });
+      C.cap([0, -0.05, -0.8], [0, -0.1, -1.75], 0.66, 0.8, { m: hide, k: 0.35 });
+      C.cap([0, 0.2, 0.2], [0, 0.04, 2.0], 0.46, 0.25, { m: hide, k: 0.3 });
+      C.ell(0, 0.08, 2.12, 0.29, 0.2, 0.3, { m: hide, k: 0.18 });
+      C.ell(0.15, 0.25, 2.08, 0.11, 0.09, 0.2, { m: hide, k: 0.1 });
+      C.cap([0.13, 0.42, 0.5], [0.11, 0.27, 1.8], 0.1, 0.06, { m: hide, k: 0.12 });
+      C.limb([[0.2, 0.6, 1.05], [0.48, 0.72, 0.6], [0.7, 0.68, 0.05], [0.86, 0.56, -0.6]], [0.09, 0.17, 0.18, 0.08], { m: hide, k: 0.14 });
+      C.limb([[0.44, 0.12, 1.25], [0.68, 0.14, 0.45], [0.86, 0.1, -0.35], [0.98, 0.0, -0.95]], [0.07, 0.14, 0.17, 0.07], { m: hide, k: 0.16 });
+      C.ell(0.62, -0.08, -0.4, 0.3, 0.4, 0.55, { m: hide, k: 0.25 });
+      C.limb([[0.46, -0.1, 0.3], [0.36, -0.12, 1.3], [0.2, -0.12, 2.1]], [0.1, 0.09, 0.09], { m: hide, k: 0.1 });
+      // Hollows: eye sockets, temples, nostrils, the roof of the mouth.
+      C.ell(0.66, 0.42, 0.55, 0.2, 0.15, 0.26, { sub: true, k: 0.1, m: hide });
+      C.ell(0.8, 0.34, -0.25, 0.16, 0.14, 0.36, { sub: true, k: 0.16, m: hide });
+      C.ell(0.2, 0.26, 2.24, 0.045, 0.045, 0.1, { sub: true, k: 0.05, m: pupil });
+      C.ell(0, -0.5, 0.95, 0.36, 0.38, 1.5, { sub: true, k: 0.12, m: flesh });
+      C.relief = (x, y, z) => 0.05 * noise3(x * 3.4, y * 3.4, z * 2.6) - 0.045 * (1 - ridge3(x * 2.6 + 5, y * 4.2, z * 2.2)) * (z < 1.2 ? 1 : 0.4);
+      C.fine = (x, y, z) => -0.012 * (1 - ridge3(x * 8, y * 9, z * 7));
+      C.skin(H, [-1.3, -1.1, -1.9], [1.3, 1.1, 2.6], 0.058, {
+        ao: 0.4,
+        paint: (x, y, z, n, { edge }) => {
+          const k = 0.75 + 0.6 * noise3(x * 5, y * 5, z * 5) + edge * 0.9;
+          return [k * (1 + edge * 0.3), k * (1 + edge * 0.5), k * (1 + edge * 0.8)];
+        },
+      });
+      for (const s of [-1, 1]) {
+        const e = new THREE.SphereGeometry(0.115, 14, 10);
+        H.add(e, eye, null, { matrix: new THREE.Matrix4().makeTranslation(s * 0.6, 0.42, 0.56) });
+        e.dispose();
+        const pu = new THREE.SphereGeometry(0.1, 10, 8);
+        H.add(pu, pupil, null, { matrix: new THREE.Matrix4().compose(new THREE.Vector3(s * 0.66, 0.43, 0.6), new THREE.Quaternion(), new THREE.Vector3(0.62, 1.05, 0.26)) });
+        pu.dispose();
+        // Upper teeth: fangs at the front, a saw of smaller ones behind.
+        for (let k = 0; k < 11; k++) {
+          const z = 0.35 + k * 0.165;
+          const x = lerp(0.42, 0.19, Math.pow((z - 0.3) / 1.8, 1.1));
+          const big = k === 9 || k === 6;
+          spike(H, [s * x, -0.16, z], [s * 0.12, -1, 0.05], big ? 0.42 : 0.17 + rnd() * 0.08, big ? 0.06 : 0.036, bone, { bend: [0, 0, -1], bow: 0.22, sides: 6, segs: 4 });
+        }
+        // Horns: great ones sweeping back and up, smaller ones behind the cheek.
+        spike(H, [s * 0.5, 0.66, -0.55], [s * 0.42, 0.5, -1], 2.5, 0.2, horn, { bend: [s * 0.1, 1, 0.1], bow: 0.22, sides: 9, segs: 9 });
+        spike(H, [s * 0.78, 0.42, -0.75], [s * 0.75, 0.25, -1], 1.5, 0.13, horn, { bend: [0, 1, 0], bow: 0.2, sides: 8, segs: 7 });
+        // A mane of shards about the horns, brow and jaw.
+        const mane = [
+          [0.25, 0.78, -0.25, 0.15, 0.8, -1, 1.25, 0.15, ice], [0.3, 0.74, -0.75, 0.3, 0.7, -1, 1.6, 0.18, blue], [0.62, 0.6, -0.9, 0.6, 0.5, -1, 1.35, 0.15, violet],
+          [0.86, 0.3, -0.95, 0.9, 0.25, -1, 1.2, 0.14, blue], [0.95, 0.02, -0.95, 1, -0.1, -1, 1.05, 0.13, violet], [0.82, -0.3, -1.0, 0.8, -0.4, -1, 0.85, 0.12, blue],
+          [0.62, 0.8, 0.25, 0.3, 0.9, -0.5, 0.42, 0.075, ice], [0.74, 0.74, -0.08, 0.45, 0.8, -0.7, 0.55, 0.09, ice], [0.88, 0.2, 0.0, 1, 0.2, -0.7, 0.4, 0.07, blue], [0.74, 0.18, 0.6, 1, 0.25, -0.6, 0.28, 0.055, ice],
+        ];
+        for (const [x, y, z, dx, dy, dz, l, r, m] of mane) shard(H, [s * x, y, z], [s * dx, dy, dz], l, r, m, { rnd, twist: rnd() * 6 });
       }
-      skull.push(ring);
-    }
-    H.grid(skull, scales, null, { closed: false, tint: scaleTint, outward: (p) => new THREE.Vector3(p.x, p.y - 0.1, 0) });
-    // Brow ridges, nostrils, teeth of the upper jaw.
-    for (const s of [-1, 1]) {
-      const e = new THREE.SphereGeometry(0.13, 12, 8);
-      H.add(e, eye, null, { matrix: new THREE.Matrix4().makeTranslation(s * 0.55, 0.42, 0.45) });
-      e.dispose();
-      const ridge = new THREE.ConeGeometry(0.12, 0.9, 6);
-      ridge.translate(0, 0.45, 0);
-      H.add(ridge, bone, null, { matrix: new THREE.Matrix4().compose(new THREE.Vector3(s * 0.55, 0.62, 0.3), new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.3, 0, s * -0.35)), new THREE.Vector3(1, 1, 1)) });
-      ridge.dispose();
-      for (let k = 0; k < 8; k++) {
-        const z = 0.4 + k * 0.22;
-        const [w, , bot] = prof(z);
-        const len = 0.14 + (k === 6 ? 0.25 : 0) + rnd() * 0.08;
-        const tg = new THREE.ConeGeometry(0.035, len, 5);
-        tg.translate(0, -len / 2, 0);
-        H.add(tg, bone, null, { matrix: new THREE.Matrix4().makeTranslation(s * w * 0.85, bot + 0.02, z) });
-        tg.dispose();
-      }
-      // Great crystal horns sweeping back from the crown.
-      for (let k = 0; k < 3; k++) {
-        const len = 2.2 - k * 0.55;
-        const hg = new THREE.ConeGeometry(0.16 - k * 0.03, len, 6).toNonIndexed();
-        hg.computeVertexNormals();
-        hg.translate(0, len / 2, 0);
-        H.add(hg, crystal, null, { matrix: new THREE.Matrix4().compose(new THREE.Vector3(s * (0.45 + k * 0.12), 0.72 - k * 0.1, -0.5 - k * 0.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(-2.1 + k * 0.1, 0, s * (-0.45 - k * 0.15))), new THREE.Vector3(1, 1, 1)) });
-        hg.dispose();
-      }
-    }
-    // A crest of crystal down the back of the skull.
-    for (let k = 0; k < 5; k++) {
-      const len = 0.9 - k * 0.12;
-      const g = new THREE.ConeGeometry(0.1, len, 6).toNonIndexed();
-      g.computeVertexNormals();
-      g.translate(0, len / 2, 0);
-      H.add(g, crystal, null, { matrix: new THREE.Matrix4().compose(new THREE.Vector3(0, 0.82 - k * 0.05, 0.1 - k * 0.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.9, 0, 0)), new THREE.Vector3(1, 1, 1)) });
-      g.dispose();
+      for (let k = 0; k < 6; k++) shard(H, [0, 0.74 - k * 0.045 + (k < 1 ? -0.16 : 0), 0.75 - k * 0.42], [0, 0.75, -0.8], 0.4 + k * 0.2, 0.08 + k * 0.018, k % 2 ? violet : ice, { rnd, twist: 0.5 });
     }
     this.headMesh = new THREE.Mesh(H.build(), this.material);
     this.headMesh.frustumCulled = false;
     this.headGroup.add(this.headMesh);
-    // Jaw hinged under the back of the skull.
+
+    // Jaw, hinged under the back of the skull.
     this.jawGroup = new THREE.Group();
     this.jawGroup.position.set(0, -0.3, -0.9);
     this.headGroup.add(this.jawGroup);
     const J = new MeshBuilder(null);
-    const jaw = [];
-    for (let j = 0; j <= 14; j++) {
-      const z = (j / 14) * 3.1;
-      const t = j / 14;
-      const w = lerp(0.8, 0.26, Math.pow(t, 1.1));
-      const d = lerp(0.35, 0.12, t);
-      const ring = [];
-      for (let i = 0; i <= 16; i++) {
-        const a = Math.PI + (i / 16) * Math.PI;
-        ring.push(new THREE.Vector3(Math.cos(a) * w, Math.sin(a) * d, z));
+    {
+      const C = new Clay({ mirror: true });
+      C.limb([[0.62, 0.02, -0.1], [0.58, -0.12, 0.8], [0.34, -0.1, 2.2], [0.12, -0.04, 3.0]], [0.22, 0.2, 0.14, 0.13], { m: hide, k: 0.12 });
+      C.ell(0, -0.2, 1.4, 0.46, 0.13, 1.6, { m: pale, k: 0.14 });
+      C.ell(0, -0.22, 2.95, 0.15, 0.16, 0.18, { m: hide, k: 0.12 });
+      C.ell(0, -0.02, 1.4, 0.19, 0.075, 1.25, { m: flesh, k: 0.06 });
+      C.relief = (x, y, z) => 0.04 * noise3(x * 4, y * 4, z * 3) - 0.03 * (1 - ridge3(x * 3, y * 5, z * 2.6));
+      C.fine = (x, y, z) => -0.01 * (1 - ridge3(x * 9, y * 9, z * 8));
+      C.skin(J, [-1.0, -0.7, -0.5], [1.0, 0.45, 3.35], 0.058, { ao: 0.35, paint: (x, y, z, n, { edge }) => 0.75 + 0.6 * noise3(x * 5, y * 5, z * 5) + edge * 0.8 });
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 12; k++) {
+          const z = 0.75 + k * 0.19;
+          const x = lerp(0.56, 0.13, Math.pow(Math.max(0, z - 0.6) / 2.3, 1.05));
+          const big = k === 11 || k === 7;
+          spike(J, [s * x, 0.03, z], [s * 0.18, 1, 0.05], big ? 0.38 : 0.15 + rnd() * 0.09, big ? 0.055 : 0.034, bone, { bend: [0, 0, -1], bow: 0.22, sides: 6, segs: 4 });
+        }
+        for (let k = 0; k < 5; k++) shard(J, [s * (0.68 - k * 0.09), -0.2, 0.1 + k * 0.52], [s * 0.8, -0.55, -0.7], 0.62 - k * 0.09, 0.095 - k * 0.012, k % 2 ? blue : violet, { rnd, twist: rnd() * 6 });
       }
-      jaw.push(ring);
-    }
-    J.grid(jaw, scales, null, { closed: false, tint: scaleTint, outward: (p) => new THREE.Vector3(p.x, p.y, 0) });
-    const floorG = [];
-    for (let j = 0; j <= 14; j++) {
-      const z = (j / 14) * 3.1;
-      const w = lerp(0.78, 0.25, Math.pow(j / 14, 1.1));
-      floorG.push([new THREE.Vector3(-w, 0, z), new THREE.Vector3(0, -0.12, z), new THREE.Vector3(w, 0, z)]);
-    }
-    J.grid(floorG, mouth, null, { closed: false, outward: () => new THREE.Vector3(0, 1, 0) });
-    for (const s of [-1, 1]) {
-      for (let k = 0; k < 9; k++) {
-        const z = 0.5 + k * 0.28;
-        const w = lerp(0.8, 0.26, Math.pow(z / 3.1, 1.1));
-        const len = 0.16 + (k === 7 ? 0.28 : 0) + rnd() * 0.08;
-        const tg = new THREE.ConeGeometry(0.035, len, 5);
-        tg.translate(0, len / 2, 0);
-        J.add(tg, bone, null, { matrix: new THREE.Matrix4().makeTranslation(s * w * 0.85, 0.0, z) });
-        tg.dispose();
-      }
+      spike(J, [0, -0.34, 2.8], [0, -1, -0.5], 0.45, 0.08, horn, { bend: [0, 0, -1], bow: 0.25 });
     }
     this.jawMesh = new THREE.Mesh(J.build(), this.material);
     this.jawMesh.frustumCulled = false;
@@ -321,23 +333,32 @@ export class Wyrm extends Boss {
       }
     }
     this.tube.update(pts);
-    // Spine crystals along the back.
-    for (let k = 0; k < SPINES; k++) {
-      const t = 0.035 + (k / (SPINES - 1)) * 0.8;
-      const p = this.tube.at(t, _v);
-      const j = Math.floor(t * (RINGS - 1));
-      const tan = this.tube.frames[j].t;
-      const up = _w.copy(UP).addScaledVector(tan, -UP.dot(tan));
-      if (up.lengthSq() < 1e-4) up.copy(this.tube.frames[j].n);
+    // The armour rides the body: each shard sits proud of the hide and leans to the tail.
+    const T = this.tube;
+    const grow = this.spineScale ?? 1;
+    for (let j = 0; j < RINGS; j++) {
+      const F = T.frames[j];
+      const up = (F.up = F.up || new THREE.Vector3()).copy(UP).addScaledVector(F.t, -UP.dot(F.t));
+      // On a vertical stretch the crest keeps the way it was facing a ring ago.
+      if (up.lengthSq() < 0.08 && j > 0) up.copy(T.frames[j - 1].up).addScaledVector(F.t, -T.frames[j - 1].up.dot(F.t));
+      if (up.lengthSq() < 1e-6) up.copy(F.n);
       up.normalize();
-      const r = bodyRadius(t);
-      const S = this.spineSeed[k];
-      p.addScaledVector(up, r * 0.8);
-      // Tilt back along the body.
-      _u.copy(up).addScaledVector(tan, 0.45 + S.tilt * 0.3).normalize();
+      (F.side = F.side || new THREE.Vector3()).crossVectors(F.t, up);
+    }
+    const pl = this.plates;
+    for (let k = 0; k < pl.length; k++) {
+      const q = pl[k];
+      const p = T.at(q.t, _v);
+      const F = T.frames[Math.round(q.t * (RINGS - 1))];
+      _u.copy(F.up).multiplyScalar(Math.cos(q.a)).addScaledVector(F.side, Math.sin(q.a));
+      const r = bodyRadius(q.t);
+      p.addScaledVector(_u, r * 0.88);
+      _u.addScaledVector(F.t, q.lean + 0.06 * Math.sin(time * 1.7 + q.t * 30)).normalize();
       _q.setFromUnitVectors(UP, _u);
-      const size = (0.55 + 0.9 * Math.sin(Math.min(1, t * 1.3) * Math.PI)) * S.s * (this.spineScale ?? 1);
-      _s.set(size, size * (0.9 + 0.3 * Math.sin(time * 2 + k)), size);
+      _q2.setFromAxisAngle(UP, q.twist);
+      _q.multiply(_q2);
+      const size = (0.3 + 0.95 * Math.min(1, r / 0.72)) * grow;
+      _s.set(size * q.w * 1.15, size * q.len, size * q.w * 1.15);
       _m.compose(p, _q, _s);
       this.spines.setMatrixAt(k, _m);
     }
@@ -827,7 +848,7 @@ export class Wyrm extends Boss {
     const pts = [new THREE.Vector2(0.001, -1.6), new THREE.Vector2(0.45, -1.2), new THREE.Vector2(0.5, 0.2), new THREE.Vector2(0.38, 0.9), new THREE.Vector2(0.001, 1.7)];
     const g = new THREE.LatheGeometry(pts, 6).toNonIndexed();
     g.computeVertexNormals();
-    B.add(g, mat('#a9dcff', { pat: PAT.crystal, rough: 0.1, rim: 2.4 }), null, {});
+    B.add(g, mat('#4f9dff', { pat: PAT.crystal, rough: 0.1, rim: 2.0 }), null, {});
     g.dispose();
     this.spikePool = new THREE.InstancedMesh(B.build(), this.material, 48);
     this.spikePool.frustumCulled = false;

@@ -4,6 +4,7 @@ import { MeshBuilder, mat } from '../meshbuilder.js';
 import { PAT } from '../charmat.js';
 import { PK, SHAPE } from '../vfx.js';
 import { gearShape } from '../arenamat.js';
+import { Clay, noise3, fbm3, ridge3 } from '../sculpt.js';
 import { mulberry32 } from '../noise.js';
 import { clampCircle } from '../ground.js';
 
@@ -108,10 +109,39 @@ export class Colossus extends Boss {
   // --- the model --------------------------------------------------------------
 
   build() {
-    const brass = mat('#c4953f', { pat: PAT.brass, rough: 0.32, metal: 1, rim: 1.1 });
-    const copper = mat('#b0643a', { pat: PAT.brass, rough: 0.36, metal: 1 });
-    const iron = mat('#34302d', { pat: PAT.armor, rough: 0.45, metal: 1 });
-    const dark = mat('#1b1918', { pat: PAT.armor, rough: 0.6, metal: 0.8 });
+    const brass = mat('#c9974a', { pat: PAT.brass, rough: 0.34, metal: 0.92, rim: 0.7 });
+    const bronze = mat('#a8743c', { pat: PAT.armor, rough: 0.4, metal: 0.92, rim: 0.7 });
+    const copper = mat('#b5663c', { pat: PAT.brass, rough: 0.36, metal: 0.92, rim: 0.7 });
+    const iron = mat('#5a5551', { pat: PAT.armor, rough: 0.46, metal: 0.9, rim: 0.7 });
+    const dark = mat('#2c2927', { pat: PAT.armor, rough: 0.6, metal: 0.8, rim: 0.6 });
+    const pit = mat('#0c0908', { rough: 0.9, rim: 0 });
+    const steelRod = mat('#a9adb2', { rough: 0.22, metal: 1, rim: 0.6 });
+    // Handled metal: bright on the edges, black oil and verdigris in the seams.
+    const tarnish = (x, y, z, n, { edge, ao }) => {
+      const k = 0.55 + 0.55 * fbm3(x * 2.3, y * 2.3, z * 2.3) + edge * 1.2;
+      const soot = Math.max(0, noise3(x * 1.1, y * 0.7, z * 1.1) - 0.45) * 1.1;
+      const green = Math.max(0, 0.75 - ao) * 0.9;
+      return [k * (1 - soot * 0.5) * (1 - green * 0.45), k * (1 - soot * 0.55), k * (1 - soot * 0.5) * (1 + green * 0.7)];
+    };
+    const wrap = (r) => (x, y, z) => [Math.atan2(x, z) * r, y];
+    // Rivets seated on a clay surface: marched in from outside along each spoke.
+    const studs = (B, C, y, n, m, rad, { cx = 0, cz = 0, from = 4, a0 = 0, a1 = Math.PI * 2 } = {}) => {
+      for (let k = 0; k < n; k++) {
+        const a = a0 + ((k + 0.5) / n) * (a1 - a0);
+        const sx = Math.sin(a);
+        const sz = Math.cos(a);
+        let r = from;
+        for (let i = 0; i < 24 && r > 0; i++) {
+          const d = C.at(C.prims, cx + sx * r, y, cz + sz * r);
+          if (d < 0.004) break;
+          r -= d * 0.9;
+        }
+        if (r <= 0.05) continue;
+        const g = new THREE.SphereGeometry(rad, 7, 5);
+        B.add(g, m, null, { matrix: m4(cx + sx * r, y, cz + sz * r) });
+        g.dispose();
+      }
+    };
     const glow = mat('#ffb66a', { pat: PAT.glow, rim: 6 });
     const hotGlow = mat('#ffd6a0', { pat: PAT.glow, rim: 9 });
     const leather = mat('#2a1c14', { rough: 0.8 });
@@ -161,22 +191,27 @@ export class Colossus extends Boss {
       g.dispose();
     };
 
-    // Hips: a barrel of iron plates with a turning gear at its heart.
+    // Hips: a yoke of iron, ball joints, a skirt of hanging plates.
     this.hips = new THREE.Group();
     this.root.add(this.hips);
     {
       const B = new MeshBuilder(null);
-      cyl(B, 1.35, 1.2, 1.3, iron, m4(0, 0, 0, 0, 0, Math.PI / 2), 20);
-      for (const s of [-1, 1]) {
-        sphere(B, 0.62, brass, m4(s * 1.15, -0.25, 0));
-        gear(B, 0.8, 12, 0.2, brass, m4(s * 0.72, 0, 0, 0, Math.PI / 2, 0));
+      const C = new Clay({ mirror: true });
+      C.cap([0, 0, 0], [0.9, -0.1, 0], 0.72, 0.6, { m: iron });
+      C.ell(0, -0.25, 0.1, 0.75, 0.7, 0.85, { m: iron, k: 0.2 });
+      C.ell(1.2, -0.26, 0, 0.68, 0.68, 0.7, { m: bronze, k: 0.05 });
+      C.cap([0, 0.35, 0], [0, 0.9, 0], 0.85, 0.95, { m: dark, k: 0.1 });
+      for (let i = 0; i < 3; i++) C.fn((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.92, y - 0.35 - i * 0.2) - 0.09, 0, 0.35 + i * 0.2, 0, 1.1, { m: bronze, k: 0.03 });
+      C.skin(B, [-2.1, -1.2, -1.2], [2.1, 1.0, 1.2], 0.085, { ao: 0.45, paint: tarnish });
+      for (const s of [-1, 1]) gear(B, 0.82, 12, 0.22, brass, m4(s * 0.6, 0.02, 0, 0, Math.PI / 2, 0));
+      // Tassets: curved, lapped, each hung from a pin.
+      const T = new Clay();
+      const plates = [[0, 1.02, 0], [0.62, 0.98, 0.18], [-0.62, 0.98, -0.18], [1.2, 0.8, 0.5], [-1.2, 0.8, -0.5]];
+      for (const [x, z, yaw] of plates) for (const f of [1, -1]) {
+        T.box(x, -0.72, f * z, 0.33, 0.62, 0.055, 0.05, { m: bronze, k: 0.01, rot: [f * -0.2, f > 0 ? yaw : Math.PI - yaw, 0] });
+        T.box(x, -1.18, f * (z + 0.1), 0.3, 0.07, 0.075, 0.05, { m: iron, k: 0.03, rot: [f * -0.2, f > 0 ? yaw : Math.PI - yaw, 0] });
       }
-      // Tassets: hanging iron plates.
-      for (let k = 0; k < 5; k++) {
-        const x = -1.2 + k * 0.6;
-        box(B, 0.52, 1.1, 0.12, brass, m4(x, -0.8, 1.05, 0.2, 0, 0));
-        box(B, 0.52, 1.1, 0.12, brass, m4(x, -0.8, -1.05, -0.2, 0, 0));
-      }
+      T.skin(B, [-1.8, -1.6, -1.6], [1.8, 0.05, 1.6], 0.07, { ao: 0.3, paint: tarnish });
       this.hips.add(mesh(B));
     }
     // Torso: a barrel chest, furnace door in front, boiler and chimney behind.
@@ -185,40 +220,80 @@ export class Colossus extends Boss {
     this.hips.add(this.torso);
     {
       const B = new MeshBuilder(null);
-      lathe(B, [[1.2, 0], [1.55, 0.4], [2.0, 1.4], [2.15, 2.1], [2.0, 2.8], [1.4, 3.25], [0.9, 3.4]], brass, m4(0, 0, 0), 28);
-      for (const y of [0.45, 1.4, 2.1, 2.8]) rivetRing(B, y, [1.55, 2.0, 2.15, 2.0][[0.45, 1.4, 2.1, 2.8].indexOf(y)] + 0.02, 32, iron, 0.06);
-      // Iron bands.
-      for (const [y, r] of [[1.0, 1.85], [2.5, 2.1]]) {
-        const g = new THREE.TorusGeometry(r, 0.09, 6, 40);
-        B.add(g, iron, null, { matrix: m4(0, y, 0, Math.PI / 2, 0, 0) });
+      const C = new Clay({ mirror: true });
+      C.maxRelief = 0.06;
+      // A great barrel chest over a narrower gut, plated in overlapping sheets.
+      C.ell(0, 0.72, 0.05, 1.5, 1.0, 1.32, { m: bronze });
+      C.ell(0, 2.05, 0.0, 2.08, 1.32, 1.72, { m: brass, k: 0.1 });
+      C.ell(0.95, 2.62, 0.72, 0.95, 0.62, 0.86, { m: brass, k: 0.05, rot: [0.25, 0.35, 0.12] });
+      C.ell(0.9, 2.55, -0.85, 0.95, 0.75, 0.7, { m: bronze, k: 0.08 });
+      C.ell(0, 3.12, 0.0, 1.45, 0.42, 1.25, { m: iron, k: 0.05 });
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x, (z - 0.12) * 1.05) - 1.05, y - 3.38) - 0.13, 0, 3.38, 0, 1.3, { m: bronze, k: 0.04 });
+      // Bands and keel plates.
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x / 1.02, z / 0.86) - 1.72, (y - 1.18) * 0.8) - 0.1, 0, 1.18, 0, 2.0, { m: iron, k: 0.03 });
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x, z * 1.12) - 1.38, y - 0.18) - 0.1, 0, 0.18, 0, 1.7, { m: iron, k: 0.03 });
+      C.limb([[0.95, 0.3, 1.0], [1.12, 0.8, 0.98], [1.32, 1.12, 0.92]], [0.09, 0.09, 0.09], { m: iron, k: 0.03 });
+      // The furnace mouth: a heavy iron ring let into the breast, black within.
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x, y - 1.9) - 0.98, z - 1.86) - 0.2, 0, 1.9, 1.86, 1.3, { m: iron, k: 0.06 });
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x, y - 1.9) - 1.2, z - 1.72) - 0.09, 0, 1.9, 1.72, 1.4, { m: bronze, k: 0.04 });
+      C.fn((x, y, z) => Math.max(Math.hypot(x, y - 1.9) - 0.82, 1.25 - z), 0, 1.9, 1.9, 1.2, { sub: true, m: pit, k: 0.03 });
+      // Sheet seams, and dents beaten in by whoever came before.
+      C.relief = (x, y, z) => {
+        const a = Math.atan2(x, z);
+        const seam = Math.min(Math.abs(y - 0.62), Math.abs(y - 1.62), Math.abs(y - 2.5), Math.abs(Math.sin(a * 3)) * 0.55);
+        const groove = seam < 0.045 ? -0.045 * (1 - seam / 0.045) : 0;
+        return groove - 0.04 * Math.max(0, noise3(x * 1.4 + 2, y * 1.4, z * 1.4) - 0.68) * 3;
+      };
+      C.skin(B, [-2.5, -0.45, -2.1], [2.5, 3.75, 2.35], 0.088, { ao: 0.7, paint: tarnish, uv: wrap(1.8) });
+      studs(B, C, 0.42, 26, iron, 0.055);
+      studs(B, C, 1.42, 34, iron, 0.06);
+      studs(B, C, 1.78, 30, iron, 0.055, { a0: 0.62, a1: Math.PI * 2 - 0.62 });
+      studs(B, C, 2.36, 30, iron, 0.055, { a0: 0.62, a1: Math.PI * 2 - 0.62 });
+      studs(B, C, 2.92, 28, iron, 0.055);
+      rivetRing(B, 0, 0, 0, iron);
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const g = new THREE.CylinderGeometry(0.075, 0.085, 0.09, 6);
+        B.add(g, dark, null, { matrix: m4(Math.cos(a) * 0.98, 1.9 + Math.sin(a) * 0.98, 2.07, Math.PI / 2, 0, 0) });
         g.dispose();
       }
-      // The furnace door frame: a thick ring of iron, bars across the glow behind.
-      const g = new THREE.TorusGeometry(0.85, 0.16, 8, 28);
-      B.add(g, iron, null, { matrix: m4(0, 1.9, 2.02) });
-      g.dispose();
-      const disc = new THREE.CircleGeometry(0.82, 28);
-      B.add(disc, glow, null, { matrix: m4(0, 1.9, 1.96) });
+      const disc = new THREE.CircleGeometry(0.84, 28);
+      B.add(disc, glow, null, { matrix: m4(0, 1.9, 1.32) });
       disc.dispose();
-      // Boiler on the back, a chimney, a pressure valve, pipes to the shoulders.
-      cyl(B, 1.0, 1.0, 2.6, copper, m4(0, 1.9, -1.75), 18);
-      lathe(B, [[1.0, 0], [0.7, 0.35], [0.001, 0.45]], copper, m4(0, 3.2, -1.75));
-      cyl(B, 0.35, 0.42, 2.2, dark, m4(0.5, 3.6, -2.0), 12);
-      const cap = new THREE.TorusGeometry(0.42, 0.08, 6, 16);
-      B.add(cap, iron, null, { matrix: m4(0.5, 4.7, -2.0, Math.PI / 2, 0, 0) });
-      cap.dispose();
-      for (const s of [-1, 1]) {
-        tube(B, [new THREE.Vector3(s * 0.6, 2.4, -2.5), new THREE.Vector3(s * 1.6, 2.9, -1.8), new THREE.Vector3(s * 2.0, 3.0, -0.6)], 0.14, copper);
-        tube(B, [new THREE.Vector3(s * 0.8, 0.8, -2.4), new THREE.Vector3(s * 1.7, 1.3, -1.2), new THREE.Vector3(s * 1.9, 1.5, 0.2)], 0.1, brass);
+      // The boiler on his back, banded and valved, and three stacks of different height.
+      const K = new Clay({ mirror: true });
+      K.cap([0, 0.6, -1.72], [0, 2.9, -1.78], 0.98, 0.98, { m: copper });
+      for (const y of [0.55, 1.3, 2.05, 2.8]) K.fn((x, yy, z) => Math.hypot(Math.hypot(x, z + 1.75) - 1.0, yy - y) - 0.07, 0, y, -1.75, 1.2, { m: iron, k: 0.02 });
+      K.skin(B, [-1.2, -0.55, -3.0], [1.2, 4.1, -0.9], 0.085, { ao: 0.4, paint: tarnish, uv: (x, y, z) => [Math.atan2(x, -z - 1.75), y] });
+      for (const [x, z, h, r] of [[0.52, -2.0, 2.6, 0.36], [-0.5, -1.7, 1.9, 0.31], [0.0, -1.35, 1.5, 0.24]]) {
+        const y0 = 3.0;
+        lathe(B, [[r * 1.5, 0], [r * 1.45, 0.2], [r * 1.05, 0.34], [r, h * 0.8], [r * 1.12, h * 0.82], [r * 1.12, h * 0.86], [r * 1.02, h * 0.88], [r * 1.35, h], [r * 1.35, h + 0.09], [r * 1.05, h + 0.09], [r * 0.9, h * 0.8], [0.001, h * 0.78]], dark, m4(x, y0, z), 18);
+        for (const f of [0.34, 0.58]) {
+          const g = new THREE.TorusGeometry(r * 1.06, 0.045, 6, 20);
+          B.add(g, bronze, null, { matrix: m4(x, y0 + h * f, z, Math.PI / 2, 0, 0) });
+          g.dispose();
+        }
+        const em = new THREE.CircleGeometry(r * 0.88, 14);
+        B.add(em, glow, null, { matrix: m4(x, y0 + h * 0.82, z, -Math.PI / 2, 0, 0), tint: () => 0.35 });
+        em.dispose();
       }
-      // A gauge on the chest, gears visible through a panel on the flank.
-      sphere(B, 0.28, brass, m4(1.2, 2.55, 1.55, Math.PI / 2, 0, 0), 12, 6, Math.PI * 2, Math.PI / 2);
-      gear(B, 0.6, 12, 0.14, brass, m4(-1.95, 1.7, 0.4, 0, Math.PI / 2, 0));
-      gear(B, 0.4, 9, 0.14, copper, m4(-2.02, 1.05, 0.9, 0, Math.PI / 2, 0));
+      for (const s of [-1, 1]) {
+        tube(B, [new THREE.Vector3(s * 0.6, 2.5, -2.6), new THREE.Vector3(s * 1.5, 3.05, -2.05), new THREE.Vector3(s * 2.0, 3.15, -0.8), new THREE.Vector3(s * 2.1, 2.9, -0.2)], 0.15, copper);
+        tube(B, [new THREE.Vector3(s * 0.8, 0.9, -2.45), new THREE.Vector3(s * 1.75, 1.2, -1.4), new THREE.Vector3(s * 2.0, 1.45, -0.1), new THREE.Vector3(s * 1.72, 1.55, 1.0)], 0.1, copper);
+        tube(B, [new THREE.Vector3(s * 0.9, 0.5, -2.35), new THREE.Vector3(s * 1.55, 0.6, -1.35), new THREE.Vector3(s * 1.62, 0.75, -0.1), new THREE.Vector3(s * 1.3, 0.8, 0.85)], 0.075, iron);
+        for (const [y, z] of [[1.42, -0.3], [3.12, -0.75]]) cyl(B, 0.2, 0.2, 0.16, iron, m4(s * 2.02, y, z, Math.PI / 2, 0, 0), 12);
+      }
+      // A pressure gauge on the breast, a relief valve wheel, gears turning in the flank.
+      cyl(B, 0.31, 0.34, 0.16, bronze, m4(1.18, 2.72, 1.5, 1.15, 0.5, 0), 20);
+      const face = new THREE.CircleGeometry(0.25, 20);
+      B.add(face, mat('#d9cfb0', { rough: 0.3 }), null, { matrix: m4(1.23, 2.76, 1.59, -0.42, 0.62, 0.2) });
+      face.dispose();
+      gear(B, 0.62, 12, 0.16, brass, m4(-1.98, 1.62, 0.55, 0, 1.25, 0));
+      gear(B, 0.4, 9, 0.16, copper, m4(-1.86, 0.95, 0.85, 0, 1.1, 0));
       this.torso.add(mesh(B));
       // The furnace door, hinged on its left edge.
       this.door = new THREE.Group();
-      this.door.position.set(-0.85, 1.9, 2.1);
+      this.door.position.set(-0.85, 1.9, 1.98);
       const D = new MeshBuilder(null);
       const plate = new THREE.CylinderGeometry(0.84, 0.84, 0.12, 24);
       D.add(plate, iron, null, { matrix: m4(0.85, 0, 0, Math.PI / 2, 0, 0) });
@@ -239,40 +314,50 @@ export class Colossus extends Boss {
         this.backGears.push(gm);
       }
       // A white-hot core behind the door (seen when it opens).
-      const C = new MeshBuilder(null);
-      sphere(C, 0.6, hotGlow, new THREE.Matrix4(), 16, 12);
-      this.core = mesh(C);
-      this.core.position.set(0, 1.9, 1.7);
+      const heart = new MeshBuilder(null);
+      sphere(heart, 0.6, hotGlow, new THREE.Matrix4(), 16, 12);
+      this.core = mesh(heart);
+      this.core.position.set(0, 1.9, 1.5);
       this.torso.add(this.core);
     }
-    // Head: a riveted helm with porthole eyes and a grille for a mouth.
+    // Head: a riveted helm sunk between the shoulders, goggle eyes under a scowling
+    // brow, a grille for a mouth.
     this.head = new THREE.Group();
     this.head.position.set(0, 3.35, 0.35);
     this.torso.add(this.head);
     {
       const B = new MeshBuilder(null);
-      cyl(B, 0.95, 1.05, 1.3, brass, m4(0, 0.55, 0), 20);
-      sphere(B, 0.95, brass, m4(0, 1.2, 0), 20, 10, Math.PI * 2, Math.PI / 2);
-      rivetRing(B, 0.12, 1.06, 20, iron, 0.05);
-      rivetRing(B, 1.2, 0.97, 20, iron, 0.05);
-      // Brow: a jutting visor ridge.
-      box(B, 1.9, 0.18, 0.5, iron, m4(0, 1.02, 0.85, 0.35, 0, 0));
+      const C = new Clay({ mirror: true });
+      C.ell(0, 0.86, -0.05, 0.86, 0.92, 0.88, { m: brass });
+      C.box(0, 0.3, 0.12, 0.72, 0.5, 0.72, 0.28, { m: brass, k: 0.14 });
+      C.cap([0, -0.3, 0], [0, 0.1, 0], 0.72, 0.74, { m: dark, k: 0.05 });
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.8, y + 0.12) - 0.11, 0, -0.12, 0, 1.0, { m: iron, k: 0.03 });
+      // Crest, brow, cheek guards.
+      C.limb([[0, 1.05, 0.86], [0, 1.6, 0.52], [0, 1.82, -0.05], [0, 1.6, -0.62]], [0.09, 0.11, 0.12, 0.09], { m: iron, k: 0.04 });
+      C.limb([[0, 0.86, 0.95], [0.35, 1.04, 0.88], [0.72, 1.12, 0.52], [0.86, 1.02, 0.05]], [0.12, 0.14, 0.12, 0.08], { m: iron, k: 0.05 });
+      C.ell(0.62, 0.22, 0.52, 0.22, 0.36, 0.3, { m: bronze, k: 0.05 });
+      // Goggles bored through the plate.
+      C.fn((x, y, z) => Math.hypot(Math.hypot(x - 0.36, y - 0.7) - 0.235, z - 0.84) - 0.075, 0.36, 0.7, 0.84, 0.35, { m: iron, k: 0.03 });
+      C.fn((x, y, z) => Math.max(Math.hypot(x - 0.36, y - 0.7) - 0.2, 0.62 - z), 0.36, 0.7, 0.9, 0.45, { sub: true, m: pit, k: 0.02 });
+      // The mouth, a slot for the grille.
+      C.box(0, 0.12, 0.85, 0.44, 0.2, 0.18, 0.06, { sub: true, m: pit, k: 0.03 });
+      C.cap([0.88, 0.62, -0.08], [1.05, 0.62, -0.08], 0.26, 0.22, { m: iron, k: 0.03 });
+      C.skin(B, [-1.25, -0.5, -1.15], [1.25, 2.05, 1.2], 0.055, { ao: 0.32, paint: tarnish, uv: wrap(0.95) });
+      studs(B, C, 1.28, 18, iron, 0.045, { from: 2 });
+      studs(B, C, 0.05, 18, iron, 0.045, { from: 2, a0: 0.7, a1: 5.58 });
       for (const s of [-1, 1]) {
-        const rim = new THREE.TorusGeometry(0.28, 0.08, 8, 20);
-        B.add(rim, iron, null, { matrix: m4(s * 0.42, 0.68, 0.98) });
-        rim.dispose();
-        const eye = new THREE.CircleGeometry(0.27, 20);
-        B.add(eye, glow, null, { matrix: m4(s * 0.42, 0.68, 0.96), tint: () => 1.2 });
+        const eye = new THREE.SphereGeometry(0.2, 16, 10);
+        B.add(eye, glow, null, { matrix: m4(s * 0.36, 0.7, 0.7, 0, 0, 0, 1, 1, 0.45) });
         eye.dispose();
-        // Ear pipes.
-        cyl(B, 0.12, 0.12, 0.8, copper, m4(s * 1.05, 0.9, -0.1, 0, 0, s * 0.4), 8);
+        cyl(B, 0.03, 0.03, 0.4, dark, m4(s * 0.36, 0.7, 0.86, 0, 0, s * 0.7), 6);
+        // Exhausts from the jaw, swept back.
+        tube(B, [new THREE.Vector3(s * 0.7, 0.1, 0.5), new THREE.Vector3(s * 1.0, 0.05, 0.1), new THREE.Vector3(s * 0.95, 0.3, -0.7)], 0.085, copper);
       }
-      // Grille mouth.
-      for (let k = -3; k <= 3; k++) box(B, 0.07, 0.45, 0.1, dark, m4(k * 0.12, 0.2, 1.0));
-      box(B, 1.0, 0.08, 0.12, iron, m4(0, 0.44, 1.0));
-      box(B, 1.0, 0.08, 0.12, iron, m4(0, -0.03, 1.0));
-      // A steam whistle on the crown.
-      cyl(B, 0.1, 0.14, 0.6, brass, m4(0, 2.35, -0.2), 10);
+      for (let k = -4; k <= 4; k++) cyl(B, 0.032, 0.032, 0.42, iron, m4(k * 0.095, 0.12, 0.83), 8);
+      const glowSlot = new THREE.PlaneGeometry(0.84, 0.36);
+      B.add(glowSlot, glow, null, { matrix: m4(0, 0.12, 0.69), tint: () => 0.35 });
+      glowSlot.dispose();
+      lathe(B, [[0.09, 0], [0.09, 0.3], [0.15, 0.34], [0.15, 0.5], [0.1, 0.62], [0.05, 0.64], [0.05, 0.4]], brass, m4(0.3, 1.62, -0.35, -0.2, 0, -0.25), 12);
       this.head.add(mesh(B));
     }
     // Shoulders and arms.
@@ -282,49 +367,78 @@ export class Colossus extends Boss {
       shoulder.position.set(s * 2.35, 2.75, 0);
       this.torso.add(shoulder);
       const B = new MeshBuilder(null);
-      sphere(B, 1.05, brass, m4(0, 0.15, 0), 18, 10, Math.PI * 2, Math.PI / 2);
-      sphere(B, 0.75, iron, m4(0, 0, 0));
-      rivetRing(B, 0.2, 1.04, 18, iron, 0.05);
-      // Steam vents on top.
-      for (const o of [-0.35, 0.35]) cyl(B, 0.14, 0.16, 0.6, copper, m4(s * 0.3, 1.1, o), 10);
-      cyl(B, 0.5, 0.45, 2.0, iron, m4(0, -1.2, 0), 14);
-      // Pistons down the upper arm.
-      cyl(B, 0.1, 0.1, 1.8, brass, m4(0.45 * s, -1.2, 0.35), 8);
-      cyl(B, 0.1, 0.1, 1.8, brass, m4(-0.45 * s, -1.2, -0.3), 8);
+      const C = new Clay();
+      // Pauldron: a great riveted dome over two lapped lames, rolled iron at the rim.
+      const dome = (y, r, h, m) => C.fn((x, yy, z) => {
+        const q = Math.hypot(x / r, (yy - y) / h, z / r);
+        return Math.max(Math.abs((q - 1) * Math.min(r, h)) - 0.06, y - yy);
+      }, s * 0.0, y, 0, r + 0.3, { m, k: 0.02 });
+      dome(0.12, 1.16, 1.08, brass);
+      dome(-0.16, 1.05, 0.95, bronze);
+      dome(-0.42, 0.93, 0.8, bronze);
+      for (const [y, r] of [[0.12, 1.16], [-0.16, 1.05], [-0.42, 0.93]]) C.fn((x, yy, z) => Math.hypot(Math.hypot(x, z) - r, yy - y) - 0.075, 0, y, 0, r + 0.2, { m: iron, k: 0.02 });
+      C.limb([[0, 1.18, 0.0], [s * 0.6, 1.0, 0], [s * 1.05, 0.45, 0]], [0.12, 0.13, 0.1], { m: iron, k: 0.04 });
+      C.ell(0, -0.1, 0, 0.72, 0.7, 0.72, { m: dark, k: 0.02 });
+      C.cap([0, -0.5, 0], [0, -2.1, 0], 0.47, 0.42, { m: iron, k: 0.05 });
+      for (const y of [-0.95, -1.35, -1.75]) C.fn((x, yy, z) => Math.hypot(Math.hypot(x, z) - 0.47, yy - y) - 0.07, 0, y, 0, 0.7, { m: dark, k: 0.03 });
+      C.skin(B, [-1.35, -2.5, -1.35], [1.35, 1.45, 1.35], 0.075, { ao: 0.4, paint: tarnish, uv: wrap(1.1) });
+      for (const [y, r, n] of [[0.3, 1.15, 20], [0.72, 0.98, 16]]) rivetRing(B, y, r + 0.05, n, iron, 0.055);
+      // Vents on the crown, pistons down the arm.
+      for (const o of [-0.38, 0.38]) lathe(B, [[0.17, 0], [0.15, 0.4], [0.2, 0.44], [0.2, 0.62], [0.13, 0.64], [0.12, 0.3]], copper, m4(s * 0.28, 1.02, o, o * 0.4, 0, -s * 0.2), 12);
+      for (const [x, z] of [[0.56, 0.34], [-0.56, 0.3], [0.5, -0.4], [-0.5, -0.4]]) {
+        cyl(B, 0.13, 0.13, 0.95, bronze, m4(x, -0.95, z), 10);
+        cyl(B, 0.07, 0.07, 1.1, steelRod, m4(x * 0.96, -1.75, z * 0.96), 8);
+      }
       shoulder.add(mesh(B));
       const elbow = new THREE.Group();
       elbow.position.set(0, -2.3, 0);
       shoulder.add(elbow);
       const E = new MeshBuilder(null);
-      gear(E, 0.62, 12, 0.3, brass, m4(0, 0, 0, 0, Math.PI / 2, 0));
-      cyl(E, 0.55, 0.45, 2.0, brass, m4(0, -1.1, 0), 14);
-      for (const y of [-0.5, -1.2, -1.8]) {
-        const g = new THREE.TorusGeometry(0.52 - (y + 0.5) * 0.05, 0.05, 6, 20);
-        E.add(g, iron, null, { matrix: m4(0, y, 0, Math.PI / 2, 0, 0) });
-        g.dispose();
-      }
+      gear(E, 0.66, 12, 0.34, brass, m4(0, 0, 0, 0, Math.PI / 2, 0));
+      for (const o of [-1, 1]) cyl(E, 0.3, 0.3, 0.14, iron, m4(o * 0.32, 0, 0, 0, 0, Math.PI / 2), 12);
+      const D = new Clay();
+      // The forearm swells to a bell at the wrist, bigger than the arm that carries it.
+      D.cap([0, -0.35, 0], [0, -0.75, 0], 0.42, 0.5, { m: iron });
+      D.cap([0, -0.75, 0], [0, -1.7, 0], 0.55, 0.66, { m: brass, k: 0.05 });
+      D.fn((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.66, y + 1.86) - 0.12, 0, -1.86, 0, 0.9, { m: iron, k: 0.04 });
+      D.fn((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.56, y + 0.78) - 0.1, 0, -0.78, 0, 0.8, { m: iron, k: 0.04 });
+      D.box(0, -1.25, 0.6, 0.24, 0.44, 0.1, 0.05, { m: bronze, k: 0.03 });
+      for (let i = 0; i < 4; i++) D.box(0, -1.0 - i * 0.17, 0.72, 0.17, 0.04, 0.08, 0.01, { sub: true, m: pit, k: 0.01 });
+      for (const o of [-1, 1]) D.cap([o * 0.58, -0.85, 0.05], [o * 0.68, -1.7, 0.05], 0.08, 0.08, { m: iron, k: 0.03 });
+      D.skin(E, [-0.95, -2.25, -0.95], [0.95, 0.1, 0.98], 0.062, { ao: 0.3, paint: tarnish, uv: wrap(0.62) });
+      rivetRing(E, -1.62, 0.665, 16, iron, 0.045);
       elbow.add(mesh(E));
       const hand = new THREE.Group();
       hand.position.set(0, -2.25, 0);
       elbow.add(hand);
       const H = new MeshBuilder(null);
+      const G = new Clay();
       if (s < 0) {
-        // Right: a great fist closed round the wrench.
-        box(H, 0.9, 0.8, 0.8, iron, m4(0, -0.2, 0));
-        for (let k = 0; k < 4; k++) cyl(H, 0.14, 0.14, 0.6, brass, m4(-0.3 + k * 0.2, -0.55, 0.3, Math.PI / 2, 0, 0), 8);
-      } else {
-        // Left: a three-fingered claw.
-        box(H, 0.8, 0.6, 0.7, iron, m4(0, -0.1, 0));
-        for (let k = 0; k < 3; k++) {
-          const a = (k - 1) * 0.5;
-          const pts = [new THREE.Vector3(Math.sin(a) * 0.3, -0.35, 0.1), new THREE.Vector3(Math.sin(a) * 0.45, -0.9, 0.35), new THREE.Vector3(Math.sin(a) * 0.4, -1.35, 0.15)];
-          tube(H, pts, 0.1, brass);
-          const tip = new THREE.ConeGeometry(0.1, 0.35, 8);
-          H.add(tip, dark, null, { matrix: m4(Math.sin(a) * 0.4, -1.5, 0.12, Math.PI, 0, 0) });
-          tip.dispose();
+        // Right: a fist closed round the wrench (which lies along +Z through it).
+        G.box(0, -0.16, 0.0, 0.46, 0.34, 0.5, 0.14, { m: iron });
+        for (let k = 0; k < 4; k++) {
+          const z = -0.36 + k * 0.25;
+          G.limb([[-0.42, -0.28, z], [-0.5, -0.62, z], [-0.32, -0.9, z], [0.05, -0.94, z], [0.24, -0.78, z]], [0.13, 0.14, 0.13, 0.12, 0.1], { m: bronze, k: 0.025 });
+          G.ell(-0.5, -0.62, z, 0.16, 0.13, 0.125, { m: iron, k: 0.02 });
+          G.ell(-0.3, -0.92, z, 0.13, 0.13, 0.12, { m: iron, k: 0.02 });
         }
-        const th = [new THREE.Vector3(0, -0.2, -0.25), new THREE.Vector3(0, -0.8, -0.5), new THREE.Vector3(0, -1.2, -0.3)];
-        tube(H, th, 0.11, brass);
+        G.limb([[0.36, -0.22, 0.28], [0.52, -0.6, 0.3], [0.3, -0.9, 0.12]], [0.16, 0.15, 0.12], { m: bronze, k: 0.04 });
+        G.skin(H, [-0.85, -1.2, -0.7], [0.85, 0.35, 0.75], 0.052, { ao: 0.22, paint: tarnish });
+      } else {
+        // Left: a splayed iron hand, every joint a ball and collar.
+        G.box(0, -0.2, 0, 0.46, 0.36, 0.26, 0.12, { m: iron });
+        G.cap([0, 0.1, 0], [0, -0.05, 0], 0.36, 0.4, { m: dark, k: 0.05 });
+        for (let k = 0; k < 4; k++) {
+          const x = -0.36 + k * 0.24;
+          const sp = (k - 1.5) * 0.13;
+          G.limb([[x, -0.48, 0.0], [x + sp, -0.88, 0.1], [x + sp * 1.9, -1.24, 0.26], [x + sp * 2.3, -1.5, 0.5]], [0.13, 0.12, 0.11, 0.045], { m: bronze, k: 0.025 });
+          G.ell(x, -0.5, 0.02, 0.145, 0.14, 0.15, { m: iron, k: 0.02 });
+          G.ell(x + sp, -0.9, 0.1, 0.135, 0.13, 0.14, { m: iron, k: 0.02 });
+          G.ell(x + sp * 1.9, -1.24, 0.26, 0.12, 0.12, 0.125, { m: iron, k: 0.02 });
+        }
+        G.limb([[-0.4, -0.12, 0.05], [-0.72, -0.4, 0.22], [-0.7, -0.78, 0.44], [-0.55, -0.98, 0.6]], [0.15, 0.14, 0.12, 0.05], { m: bronze, k: 0.03 });
+        G.ell(-0.72, -0.42, 0.22, 0.16, 0.15, 0.15, { m: iron, k: 0.02 });
+        G.skin(H, [-1.05, -1.75, -0.5], [1.05, 0.5, 0.85], 0.052, { ao: 0.22, paint: tarnish });
       }
       hand.add(mesh(H));
       this.arms.push({ s, shoulder, elbow, hand });
@@ -362,34 +476,51 @@ export class Colossus extends Boss {
       const foot = new THREE.Group();
       this.root.add(thigh, shin, foot);
       const T = new MeshBuilder(null);
-      cyl(T, 0.82, 0.68, THIGH - 0.3, brass, m4(0, -THIGH / 2, 0), 16);
-      cyl(T, 0.12, 0.12, THIGH * 0.8, iron, m4(0.55 * s, -THIGH / 2, 0.45), 8);
-      for (const y of [-0.3, -1.1, -1.9]) {
-        const g = new THREE.TorusGeometry(0.66, 0.06, 6, 20);
-        T.add(g, iron, null, { matrix: m4(0, y, 0, Math.PI / 2, 0, 0) });
-        g.dispose();
+      const ct = new Clay();
+      ct.cap([0, 0.0, 0], [0, -THIGH + 0.25, 0], 0.62, 0.5, { m: dark });
+      ct.cap([0, -0.25, 0.08], [0, -THIGH + 0.75, 0.1], 0.8, 0.68, { m: brass, k: 0.04 });
+      ct.fn((x, y, z) => Math.hypot(Math.hypot(x, z - 0.08) - 0.8, y + 0.32) - 0.09, 0, -0.32, 0.08, 1.0, { m: iron, k: 0.03 });
+      ct.fn((x, y, z) => Math.hypot(Math.hypot(x, z - 0.1) - 0.72, y + 1.25) - 0.08, 0, -1.25, 0.1, 0.9, { m: iron, k: 0.03 });
+      ct.fn((x, y, z) => Math.hypot(Math.hypot(x, z - 0.1) - 0.7, y + 1.85) - 0.09, 0, -1.85, 0.1, 0.9, { m: iron, k: 0.03 });
+      ct.box(s * 0.7, -1.0, 0.1, 0.12, 0.6, 0.3, 0.06, { m: bronze, k: 0.03 });
+      ct.skin(T, [-1.1, -THIGH - 0.1, -1.0], [1.1, 0.75, 1.1], 0.078, { ao: 0.35, paint: tarnish, uv: wrap(0.8) });
+      rivetRing(T, -0.62, 0.8, 16, iron, 0.05);
+      for (const z of [-0.55, 0.6]) {
+        cyl(T, 0.15, 0.15, 1.1, bronze, m4(-s * 0.62, -0.95, z), 10);
+        cyl(T, 0.08, 0.08, 1.3, steelRod, m4(-s * 0.6, -1.85, z * 0.95), 8);
       }
       thigh.add(mesh(T));
       const S = new MeshBuilder(null);
-      gear(S, 0.78, 14, 0.3, brass, m4(s * 0.1, 0, 0, 0, Math.PI / 2, 0));
-      sphere(S, 0.62, iron, m4(0, 0, 0));
-      cyl(S, 0.7, 0.56, SHIN - 0.2, iron, m4(0, -SHIN / 2, 0), 16);
-      // Greave: a curved brass plate over the shin.
-      const gv = new THREE.CylinderGeometry(0.82, 0.68, SHIN * 0.8, 16, 1, true, -Math.PI * 0.45, Math.PI * 0.9);
-      S.add(gv, brass, null, { matrix: m4(0, -SHIN / 2, 0), uvFn: (p, u, v) => [u * 2, v * 2] });
-      gv.dispose();
-      cyl(S, 0.1, 0.1, SHIN * 0.8, brass, m4(0.5 * s, -SHIN / 2, -0.4), 8);
+      gear(S, 0.8, 14, 0.34, brass, m4(s * 0.52, 0, 0, 0, Math.PI / 2, 0));
+      gear(S, 0.8, 14, 0.34, brass, m4(-s * 0.52, 0, 0, 0, Math.PI / 2, 0));
+      const cs = new Clay();
+      cs.ell(0, 0, 0.05, 0.55, 0.62, 0.62, { m: iron });
+      // Knee cop with a boss, then a greave that bells out over the ankle.
+      cs.ell(0, 0.05, 0.52, 0.46, 0.55, 0.26, { m: brass, k: 0.05 });
+      cs.ell(0, 0.05, 0.76, 0.17, 0.17, 0.1, { m: iron, k: 0.03 });
+      cs.cap([0, -0.55, 0], [0, -SHIN + 0.35, 0], 0.55, 0.78, { m: brass, k: 0.06 });
+      cs.fn((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.8, y + SHIN - 0.32) - 0.12, 0, -SHIN + 0.32, 0, 1.1, { m: iron, k: 0.04 });
+      cs.fn((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.63, y + 0.85) - 0.09, 0, -0.85, 0, 0.9, { m: iron, k: 0.03 });
+      cs.limb([[0, -0.6, 0.6], [0, -1.4, 0.74], [0, -SHIN + 0.42, 0.88]], [0.1, 0.11, 0.1], { m: iron, k: 0.04 });
+      cs.skin(S, [-1.1, -SHIN - 0.05, -1.1], [1.1, 0.8, 1.15], 0.078, { ao: 0.35, paint: tarnish, uv: wrap(0.75) });
+      rivetRing(S, -1.15, 0.67, 16, iron, 0.05);
+      rivetRing(S, -1.75, 0.745, 18, iron, 0.05);
+      for (const o of [-1, 1]) {
+        cyl(S, 0.13, 0.13, 0.9, bronze, m4(o * 0.42, -0.85, -0.6), 10);
+        cyl(S, 0.07, 0.07, 1.1, steelRod, m4(o * 0.42, -1.6, -0.66), 8);
+      }
       shin.add(mesh(S));
       const F = new MeshBuilder(null);
-      sphere(F, 0.5, iron, m4(0, 0.05, 0));
-      box(F, 1.1, 0.55, 1.5, iron, m4(0, -0.33, 0.25));
-      box(F, 1.2, 0.25, 1.9, brass, m4(0, -0.5, 0.35));
-      for (let k = -1; k <= 1; k++) {
-        const toe = new THREE.ConeGeometry(0.2, 0.7, 6);
-        F.add(toe, dark, null, { matrix: m4(k * 0.38, -0.5, 1.55, Math.PI / 2, 0, 0) });
-        toe.dispose();
-      }
-      box(F, 0.9, 0.3, 0.6, dark, m4(0, -0.48, -0.7));
+      const cfo = new Clay({ mirror: true });
+      cfo.cap([0, 0.15, 0], [0, -0.1, 0.02], 0.46, 0.5, { m: dark });
+      cfo.ell(0, -0.42, 0.42, 0.66, 0.46, 1.12, { m: brass, k: 0.06 });
+      cfo.ell(0, -0.4, -0.52, 0.5, 0.4, 0.42, { m: iron, k: 0.06 });
+      for (let i = 0; i < 3; i++) cfo.fn((x, y, z) => Math.hypot(Math.hypot(x / 0.68, (y + 0.44) / 0.5) - 1 + Math.abs(z - 0.35 - i * 0.36) * 0.12, (z - 0.35 - i * 0.36) * 1.1) * 0.6 - 0.055, 0, -0.44, 0.35 + i * 0.36, 0.95, { m: iron, k: 0.03 });
+      for (const x of [0.2, 0.52]) cfo.ell(x, -0.5, 1.42 - x * 0.35, 0.19, 0.19, 0.3, { m: iron, k: 0.04 });
+      cfo.box(0, -0.54, 0.35, 0.74, 0.08, 1.25, 0.05, { m: dark, k: 0.03 });
+      cfo.fn((x, y) => y + 0.62, 0, -1.6, 0.3, 2.2, { sub: true, m: dark, k: 0.01 });
+      cfo.skin(F, [-0.95, -0.75, -1.1], [0.95, 0.7, 1.9], 0.066, { ao: 0.3, paint: tarnish });
+      for (const o of [-1, 1]) for (let k = 0; k < 4; k++) sphere(F, 0.055, iron, m4(o * (0.62 - k * 0.04), -0.3 + k * 0.01, -0.05 + k * 0.33), 7, 5);
       foot.add(mesh(F));
       this.legs.push({ s, thigh, shin, foot });
     }
@@ -707,7 +838,7 @@ export class Colossus extends Boss {
         this.stage.steamPuff(p, new THREE.Vector3(0, 1, 0), s);
       }
     }
-    const c = new THREE.Vector3(0.5, 4.8, -2.0).applyMatrix4(this.torso.matrixWorld);
+    const c = new THREE.Vector3(0.52, 5.7, -2.0).applyMatrix4(this.torso.matrixWorld);
     this.stage.fx.smoke.burst(c.x, c.y, c.z, 8, { vel: [0, 2.5, 0], scatter: 0.5, life: 3, size: [0.6, 2.8], color: [0.12, 0.1, 0.1, 0.6], color1: [0.1, 0.09, 0.09, 0], drag: 0.6, kind: PK.smoke }, 0.2);
   }
 
@@ -717,7 +848,7 @@ export class Colossus extends Boss {
     this.relaxPose(dt);
     // Chimney smoke, now and then a hiss.
     if (Math.random() < dt * 2) {
-      const c = new THREE.Vector3(0.5, 4.8, -2.0).applyMatrix4(this.torso.matrixWorld);
+      const c = new THREE.Vector3(0.52, 5.7, -2.0).applyMatrix4(this.torso.matrixWorld);
       this.stage.fx.smoke.emit(c.x, c.y, c.z, { vel: [0, 1.8, 0], life: 3, size: [0.5, 2.2], color: [0.12, 0.1, 0.1, 0.45], color1: [0.1, 0.09, 0.09, 0], drag: 0.5, kind: PK.smoke });
     }
   }

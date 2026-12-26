@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { common, sharedUniforms, atmosphere, shadow, lights, specAA } from './glsl.js';
+import { common, sharedUniforms, atmosphere, shadow, lights, specAA, solidGLSL } from './glsl.js';
 import { MeshBuilder } from './meshbuilder.js';
 import { lightVolumeGLSL } from './lightvolume.js';
+import { shard, noise3 } from './sculpt.js';
 
 // ---------------------------------------------------------------------------
 // One material for the stonework, iron, brass, timber and glass of the boss
@@ -81,6 +82,7 @@ void main() {
 const frag = /* glsl */ `
 ${common}
 ${specAA}
+${solidGLSL}
 ${lightVolumeGLSL}
 ${sharedUniforms}
 ${atmosphere}
@@ -92,6 +94,7 @@ uniform vec3 uCaustic;
 uniform float uWet;
 uniform vec3 uGrateGlow;
 uniform float uGlowPulse;
+uniform float uMoss; // how far green has crept over the stone
 varying vec3 vWorld;
 centroid varying vec3 vNormal;
 varying vec2 vUv;
@@ -242,20 +245,28 @@ void main() {
     alb *= 1.0 - gap * 0.7;
     h += grain * 0.0015 - gap * 0.002;
   } else if (pat == 6) {
+    // Living rock: broken masses, ledges where it stands steep, cracks, grit.
     vec3 q = vWorld * 0.9 / max(param, 0.1);
-    float n = vnoise(q.xz + q.y * 0.7) * 0.5 + vnoise(q.xy * 2.1 + 3.0) * 0.3 + vnoise(q.zy * 4.3 - 1.0) * 0.2;
-    float strata = 0.5 + 0.5 * sin(vWorld.y * 4.0 / param + n * 5.0);
-    alb *= (0.6 + 0.6 * n) * mix(0.85, 1.1, strata);
-    h += n * 0.02 + strata * 0.004;
-    // Seeping wet streaks.
-    wetMask = max(wetMask, smoothstep(0.62, 0.8, vnoise(vec2(q.x * 2.0 + q.z, q.y * 0.3))) * 0.8);
+    float fw = length(fwidth(q));
+    float n1 = noise3(q * vec3(1.1, 1.7, 1.1));
+    float n2 = noise3(q * vec3(3.3, 4.6, 3.3) + 4.0);
+    float grit = noise3(q * 12.0) * (1.0 - smoothstep(0.1, 0.4, fw));
+    float far = 1.0 - smoothstep(0.03, 0.14, fw);
+    float crack = (1.0 - smoothstep(0.0, 0.05 + fw, abs(n1 - 0.5))) * smoothstep(0.42, 0.62, n2);
+    float steepness = 1.0 - smoothstep(0.55, 0.85, abs(N.y));
+    float lf = abs(fract(q.y * 0.9 + n1 * 1.6) - 0.5) * 2.0;
+    float ledge = smoothstep(0.1, 0.8, lf) * steepness;
+    alb *= (0.5 + 0.85 * n2) * (0.72 + 0.5 * n1) * (1.0 - 0.6 * crack) * (0.86 + 0.3 * grit) * mix(1.0, 0.7 + 0.5 * ledge, steepness);
+    h += (n1 * 0.12 + n2 * 0.06 + grit * 0.008 - crack * 0.035 * far + ledge * 0.05) * (0.25 + 0.75 * far);
+    rough = mix(rough, 0.98, grit * 0.6);
+    // Seepage: glistening streaks on the walls, damp patches underfoot.
+    float seep = noise3(vec3(q.x * 1.7, q.y * mix(1.7, 0.22, steepness), q.z * 1.7) + 9.0);
+    wetMask = max(wetMask, smoothstep(0.58, 0.8, seep) * 0.75);
   } else if (pat == 7) {
-    float vein = vnoise(vWorld.xz * 2.1 + vWorld.y * 1.9) * 0.6 + vnoise(vWorld.xy * 5.3 - uTime * 0.2) * 0.4;
-    float core = pow(sat(1.0 - abs(dot(N, V))), 1.3);
-    float pulse = 0.8 + 0.2 * sin(uTime * 1.7 + vWorld.x * 0.5 + vWorld.z * 0.3) * uGlowPulse + 0.2 * (1.0 - uGlowPulse);
-    emit = alb * param * (0.2 + 0.9 * core + 0.9 * smoothstep(0.55, 0.8, vein)) * pulse;
-    alb *= 0.35;
-    rough = 0.08;
+    float pulse = 1.0 - 0.15 * uGlowPulse + 0.15 * uGlowPulse * sin(uTime * 1.7 + vWorld.x * 0.5 + vWorld.z * 0.3);
+    emit = crystalLight(vWorld * 0.55, vUv, alb, N, V, pulse) * param;
+    alb *= 0.12;
+    rough = 0.1;
   } else if (pat == 8) {
     // Stained glass: jittered panes, each its own colour, leaded dark.
     vec2 g = vUv * 2.4;
@@ -330,6 +341,15 @@ void main() {
     emit = alb * param;
     alphaOut = 1.0 - smoothstep(1.0, 4.0, dot(emit, vec3(0.33)));
   }
+  // Moss: on ledges and tops, down the damp streaks, along the joints.
+  if (uMoss > 0.0 && (pat == 1 || pat == 2)) {
+    float m = noise3(vWorld * 0.55) * 0.55 + noise3(vWorld * vec3(2.6, 1.4, 2.6) + 3.0) * 0.3 + noise3(vWorld * 9.0) * 0.15;
+    float want = (pat == 2 ? -0.03 : 0.0) + 0.1 * sat(N.y) * float(pat == 1) + 0.09 * (1.0 - smoothstep(0.0, 0.07, h < 0.0015 ? 0.0 : 0.07));
+    float k = smoothstep(0.5, 0.62, m + want) * uMoss;
+    alb = mix(alb, mix(vec3(0.028, 0.045, 0.012), vec3(0.09, 0.12, 0.03), noise3(vWorld * 14.0)), k * 0.88);
+    rough = mix(rough, 1.0, k);
+    h += k * (0.006 + 0.01 * noise3(vWorld * 22.0));
+  }
   if (bumpK > 0.0 && h != 0.0) N = bumpNormal(N, h * bumpK);
 
   // Water: damp stone above the tideline, caustics dancing on walls and floor.
@@ -345,7 +365,7 @@ void main() {
     alb *= mix(1.0, 0.55, wetMask);
     rough = mix(rough, 0.18, wetMask * 0.8);
     if (N.y > 0.85 && uWet > 0.0) {
-      puddle = smoothstep(0.63, 0.69, fbm3(vWorld.xz * 0.23));
+      puddle = smoothstep(0.56, 0.62, fbm3(vWorld.xz * 0.23));
       if (puddle > 0.0) {
         float r = ripples(vWorld.xz, uTime);
         N = normalize(N + vec3(r * 0.08, 0.0, r * 0.05) * puddle);
@@ -378,10 +398,14 @@ void main() {
 
   vec3 R = reflect(-V, N);
   vec3 env = mix(uEnvGround, uEnvSky, smoothstep(-0.35, 0.45, R.y));
+  if (metal > 0.3 || pat == 7) {
+    float shapes = noise3(R * vec3(3.2, 6.0, 3.2) + 2.0) * 0.65 + noise3(R * vec3(8.0, 13.0, 8.0)) * 0.35;
+    env *= 0.25 + 2.2 * smoothstep(0.38, 0.72, shapes);
+  }
   // Lightning shows in everything that shines.
   env += uFlashLight * vec3(0.55, 0.65, 1.0) * 0.7 * smoothstep(-0.1, 0.5, R.y);
   // Standing water mirrors the dark sky, not a bright one.
-  env *= mix(1.0, 0.45, puddle);
+  env *= mix(1.0, 0.8, puddle);
   vec3 dnx = dFdx(N);
   vec3 dny = dFdy(N);
   float edgeAA = 1.0 - smoothstep(0.03, 0.35, dot(dnx, dnx) + dot(dny, dny));
@@ -424,6 +448,7 @@ export function makeArenaMaterial(shared, o = {}) {
       uWet: { value: o.wet ?? 0 },
       uGrateGlow: { value: new THREE.Vector3(...(o.grateGlow || [2.5, 0.7, 0.15])) },
       uGlowPulse: { value: o.glowPulse ?? 1 },
+      uMoss: { value: o.moss ?? 0 },
     },
     vertexShader: vert,
     fragmentShader: frag,
@@ -490,17 +515,56 @@ export class ArenaBuilder extends MeshBuilder {
     this.geo(g, m, matrix, circ, len);
   }
 
-  // A flat-faceted crystal: a hexagonal prism with a pointed tip.
+  // A chiselled crystal shard standing on the matrix's origin, along its +Y.
   crystal(r, h, m, matrix, sides = 6, tip = 0.35) {
-    const pts = [
-      new THREE.Vector2(0.001, -0.1 * h),
-      new THREE.Vector2(r * 0.85, 0),
-      new THREE.Vector2(r, h * (1 - tip) * 0.5),
-      new THREE.Vector2(r * 0.9, h * (1 - tip)),
-      new THREE.Vector2(0.001, h),
-    ];
-    const g = new THREE.LatheGeometry(pts, sides).toNonIndexed();
+    const o = new THREE.Vector3().setFromMatrixPosition(matrix);
+    const d = new THREE.Vector3(0, 1, 0).transformDirection(matrix);
+    const seed = Math.abs(Math.sin(o.x * 12.9 + o.y * 7.7 + o.z * 78.2 + d.x * 31.7) * 43758.5);
+    let k = seed - Math.floor(seed);
+    const rnd = () => (k = (k * 9301.17 + 0.2113) % 1);
+    shard(this, o, d, h, r, m, { sides, tip, twist: rnd() * 6, flat: 0.65 + rnd() * 0.3, rnd });
+  }
+
+  // A boulder: a lumpy ball split by a few flat breaks, worn at the edges.
+  rock(r, m, matrix, seed = 0, detail = 2) {
+    const g = new THREE.IcosahedronGeometry(1, detail);
+    const P = g.attributes.position;
+    const v = new THREE.Vector3();
+    const cuts = Array.from({ length: 7 }, (_, k) => {
+      const a = Math.sin(seed * 12.9 + k * 4.1) * 43758.5;
+      const b = Math.sin(seed * 7.3 + k * 9.7) * 24634.6;
+      const u = (a - Math.floor(a)) * 2 - 1;
+      const th = (b - Math.floor(b)) * 6.283;
+      const w = Math.sqrt(1 - u * u);
+      return [new THREE.Vector3(Math.cos(th) * w, u, Math.sin(th) * w), 0.62 + ((k * 0.37 + seed) % 1) * 0.25];
+    });
+    const sums = new Map();
+    const key = [];
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i);
+      key.push(`${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`);
+      v.multiplyScalar(1 + (noise3(v.x * 1.4 + seed * 5, v.y * 1.4, v.z * 1.4) - 0.5) * 0.7);
+      for (const [n, d] of cuts) {
+        const e = v.dot(n) - d;
+        if (e > 0) v.addScaledVector(n, -e * 0.93);
+      }
+      v.multiplyScalar(1 + (noise3(v.x * 5 + seed, v.y * 5, v.z * 5) - 0.5) * 0.12);
+      P.setXYZ(i, v.x * r, v.y * r, v.z * r);
+    }
     g.computeVertexNormals();
+    // Blend the facets' normals half way: broken faces, softened by wear.
+    const N = g.attributes.normal;
+    for (let i = 0; i < P.count; i++) {
+      const s = sums.get(key[i]) || new THREE.Vector3();
+      s.add(v.fromBufferAttribute(N, i));
+      sums.set(key[i], s);
+    }
+    const w = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      v.copy(sums.get(key[i])).normalize();
+      w.fromBufferAttribute(N, i).lerp(v, 0.72).normalize();
+      N.setXYZ(i, w.x, w.y, w.z);
+    }
     this.add(g, m, null, { matrix });
     g.dispose();
   }

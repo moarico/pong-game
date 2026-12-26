@@ -300,8 +300,10 @@ export class StageManager {
     s.uMist.value.fromArray(L.mist || [0, 1]);
     s.uEnvSky.value.fromArray(L.envSky);
     s.uEnvGround.value.fromArray(L.envGround);
+    s.uBackLight.value.fromArray(L.back || [0, 0, 0]);
     s.uArena.value = 1;
     const c = this.post.m.composite.uniforms;
+    this.post.ao = L.ao ?? 1;
     c.uRays.value = L.rays ?? 0;
     c.uFlare.value = L.flare ?? 0;
     c.uBloom.value = L.bloom ?? this.postDefaults.bloom;
@@ -327,6 +329,7 @@ export class StageManager {
     s.uFlashLight.value = 0;
     const c = this.post.m.composite.uniforms;
     const d = this.postDefaults;
+    this.post.ao = 0;
     c.uRays.value = d.rays;
     c.uFlare.value = d.flare;
     c.uBloom.value = d.bloom;

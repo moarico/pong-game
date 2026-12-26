@@ -35,7 +35,7 @@ export class DynamicTube {
       for (let i = 0; i < S; i++) {
         const k = j * S + i;
         const u = i / this.sides;
-        uv[k * 2] = u;
+        uv[k * 2] = u * (o.around ?? 1); // times the pattern repeats round the tube
         uv[k * 2 + 1] = t * this.length;
         const tint = o.tint ? o.tint(t, u) : 1;
         const tc = Array.isArray(tint) ? tint : [tint, tint, tint];

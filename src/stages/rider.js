@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Boss, vol, clamp, lerp, smooth, easeOut, easeIn, easeInOut, damp, wrapAngle } from '../boss.js';
 import { MeshBuilder, mat, tubeRings } from '../meshbuilder.js';
+import { Clay, spike, noise3, ridge3, fbm3 } from '../sculpt.js';
 import { PAT } from '../charmat.js';
 import { Cloth } from '../cloth.js';
 import { PK, SHAPE } from '../vfx.js';
@@ -23,6 +24,19 @@ const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
 const _m = new THREE.Matrix4();
+
+// A flattened ring lying in a tilted plane (the rolled edge of a plate).
+function torusFn(cx, cy, cz, R, r, tilt) {
+  const c = Math.cos(-tilt);
+  const s = Math.sin(-tilt);
+  return (x, y, z) => {
+    const dx = x - cx;
+    const dy = y - cy;
+    const lx = dx * c - dy * s;
+    const ly = dx * s + dy * c;
+    return Math.hypot(Math.hypot(lx, z - cz) - R, ly) - r;
+  };
+}
 
 function m4(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -70,15 +84,18 @@ export class Rider extends Boss {
 
   build() {
     const rnd = this.rand;
-    const hide = mat('#141012', { pat: PAT.hide, rough: 0.55, rim: 1.6 });
-    const armor = mat('#26262a', { pat: PAT.armor, rough: 0.35, metal: 1, rim: 1.2 });
-    const trim = mat('#8a6a2e', { pat: PAT.armor, rough: 0.3, metal: 1 });
-    const leather = mat('#2a1a12', { rough: 0.75 });
-    const cloth = mat('#4a0f10', { pat: PAT.brocade, rough: 0.9, bump: 1 });
-    const bone = mat('#bdb3a0', { pat: PAT.bone, rough: 0.4 });
-    const eyes = mat('#ff9a3a', { pat: PAT.glow, rim: 8 });
-    const hoofGlow = mat('#ff7a2a', { pat: PAT.glow, rim: 4 });
-    const wood = mat('#3a281a', { rough: 0.6 });
+    const hide = mat('#4a3f38', { pat: PAT.leather, rough: 0.5, bump: 3.4, rim: 0.9 });
+    const muzzle = mat('#2a2422', { pat: PAT.leather, rough: 0.4, bump: 5, rim: 0.8 });
+    const hoof = mat('#1d1a18', { pat: PAT.bone, rough: 0.45, rim: 0.8 });
+    const hair = mat('#23201f', { rough: 0.6, trans: 0.15, rim: 1.0 });
+    const armor = mat('#6d747b', { pat: PAT.armor, rough: 0.42, metal: 0.9, rim: 0.9 });
+    const dark = mat('#34383c', { pat: PAT.armor, rough: 0.5, metal: 0.85, rim: 0.8 });
+    const trim = mat('#8f7a4c', { pat: PAT.armor, rough: 0.38, metal: 1 });
+    const leather = mat('#3a2719', { pat: PAT.leather, rough: 0.6, bump: 6 });
+    const cloth = mat('#4d5a5e', { pat: PAT.cloak, rough: 0.95, bump: 1, rim: 0.7 });
+    const hood = mat('#5b6870', { pat: PAT.brocade, rough: 0.95, bump: 1.4, rim: 0.8 });
+    const eyes = mat('#ff8a2a', { pat: PAT.glow, rim: 4 });
+    const wood = mat('#4a3524', { pat: PAT.leather, rough: 0.7, bump: 4 });
     const steel = mat('#b8bcc4', { pat: PAT.hamon, rough: 0.2, metal: 1 });
     const mesh = (B) => {
       const m = new THREE.Mesh(B.build(), this.material);
@@ -92,26 +109,71 @@ export class Rider extends Boss {
     const tube = (B, pts, r, m, segs = 8) => {
       B.grid(tubeRings(pts, r, segs), m, null, { closed: true });
     };
+    // Wet, starved hide: dust and rain-dark streaks, bone pale where it stretches.
+    const coat = (x, y, z, n, { edge }) => {
+      const k = 0.5 + 0.8 * fbm3(x * 4, y * 4, z * 4) + edge * 0.9;
+      const mud = Math.max(0, Math.min(1, (0.75 - y) * 1.3));
+      return [k * (1 + mud * 0.1), k * (1 - mud * 0.1), k * (1 - mud * 0.25)];
+    };
 
-    // Horse: barrel, chest, rump, belly, withers.
+    // The horse: all rib and sinew. One hide from chest to dock.
     this.horse = new THREE.Group();
     this.root.add(this.horse);
     {
       const B = new MeshBuilder(null);
-      add(B, new THREE.SphereGeometry(1, 28, 18), hide, m4(0, 1.55, 0, 0, 0, 0, 0.58, 0.64, 1.2), 2);
-      add(B, new THREE.SphereGeometry(0.62, 22, 16), hide, m4(0, 1.5, 0.95, 0, 0, 0, 1, 1.02, 0.95), 2);
-      add(B, new THREE.SphereGeometry(0.64, 22, 16), hide, m4(0, 1.62, -0.95, 0, 0, 0, 1.02, 1, 1.05), 2);
-      add(B, new THREE.SphereGeometry(0.4, 16, 12), hide, m4(0, 1.95, 0.72, 0, 0, 0, 0.9, 0.9, 1.4), 2);
-      // Barding: a peytral over the chest, a crupper over the rump, a saddle with a red cloth.
-      add(B, new THREE.CylinderGeometry(0.72, 0.7, 0.55, 20, 1, true, -Math.PI * 0.55, Math.PI * 1.1), armor, m4(0, 1.45, 0.98, 0, 0, 0));
-      add(B, new THREE.TorusGeometry(0.71, 0.03, 6, 24, Math.PI * 1.1), trim, m4(0, 1.72, 0.98, Math.PI / 2, 0, Math.PI * 0.95));
-      add(B, new THREE.SphereGeometry(0.7, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), armor, m4(0, 1.75, -1.0, 0, 0, 0, 1, 1, 1.1));
-      add(B, new THREE.BoxGeometry(0.7, 0.14, 0.75), leather, m4(0, 2.18, 0.1, 0.05, 0, 0));
-      add(B, new THREE.BoxGeometry(0.62, 0.3, 0.12), leather, m4(0, 2.3, -0.28));
-      add(B, new THREE.BoxGeometry(0.4, 0.22, 0.1), leather, m4(0, 2.28, 0.46));
-      for (const s of [-1, 1]) add(B, new THREE.BoxGeometry(0.04, 0.9, 1.0), cloth, m4(s * 0.56, 1.72, 0.05, 0, 0, s * 0.12));
-      // Ember glow along the belly.
-      for (let k = 0; k < 10; k++) add(B, new THREE.SphereGeometry(0.03, 6, 4), hoofGlow, m4((rnd() - 0.5) * 0.5, 1.0 + rnd() * 0.1, (rnd() - 0.5) * 1.6));
+      const C = new Clay({ mirror: true });
+      C.maxRelief = 0.03;
+      C.ell(0, 1.62, 0.32, 0.41, 0.5, 0.86, { m: hide });
+      C.cap([0, 1.76, -0.2], [0, 1.78, -0.8], 0.33, 0.34, { m: hide, k: 0.3 });
+      C.ell(0, 1.5, -0.2, 0.29, 0.3, 0.6, { m: hide, k: 0.25 });
+      C.ell(0.13, 1.52, 0.98, 0.27, 0.42, 0.34, { m: hide, k: 0.18 });
+      C.ell(0.15, 1.36, 1.15, 0.17, 0.24, 0.18, { m: hide, k: 0.12 });
+      C.ell(0.32, 1.62, 0.8, 0.14, 0.44, 0.24, { m: hide, k: 0.1, rot: [0.35, 0, -0.12] });
+      C.ell(0.3, 1.3, 0.88, 0.15, 0.26, 0.17, { m: hide, k: 0.12 });
+      C.cap([0, 1.78, 0.85], [0, 2.2, 1.18], 0.34, 0.27, { m: hide, k: 0.2 });
+      C.ell(0, 2.03, 0.55, 0.13, 0.17, 0.42, { m: hide, k: 0.2 });
+      C.ell(0.19, 1.74, -0.98, 0.3, 0.42, 0.46, { m: hide, k: 0.2 });
+      C.ell(0.27, 2.0, -0.7, 0.09, 0.09, 0.15, { m: hide, k: 0.12 });
+      C.ell(0.34, 1.5, -1.02, 0.18, 0.44, 0.31, { m: hide, k: 0.12, rot: [-0.25, 0, 0] });
+      C.cap([0, 2.08, 0.4], [0, 2.06, -1.1], 0.055, 0.06, { m: hide, k: 0.1 });
+      C.cap([0, 2.0, -1.25], [0, 1.9, -1.6], 0.12, 0.07, { m: hide, k: 0.12 });
+      for (let i = 0; i < 9; i++) {
+        const z = 0.72 - i * 0.135;
+        const w = 1 - Math.max(0, i - 5) * 0.06;
+        C.limb([[0.1, 2.02, z], [0.39 * w, 1.82, z - 0.03], [0.44 * w, 1.52, z - 0.1], [0.3 * w, 1.22, z - 0.16]], [0.028, 0.034, 0.034, 0.022], { m: hide, k: 0.035 });
+      }
+      // Hollow flank behind the last rib.
+      C.ell(0.46, 1.62, -0.56, 0.16, 0.24, 0.14, { sub: true, k: 0.14, m: hide });
+      C.relief = (x, y, z) => 0.02 * noise3(x * 6, y * 6, z * 6) - 0.018 * (1 - ridge3(x * 3, y * 5, z * 4));
+      C.fine = (x, y, z) => -0.006 * (1 - ridge3(x * 14, y * 14, z * 14));
+      C.skin(B, [-0.75, 0.95, -1.8], [0.75, 2.5, 1.55], 0.05, { ao: 0.28, aoK: 1.1, paint: coat });
+      // Saddle, girth, breast strap with a hanging ring of iron.
+      const S = new Clay({ mirror: true });
+      S.ell(0, 2.14, 0.08, 0.32, 0.09, 0.42, { m: leather });
+      S.limb([[0, 2.36, -0.36], [0.22, 2.28, -0.32], [0.33, 2.12, -0.2]], [0.075, 0.075, 0.06], { m: leather, k: 0.08 });
+      S.limb([[0, 2.34, 0.42], [0.14, 2.24, 0.42], [0.26, 2.1, 0.34]], [0.06, 0.055, 0.05], { m: leather, k: 0.08 });
+      S.ell(0.42, 1.8, 0.12, 0.05, 0.34, 0.2, { m: leather, k: 0.06, rot: [0, 0, 0.12] });
+      S.skin(B, [-0.6, 1.4, -0.6], [0.6, 2.55, 0.65], 0.04, { ao: 0.15 });
+      for (const s of [-1, 1]) {
+        tube(B, [new THREE.Vector3(s * 0.4, 1.72, 0.32), new THREE.Vector3(s * 0.42, 1.68, 0.8), new THREE.Vector3(s * 0.28, 1.62, 1.24), new THREE.Vector3(0, 1.56, 1.36)], 0.028, leather, 6);
+        tube(B, [new THREE.Vector3(s * 0.42, 2.0, -0.2), new THREE.Vector3(s * 0.46, 1.9, -0.7), new THREE.Vector3(s * 0.3, 1.84, -1.32), new THREE.Vector3(0, 1.82, -1.46)], 0.024, leather, 6);
+        tube(B, [new THREE.Vector3(s * 0.4, 1.9, 0.2), new THREE.Vector3(s * 0.47, 1.55, 0.16), new THREE.Vector3(s * 0.3, 1.14, 0.12), new THREE.Vector3(0, 1.07, 0.12)], 0.03, leather, 6);
+        for (let k = 0; k < 5; k++) add(B, new THREE.SphereGeometry(0.035, 8, 6), trim, m4(s * (0.42 - k * 0.075), 1.67 - k * 0.02, 0.75 + k * 0.13));
+        // The saddle cloth, torn and heavy with rain.
+        const rows = [];
+        for (let j = 0; j <= 7; j++) {
+          const y = 2.12 - j * 0.16;
+          const row = [];
+          for (let i = 0; i <= 8; i++) {
+            const z = 0.5 - i * 0.155;
+            const bulge = 0.47 - 0.2 * Math.pow(Math.max(0, y - 1.62) * 1.7, 2) - 0.03 * j * 0.3;
+            row.push(new THREE.Vector3(s * (bulge + 0.05 + 0.018 * Math.sin(i * 1.9 + j * 0.5)), y, z));
+          }
+          rows.push(row);
+        }
+        B.grid(rows, cloth, null, { closed: false, outward: () => new THREE.Vector3(s, 0, 0), uvFn: (u, v) => [u * 1.24 + s, (1 - v) * 1.12] });
+      }
+      add(B, new THREE.TorusGeometry(0.07, 0.016, 6, 14), trim, m4(0, 1.5, 1.38));
       this.horse.add(mesh(B));
     }
     // Neck and head, pivoting at the withers.
@@ -120,92 +182,144 @@ export class Rider extends Boss {
     this.horse.add(this.neck);
     {
       const B = new MeshBuilder(null);
-      const pts = [];
-      for (let i = 0; i <= 10; i++) {
-        const t = i / 10;
-        pts.push(new THREE.Vector3(0, t * 0.95, t * 0.45 + t * t * 0.15));
+      const C = new Clay({ mirror: true });
+      C.maxRelief = 0.02;
+      C.limb([[0, -0.12, -0.02], [0, 0.35, 0.16], [0, 0.78, 0.4], [0, 1.04, 0.6]], [0.31, 0.23, 0.165, 0.15], { m: hide, k: 0.15 });
+      C.cap([0.15, -0.1, 0.12], [0.09, 0.85, 0.5], 0.13, 0.075, { m: hide, k: 0.09 });
+      C.cap([0.1, 0.1, -0.12], [0.05, 0.95, 0.36], 0.1, 0.06, { m: hide, k: 0.1 });
+      C.cap([0, 0.1, 0.4], [0, 0.8, 0.62], 0.06, 0.05, { m: hide, k: 0.08 });
+      C.relief = (x, y, z) => 0.012 * noise3(x * 8, y * 8, z * 8) - 0.018 * (1 - ridge3(x * 5, y * 3, z * 5));
+      C.skin(B, [-0.5, -0.5, -0.5], [0.5, 1.3, 0.95], 0.042, { ao: 0.2, paint: (x, y, z, n, o) => coat(x, y + 1.9, z, n, o) });
+      // The mane: wet ropes of hair, thrown to both sides.
+      for (let k = 0; k < 54; k++) {
+        const t = k / 53;
+        const s = k % 2 ? 1 : -1;
+        const y = 0.12 + t * 0.98;
+        const z = -0.2 + t * 0.62;
+        spike(B, [s * 0.02, y, z], [s * (0.55 + rnd() * 0.5), 0.55 - rnd() * 0.5, -0.5 - rnd() * 0.5], 0.36 + rnd() * 0.36, 0.028 + rnd() * 0.012, hair, { bend: [s * 0.25, -1, -0.25], bow: 0.75 + rnd() * 0.4, sides: 5, segs: 7, flat: 0.45, taper: 0.7 });
       }
-      B.grid(tubeRings(pts, (t) => lerp(0.4, 0.24, t), 14, 1.25), hide, null, { closed: true });
-      // A crest of dark bristle under the flames.
-      tube(B, pts.map((p) => p.clone().add(new THREE.Vector3(0, 0.22, -0.18))), 0.06, leather, 6);
       this.neck.add(mesh(B));
       this.headG = new THREE.Group();
       this.headG.position.set(0, 0.98, 0.62);
       this.neck.add(this.headG);
       const H = new MeshBuilder(null);
-      const rings = [];
-      for (let j = 0; j <= 12; j++) {
-        const t = j / 12;
-        const z = t * 0.72;
-        const w = lerp(0.2, 0.13, t) * (1 + 0.15 * Math.sin(t * Math.PI));
-        const top = lerp(0.2, 0.1, t);
-        const bot = lerp(-0.22, -0.14, t);
-        const ring = [];
-        for (let i = 0; i <= 14; i++) {
-          const a = (i / 14) * Math.PI * 2;
-          const c = Math.cos(a);
-          const s = Math.sin(a);
-          ring.push(new THREE.Vector3(w * c, s > 0 ? top * s : bot * -s * -1, z));
-        }
-        rings.push(ring);
-      }
-      H.grid(rings, hide, null, { closed: false, outward: (p) => new THREE.Vector3(p.x, p.y, 0) });
-      // Chamfron with a spike, ears, eyes like coals.
-      add(H, new THREE.BoxGeometry(0.28, 0.06, 0.5), armor, m4(0, 0.2, 0.3, -0.12, 0, 0));
-      add(H, new THREE.ConeGeometry(0.04, 0.3, 6), steel, m4(0, 0.3, 0.26, -0.5, 0, 0));
+      const K = new Clay({ mirror: true });
+      K.maxRelief = 0.012;
+      K.ell(0, 0.03, 0.02, 0.135, 0.17, 0.2, { m: hide });
+      K.ell(0.065, -0.12, 0.1, 0.07, 0.16, 0.18, { m: hide, k: 0.07 });
+      K.limb([[0, 0.04, 0.14], [0, 0.0, 0.42], [0, -0.03, 0.66]], [0.125, 0.09, 0.09], { m: hide, k: 0.08 });
+      K.ell(0, -0.02, 0.7, 0.085, 0.09, 0.075, { m: muzzle, k: 0.05 });
+      K.cap([0, 0.15, 0.08], [0, 0.065, 0.58], 0.045, 0.036, { m: hide, k: 0.05 });
+      K.cap([0.085, 0.03, 0.22], [0.055, -0.02, 0.5], 0.026, 0.018, { m: hide, k: 0.035 });
+      K.cap([0.045, -0.2, 0.16], [0.02, -0.13, 0.64], 0.045, 0.045, { m: hide, k: 0.05 });
+      K.ell(0.115, 0.115, 0.15, 0.045, 0.035, 0.075, { m: hide, k: 0.04 });
+      K.ell(0.13, 0.065, 0.17, 0.04, 0.035, 0.05, { sub: true, k: 0.03, m: muzzle });
+      K.ell(0.062, 0.0, 0.76, 0.024, 0.03, 0.035, { sub: true, k: 0.025, m: muzzle });
+      K.ell(0.1, -0.02, 0.33, 0.04, 0.045, 0.14, { sub: true, k: 0.05, m: hide });
+      K.ell(0, -0.098, 0.68, 0.14, 0.014, 0.15, { sub: true, k: 0.02, m: muzzle });
+      K.relief = (x, y, z) => 0.008 * noise3(x * 16, y * 16, z * 16) - 0.008 * (1 - ridge3(x * 9, y * 9, z * 7));
+      K.skin(H, [-0.28, -0.36, -0.26], [0.28, 0.3, 0.86], 0.024, { ao: 0.12, paint: (x, y, z, n, o) => coat(x, 2, z, n, o) });
+      // Half a chamfron, battered, buckled over the brow; bridle; ears; eyes like coals.
+      const P = new Clay({ mirror: true });
+      P.ell(0, 0.1, 0.22, 0.115, 0.095, 0.24, { m: armor });
+      P.ell(0, 0.05, 0.22, 0.125, 0.1, 0.26, { sub: true, k: 0.02, m: dark });
+      P.cap([0, 0.2, 0.05], [0, 0.17, 0.42], 0.018, 0.012, { m: trim, k: 0.02 });
+      P.skin(H, [-0.2, 0.02, -0.08], [0.2, 0.3, 0.52], 0.022, { ao: 0.08 });
       for (const s of [-1, 1]) {
-        add(H, new THREE.ConeGeometry(0.05, 0.16, 6), hide, m4(s * 0.1, 0.24, 0.02, -0.3, 0, s * 0.2));
-        add(H, new THREE.SphereGeometry(0.045, 10, 8), eyes, m4(s * 0.16, 0.08, 0.2));
-        add(H, new THREE.SphereGeometry(0.03, 8, 6), eyes, m4(s * 0.07, -0.05, 0.71), 1);
+        spike(H, [s * 0.085, 0.16, -0.04], [s * 0.3, 1, -0.25], 0.2, 0.045, hide, { bend: [0, 0, 1], bow: 0.12, flat: 0.55 });
+        add(H, new THREE.SphereGeometry(0.03, 10, 8), eyes, m4(s * 0.118, 0.068, 0.172));
+        tube(H, [new THREE.Vector3(s * 0.13, 0.12, 0.02), new THREE.Vector3(s * 0.14, -0.04, 0.2), new THREE.Vector3(s * 0.105, -0.07, 0.5)], 0.013, leather, 5);
+        add(H, new THREE.TorusGeometry(0.03, 0.008, 5, 12), trim, m4(s * 0.108, -0.07, 0.52, 0, Math.PI / 2, 0));
       }
+      tube(H, [new THREE.Vector3(-0.108, 0.02, 0.5), new THREE.Vector3(0, 0.1, 0.5), new THREE.Vector3(0.108, 0.02, 0.5)], 0.014, leather, 5);
       this.headG.add(mesh(H));
       this.headG.rotation.x = 0.95;
     }
-    // Legs: shoulder/hip, knee, hoof.
+    // Legs: shoulder/hip, knee, hoof. Each pair shares its shape.
     this.legs = [];
-    const legDef = [
-      [0.3, 1.38, 0.88, true],
-      [-0.3, 1.38, 0.88, true],
-      [0.32, 1.5, -0.98, false],
-      [-0.32, 1.5, -0.98, false],
-    ];
-    for (const [x, y, z, front] of legDef) {
+    const legGeo = [true, false].map((front) => {
+      const upper = front ? 0.72 : 0.78;
+      const lower = front ? 0.6 : 0.62;
+      const U = new MeshBuilder(null);
+      const C = new Clay();
+      C.maxRelief = 0.012;
+      if (front) {
+        C.limb([[0, 0.12, 0], [0, -0.18, 0.01], [0, -0.48, 0], [0, -upper, 0]], [0.15, 0.135, 0.08, 0.075], { m: hide, k: 0.08 });
+        C.ell(0, -0.22, 0.05, 0.08, 0.22, 0.09, { m: hide, k: 0.06 });
+        C.ell(0, -upper, 0.02, 0.08, 0.085, 0.085, { m: hide, k: 0.05 });
+      } else {
+        C.limb([[0, 0.1, 0.03], [0, -0.2, 0.06], [0, -0.52, 0.0], [0, -upper, -0.02]], [0.21, 0.18, 0.09, 0.07], { m: hide, k: 0.1 });
+        C.ell(0, -0.3, -0.08, 0.09, 0.26, 0.1, { m: hide, k: 0.07 });
+        C.cap([0, -0.5, -0.07], [0, -upper + 0.02, -0.08], 0.03, 0.035, { m: hide, k: 0.05 });
+      }
+      C.relief = (x, y, z) => 0.008 * noise3(x * 12, y * 7, z * 12);
+      C.skin(U, [-0.3, -upper - 0.16, -0.34], [0.3, 0.42, 0.34], 0.036, { ao: 0.14, paint: (x, y, z, n, o) => coat(x + 3, y + 1.4, z, n, o) });
+      const L = new MeshBuilder(null);
+      const D = new Clay();
+      D.limb([[0, 0.03, 0], [0, -0.14, 0.0], [0, -0.42, 0], [0, -lower + 0.04, 0.0], [0, -lower - 0.05, 0.05]], [0.072, 0.046, 0.043, 0.058, 0.05], { m: hide, k: 0.04 });
+      D.cap([0, -0.08, front ? -0.05 : -0.055], [0, -lower + 0.06, -0.04], 0.022, 0.024, { m: hide, k: 0.025 });
+      if (!front) D.ell(0, 0.03, -0.06, 0.05, 0.075, 0.06, { m: hide, k: 0.04 });
+      D.skin(L, [-0.14, -lower - 0.14, -0.16], [0.14, 0.14, 0.15], 0.024, { ao: 0.08, paint: (x, y, z, n, o) => coat(x + 5, y + 0.65, z, n, o) });
+      add(L, new THREE.CylinderGeometry(0.068, 0.098, 0.12, 14), hoof, m4(0, -lower - 0.095, 0.065, 0.12, 0, 0, 1, 1, 1.15));
+      for (let k = 0; k < 11; k++) {
+        const a = (k / 11) * Math.PI * 2;
+        spike(L, [Math.sin(a) * 0.05, -lower + 0.03, Math.cos(a) * 0.05], [Math.sin(a) * 0.5, -1, Math.cos(a) * 0.5 - 0.2], 0.13, 0.02, hair, { sides: 4, segs: 3, taper: 0.8 });
+      }
+      return { front, upper, lower, U: U.build(), L: L.build() };
+    });
+    const mk = (g) => {
+      const m = new THREE.Mesh(g, this.material);
+      m.frustumCulled = false;
+      return m;
+    };
+    for (const [x, y, z, front] of [[0.27, 1.38, 0.88, true], [-0.27, 1.38, 0.88, true], [0.29, 1.5, -0.98, false], [-0.29, 1.5, -0.98, false]]) {
+      const G = legGeo[front ? 0 : 1];
       const hip = new THREE.Group();
       hip.position.set(x, y, z);
       this.horse.add(hip);
-      const U = new MeshBuilder(null);
-      const upper = front ? 0.72 : 0.78;
-      add(U, new THREE.CylinderGeometry(front ? 0.17 : 0.2, 0.1, upper, 12), hide, m4(0, -upper / 2, 0));
-      add(U, new THREE.SphereGeometry(front ? 0.2 : 0.24, 12, 8), hide, m4(0, -0.05, 0));
-      hip.add(mesh(U));
+      hip.add(mk(G.U));
       const knee = new THREE.Group();
-      knee.position.set(0, -upper, 0);
+      knee.position.set(0, -G.upper, 0);
       hip.add(knee);
-      const L = new MeshBuilder(null);
-      const lower = front ? 0.6 : 0.62;
-      add(L, new THREE.SphereGeometry(0.1, 10, 8), hide, m4(0, 0, 0));
-      add(L, new THREE.CylinderGeometry(0.07, 0.065, lower, 10), hide, m4(0, -lower / 2, 0));
-      // Feathered fetlock and a hoof shod in embers.
-      add(L, new THREE.CylinderGeometry(0.1, 0.13, 0.14, 12), hide, m4(0, -lower + 0.02, 0.02));
-      add(L, new THREE.CylinderGeometry(0.1, 0.12, 0.11, 12), armor, m4(0, -lower - 0.08, 0.03));
-      add(L, new THREE.CylinderGeometry(0.115, 0.115, 0.02, 12), hoofGlow, m4(0, -lower - 0.14, 0.03));
-      knee.add(mesh(L));
-      this.legs.push({ hip, knee, front, upper, lower, phase: 0, lastStance: false, x });
+      knee.add(mk(G.L));
+      this.legs.push({ hip, knee, front, upper: G.upper, lower: G.lower, phase: 0, lastStance: false, x });
     }
-    // Tail root.
+    // The tail: a long wet fall of hair, swung from the dock.
     this.tailRoot = new THREE.Vector3(0, 1.9, -1.55);
+    this.tail = new THREE.Group();
+    this.tail.position.set(0, 1.93, -1.52);
+    this.horse.add(this.tail);
+    {
+      const B = new MeshBuilder(null);
+      for (let k = 0; k < 34; k++) {
+        const a = rnd() * 6.28;
+        spike(B, [Math.cos(a) * 0.035, 0, Math.sin(a) * 0.03], [Math.cos(a) * 0.22, -0.55 - rnd() * 0.3, -0.8], 0.8 + rnd() * 0.5, 0.026, hair, { bend: [Math.cos(a) * 0.1, -1, 0.15], bow: 0.5 + rnd() * 0.3, sides: 4, segs: 8, flat: 0.5, taper: 0.6 });
+      }
+      this.tail.add(mesh(B));
+    }
 
     // The rider, in the saddle.
     this.rider = new THREE.Group();
     this.rider.position.set(0, 2.28, 0.1);
     this.horse.add(this.rider);
+    const worn = (x, y, z, n, { edge }) => {
+      const k = 0.55 + 0.65 * fbm3(x * 9, y * 9, z * 9) + edge * 1.1;
+      const rust = Math.max(0, noise3(x * 6 + 4, y * 4, z * 6) - 0.6) * 1.8;
+      return [k * (1 + rust * 0.5), k * (1 - rust * 0.15), k * (1 - rust * 0.45)];
+    };
     {
       const B = new MeshBuilder(null);
+      const C = new Clay({ mirror: true });
+      C.limb([[0.14, 0.05, -0.02], [0.34, -0.06, 0.2], [0.44, -0.26, 0.4]], [0.13, 0.125, 0.095], { m: armor, k: 0.06 });
+      C.ell(0.45, -0.27, 0.43, 0.095, 0.1, 0.1, { m: trim, k: 0.025 });
+      C.cap([0.46, -0.32, 0.4], [0.49, -0.82, 0.24], 0.09, 0.062, { m: armor, k: 0.03 });
+      C.cap([0.455, -0.4, 0.46], [0.49, -0.78, 0.3], 0.03, 0.02, { m: armor, k: 0.03 });
+      C.cap([0.5, -0.9, 0.2], [0.51, -0.93, 0.46], 0.06, 0.04, { m: dark, k: 0.03 });
+      for (let i = 0; i < 3; i++) C.cap([0.24 + i * 0.06, 0.08 - i * 0.045, 0.06 + i * 0.07], [0.42 + i * 0.03, 0.0 - i * 0.05, 0.08 + i * 0.08], 0.05, 0.04, { m: armor, k: 0.015 });
+      C.skin(B, [-0.7, -1.05, -0.25], [0.7, 0.28, 0.65], 0.034, { ao: 0.14, paint: worn });
       for (const s of [-1, 1]) {
-        tube(B, [new THREE.Vector3(s * 0.16, 0.05, 0), new THREE.Vector3(s * 0.36, -0.1, 0.22), new THREE.Vector3(s * 0.46, -0.3, 0.38)], 0.12, armor);
-        tube(B, [new THREE.Vector3(s * 0.46, -0.3, 0.38), new THREE.Vector3(s * 0.5, -0.62, 0.3), new THREE.Vector3(s * 0.5, -0.86, 0.26)], 0.09, armor);
-        add(B, new THREE.SphereGeometry(0.12, 10, 8), trim, m4(s * 0.46, -0.3, 0.4));
-        add(B, new THREE.BoxGeometry(0.13, 0.1, 0.32), armor, m4(s * 0.5, -0.92, 0.34));
+        add(B, new THREE.TorusGeometry(0.09, 0.014, 6, 16), dark, m4(s * 0.51, -0.92, 0.32, 0, 0, 0));
+        tube(B, [new THREE.Vector3(s * 0.51, -0.83, 0.32), new THREE.Vector3(s * 0.48, -0.4, 0.2), new THREE.Vector3(s * 0.38, -0.1, 0.08)], 0.016, leather, 5);
       }
       this.rider.add(mesh(B));
     }
@@ -214,17 +328,42 @@ export class Rider extends Boss {
     this.rider.add(this.torso);
     {
       const B = new MeshBuilder(null);
-      const g = new THREE.LatheGeometry([[0.2, 0], [0.27, 0.1], [0.3, 0.3], [0.36, 0.48], [0.34, 0.6], [0.2, 0.68], [0.1, 0.7]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
-      add(B, g, armor, m4(0, 0, 0, 0, 0, 0, 1, 1, 0.82));
-      // A ridge down the breastplate, gold edging, lames over the hips.
-      add(B, new THREE.BoxGeometry(0.04, 0.5, 0.06), trim, m4(0, 0.35, 0.28, -0.12, 0, 0));
-      for (let k = 0; k < 4; k++) add(B, new THREE.CylinderGeometry(0.31 + k * 0.025, 0.33 + k * 0.025, 0.08, 20, 1, true), armor, m4(0, -0.04 - k * 0.07, 0, 0, 0, 0, 1, 1, 0.85));
-      // Pauldrons: layered plates with a spike.
-      for (const s of [-1, 1]) {
-        for (let k = 0; k < 3; k++) add(B, new THREE.SphereGeometry(0.2 - k * 0.02, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), k === 0 ? armor : trim, m4(s * (0.37 + k * 0.02), 0.62 - k * 0.07, 0, 0, 0, s * (-0.5 - k * 0.2)));
-        add(B, new THREE.ConeGeometry(0.035, 0.22, 6), steel, m4(s * 0.44, 0.78, 0, 0, 0, s * -0.6));
+      const C = new Clay({ mirror: true });
+      C.cap([0, -0.04, 0], [0, 0.26, 0], 0.2, 0.2, { m: dark });
+      C.ell(0, 0.43, 0.02, 0.29, 0.25, 0.205, { m: armor, k: 0.06 });
+      C.ell(0.11, 0.46, 0.12, 0.15, 0.14, 0.1, { m: armor, k: 0.05 });
+      C.ell(0, 0.28, 0.1, 0.17, 0.15, 0.13, { m: armor, k: 0.06 });
+      C.ell(0.12, 0.47, -0.1, 0.16, 0.2, 0.12, { m: armor, k: 0.06 });
+      C.cap([0, 0.2, 0.22], [0, 0.56, 0.225], 0.022, 0.014, { m: trim, k: 0.025 });
+      C.limb([[0, 0.2, 0.235], [0.14, 0.25, 0.19], [0.24, 0.33, 0.08]], [0.017, 0.016, 0.015], { m: trim, k: 0.015 });
+      C.cap([0, 0.6, 0.0], [0, 0.74, 0.0], 0.14, 0.115, { m: dark, k: 0.04 });
+      // Pauldrons: overlapping lames, rolled at the edge.
+      for (let i = 0; i < 4; i++) {
+        C.ell(0.34 + i * 0.038, 0.65 - i * 0.07, 0, 0.16 - i * 0.012, 0.075, 0.185 - i * 0.012, { m: armor, k: 0.012, rot: [0, 0, -0.5 - i * 0.18] });
+        C.fn(torusFn(0.34 + i * 0.038, 0.625 - i * 0.07, 0, 0.15 - i * 0.012, 0.011, -0.5 - i * 0.18), 0.34 + i * 0.038, 0.62 - i * 0.07, 0, 0.2, { m: trim, k: 0.008 });
       }
-      add(B, new THREE.CylinderGeometry(0.13, 0.17, 0.12, 14), armor, m4(0, 0.72, 0));
+      for (let i = 0; i < 4; i++) C.fn((x, y, z) => {
+        const r = Math.hypot(x, z / 0.86);
+        const R = 0.225 + i * 0.03;
+        const h = -0.02 - i * 0.065;
+        return Math.max(Math.abs(r - R - (h - y) * 0.35) - 0.016, Math.abs(y - h) - 0.05);
+      }, 0, -0.02 - i * 0.065, 0, 0.42, { m: armor, k: 0.01 });
+      C.skin(B, [-0.7, -0.4, -0.45], [0.7, 0.86, 0.45], 0.028, { ao: 0.12, paint: worn });
+      // A tabard ragged over the thighs.
+      for (const f of [1, -1]) {
+        const rows = [];
+        for (let j = 0; j <= 6; j++) {
+          const v = j / 6;
+          const row = [];
+          for (let i = 0; i <= 7; i++) {
+            const u = (i / 7) * 2 - 1;
+            row.push(new THREE.Vector3(u * (0.2 + v * 0.13), 0.06 - v * 0.46, f * (0.24 + v * 0.17 - u * u * 0.06 + 0.012 * Math.sin(i * 2 + j))));
+          }
+          rows.push(row);
+        }
+        B.grid(rows, cloth, null, { closed: false, outward: () => new THREE.Vector3(0, 0, f), uvFn: (u, v) => [u * 0.6 + f, (1 - v) * 0.5] });
+      }
+      tube(B, [-0.24, -0.12, 0, 0.12, 0.24].map((x) => new THREE.Vector3(x, 0.09, 0.235 - x * x * 1.6)), 0.02, leather, 6);
       this.torso.add(mesh(B));
     }
     this.helm = new THREE.Group();
@@ -232,19 +371,25 @@ export class Rider extends Boss {
     this.torso.add(this.helm);
     {
       const B = new MeshBuilder(null);
-      add(B, new THREE.CylinderGeometry(0.17, 0.19, 0.34, 18), armor, m4(0, 0.17, 0));
-      add(B, new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), armor, m4(0, 0.34, 0, 0, 0, 0, 1, 0.6, 1));
-      add(B, new THREE.BoxGeometry(0.28, 0.03, 0.05), eyes, m4(0, 0.2, 0.17));
-      for (let k = 0; k < 5; k++) add(B, new THREE.BoxGeometry(0.02, 0.1, 0.03), armor, m4(-0.08 + k * 0.04, 0.08, 0.18));
-      // Horns sweeping out and forward.
-      for (const s of [-1, 1]) {
-        const pts = [];
-        for (let i = 0; i <= 8; i++) {
-          const t = i / 8;
-          pts.push(new THREE.Vector3(s * (0.16 + t * 0.32), 0.28 + Math.sin(t * Math.PI * 0.8) * 0.28, -0.02 + t * t * 0.3));
-        }
-        B.grid(tubeRings(pts, (t) => 0.06 * (1 - t) + 0.006, 8), bone, null, { closed: true });
-      }
+      const C = new Clay({ mirror: true });
+      C.ell(0, 0.2, 0, 0.142, 0.19, 0.165, { m: armor });
+      C.box(0, 0.11, 0.09, 0.105, 0.13, 0.085, 0.045, { m: armor, k: 0.05 });
+      C.cap([0, -0.01, 0.17], [0, 0.4, 0.04], 0.022, 0.018, { m: armor, k: 0.03 });
+      C.limb([[0, 0.245, 0.182], [0.085, 0.25, 0.15], [0.145, 0.24, 0.05]], [0.016, 0.016, 0.012], { m: trim, k: 0.012 });
+      C.box(0.06, 0.205, 0.17, 0.055, 0.0125, 0.06, 0.008, { sub: true, k: 0.008, m: dark });
+      for (let i = 0; i < 4; i++) C.ell(0.035 + (i % 2) * 0.03, 0.12 - i * 0.026, 0.18, 0.008, 0.008, 0.05, { sub: true, k: 0.005, m: dark });
+      C.skin(B, [-0.2, -0.06, -0.2], [0.2, 0.46, 0.24], 0.0165, { ao: 0.06, paint: worn });
+      add(B, new THREE.BoxGeometry(0.2, 0.022, 0.02), eyes, m4(0, 0.205, 0.135));
+      // The hood of the cloak, drawn up over the helm.
+      const H = new Clay({ mirror: true });
+      H.maxRelief = 0.02;
+      H.ell(0, 0.2, -0.045, 0.205, 0.265, 0.215, { m: hood });
+      H.cap([0, 0.02, -0.06], [0, -0.14, -0.05], 0.2, 0.28, { m: hood, k: 0.12 });
+      H.ell(0, 0.4, -0.15, 0.06, 0.08, 0.1, { m: hood, k: 0.1 });
+      H.ell(0, 0.16, 0.13, 0.155, 0.235, 0.2, { sub: true, k: 0.03, m: hood });
+      H.ell(0, 0.19, -0.03, 0.165, 0.225, 0.19, { sub: true, k: 0.02, m: hood });
+      H.relief = (x, y, z) => -0.018 * (1 - ridge3(x * 5, y * 2.2, z * 5));
+      H.skin(B, [-0.38, -0.5, -0.4], [0.38, 0.56, 0.34], 0.026, { ao: 0.12, uv: (x, y, z) => [Math.atan2(x, z) * 0.2, y] });
       this.helm.add(mesh(B));
     }
     // Arms: the right couches the lance, the left holds the reins.
@@ -255,29 +400,49 @@ export class Rider extends Boss {
       const hand = new THREE.Group();
       this.torso.add(upper, fore, hand);
       const U = new MeshBuilder(null);
-      add(U, new THREE.CylinderGeometry(0.085, 0.075, 0.32, 10), armor, m4(0, -0.16, 0));
-      add(U, new THREE.SphereGeometry(0.09, 10, 8), trim, m4(0, -0.32, 0));
+      const cu = new Clay();
+      cu.cap([0, 0, 0], [0, -0.3, 0], 0.082, 0.062, { m: armor });
+      cu.ell(0, -0.32, -0.01, 0.075, 0.07, 0.085, { m: trim, k: 0.02 });
+      cu.ell(s * 0.06, -0.32, -0.02, 0.05, 0.06, 0.06, { m: armor, k: 0.02 });
+      cu.skin(U, [-0.16, -0.44, -0.16], [0.16, 0.12, 0.16], 0.024, { ao: 0.08, paint: worn });
       upper.add(mesh(U));
       const F = new MeshBuilder(null);
-      add(F, new THREE.CylinderGeometry(0.075, 0.09, 0.3, 10), armor, m4(0, -0.15, 0));
-      add(F, new THREE.CylinderGeometry(0.1, 0.085, 0.08, 10), trim, m4(0, -0.28, 0));
+      const cf = new Clay();
+      cf.cap([0, -0.04, 0], [0, -0.24, 0], 0.075, 0.056, { m: armor });
+      cf.cap([0, -0.23, 0], [0, -0.3, 0], 0.062, 0.082, { m: armor, k: 0.015 });
+      cf.cap([s * 0.05, -0.05, 0.02], [s * 0.05, -0.24, 0.02], 0.024, 0.02, { m: armor, k: 0.02 });
+      cf.skin(F, [-0.14, -0.42, -0.14], [0.14, 0.08, 0.14], 0.022, { ao: 0.08, paint: worn });
       fore.add(mesh(F));
       const Hn = new MeshBuilder(null);
-      add(Hn, new THREE.BoxGeometry(0.1, 0.1, 0.12), armor, m4(0, 0, 0));
+      const ch = new Clay();
+      ch.box(0, 0, 0, 0.05, 0.045, 0.06, 0.02, { m: dark });
+      for (let k = 0; k < 4; k++) ch.cap([-s * 0.045, -0.035, -0.042 + k * 0.028], [-s * 0.045, 0.045, -0.042 + k * 0.028], 0.018, 0.017, { m: armor, k: 0.008 });
+      ch.skin(Hn, [-0.11, -0.1, -0.11], [0.11, 0.1, 0.11], 0.018, { ao: 0.05, paint: worn });
       hand.add(mesh(Hn));
-      this.arms.push({ s, upper, fore, hand, shoulder: new THREE.Vector3(s * 0.4, 0.6, 0) });
+      this.arms.push({ s, upper, fore, hand, shoulder: new THREE.Vector3(s * 0.38, 0.6, 0) });
     }
     // The lance, pivoting at the grip; its head burns.
     this.lanceG = new THREE.Group();
     this.torso.add(this.lanceG);
     {
       const B = new MeshBuilder(null);
-      add(B, new THREE.CylinderGeometry(0.035, 0.045, 4.2, 10), wood, m4(0, 0, 1.3, Math.PI / 2, 0, 0));
-      add(B, new THREE.ConeGeometry(0.16, 0.5, 14, 1, true), armor, m4(0, 0, 0.35, -Math.PI / 2, 0, 0));
-      add(B, new THREE.TorusGeometry(0.05, 0.015, 6, 12), trim, m4(0, 0, 3.3));
-      // Leaf-shaped head.
-      const leaf = new THREE.LatheGeometry([[0.001, 0], [0.07, 0.12], [0.08, 0.3], [0.05, 0.5], [0.001, 0.62]].map(([r, y]) => new THREE.Vector2(r, y)), 4);
-      add(B, leaf, steel, m4(0, 0, 3.35, Math.PI / 2, 0, 0, 1, 1, 0.35));
+      const pts = [];
+      for (let i = 0; i <= 16; i++) pts.push(new THREE.Vector3(0, 0, -0.9 + i * 0.27));
+      B.grid(tubeRings(pts, (t) => 0.05 - 0.022 * t + 0.004 * Math.sin(t * 40), 10), wood, null, { closed: true });
+      // A flared guard, iron bands, a wrap of leather at the grip, charred towards the head.
+      const guard = new THREE.LatheGeometry([[0.05, 0], [0.17, 0.05], [0.185, 0.09], [0.13, 0.24], [0.06, 0.46], [0.045, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+      add(B, guard, armor, m4(0, 0, 0.14, Math.PI / 2, 0, 0));
+      for (let k = 0; k < 6; k++) add(B, new THREE.TorusGeometry(0.052, 0.012, 6, 12), leather, m4(0, 0, -0.14 + k * 0.045));
+      for (const z of [1.1, 2.0, 2.8, 3.25]) add(B, new THREE.CylinderGeometry(0.042, 0.044, 0.09, 12), dark, m4(0, 0, z, Math.PI / 2, 0, 0));
+      // A long leaf-shaped head with a pair of lugs.
+      const C = new Clay();
+      C.fn((x, y, z) => {
+        const t = (z - 3.3) / 0.85;
+        const w = t < 0 ? 0.03 : 0.105 * Math.pow(Math.max(0, 1 - t), 0.62) * Math.min(1, 0.4 + t * 4);
+        return Math.max((Math.abs(x) / Math.max(w, 0.004) + Math.abs(y) / 0.024 - 1) * 0.02, Math.abs(z - 3.72) - 0.45);
+      }, 0, 0, 3.7, 0.5, { m: steel });
+      C.cap([-0.13, 0, 3.34], [0.13, 0, 3.34], 0.02, 0.02, { m: steel, k: 0.03 });
+      C.skin(B, [-0.2, -0.07, 3.2], [0.2, 0.07, 4.2], 0.02, { ao: 0.04, uv: (x) => [Math.min(1, 0.4 + Math.abs(x) * 7), 0.3] });
       this.lanceG.add(mesh(B));
     }
     // The cloak: cloth over the shoulders, streaming back over the horse.
@@ -286,14 +451,14 @@ export class Rider extends Boss {
     const rest = (c, r) => {
       const u = (c / (cols - 1)) * 2 - 1;
       const v = r / (rows - 1);
-      return new THREE.Vector3(u * (0.34 + v * 0.35), 0.64 - v * 1.35, -0.16 - v * 0.55 - Math.cos(u * 1.4) * 0.05);
+      return new THREE.Vector3(u * (0.36 + v * 0.55), 0.68 - v * 1.6, -0.17 - v * 0.6 - Math.cos(u * 1.4) * 0.07);
     };
-    const surface = mat('#1b1416', { pat: PAT.cloak, rough: 0.95, trans: 0.12, bump: 1, rim: 0.9 });
-    this.cape = new Cloth(this.material, cols, rows, rest, surface, [1.4, 1.7]);
-    this.cape.drag = 2.2;
+    const surface = mat('#66747d', { pat: PAT.cloak, rough: 0.95, trans: 0.12, bump: 1.6, rim: 0.7 });
+    this.cape = new Cloth(this.material, cols, rows, rest, surface, [1.8, 2.0]);
+    this.cape.drag = 3.2;
     this.capeColliders = {
-      spheres: [[new THREE.Vector3(), 0.72], [new THREE.Vector3(), 0.4]],
-      capsules: [[new THREE.Vector3(), new THREE.Vector3(), 0.66]],
+      spheres: [[new THREE.Vector3(), 0.5], [new THREE.Vector3(), 0.3]],
+      capsules: [[new THREE.Vector3(), new THREE.Vector3(), 0.5]],
     };
     // The cloth lives in world space, beside (not inside) the moving rig.
     this.stage.group.add(this.cape.mesh);
@@ -398,6 +563,9 @@ export class Rider extends Boss {
     // Neck and head: tossing at the gallop, flung up when rearing.
     this.neck.rotation.x = -0.1 + Math.sin(this.gaitPhase * Math.PI * 4) * 0.08 * still - this.rear * 0.4 + this.kneel * 0.5 + (this.neckNod || 0);
     this.headG.rotation.x = 0.95 - this.rear * 0.3 + (this.headToss || 0);
+    // The tail lifts and streams with speed, swings with the stride.
+    const run = smooth(2, 9, sp);
+    this.tail.rotation.set(0.85 * run + 0.1 * Math.sin(time * 1.6) + this.rear * 0.5, 0.25 * Math.sin(this.gaitPhase * Math.PI * 2) * still + 0.12 * Math.sin(time * 1.1), 0);
     // Rider: stays upright over a rearing horse; the lance by its pose.
     this.rider.rotation.x = rearA * 0.7 - this.kneel * 0.25;
     this.torso.rotation.set(this.riderLean || 0, this.riderTwist || 0, 0, 'YXZ');
@@ -460,15 +628,16 @@ export class Rider extends Boss {
     const fc = [lerp(4, 1.4, blue), lerp(1.6, 2.2, blue), lerp(0.35, 4.5, blue), 1];
     const fc1 = [lerp(1.4, 0.3, blue), lerp(0.25, 0.6, blue), lerp(0.04, 1.8, blue), 0];
     if (this.lanceFire > 0.05 && glow > 0.1) {
-      for (let k = 0; k < 2; k++) {
-        const t = 0.85 + Math.random() * 0.15;
+      for (let k = 0; k < 3; k++) {
+        const t = 0.72 + Math.random() * 0.3;
         const p = _v.lerpVectors(this.lanceBase, this.lanceTip, t);
         fx.add.emit(p.x, p.y, p.z, { vel: [(Math.random() - 0.5) * 0.4, 1.4, (Math.random() - 0.5) * 0.4], life: 0.45, size: [0.35 * this.lanceFire, 0.1], color: fc, color1: fc1, drag: 1.2, kind: PK.flame });
       }
       const I = 3.2 * this.lanceFire * glow;
       this.stage.lights.set(0, this.lanceTip.x, this.lanceTip.y, this.lanceTip.z, 9, fc[0] * I * 0.45, fc[1] * I * 0.45, fc[2] * I * 0.45);
     } else this.stage.lights.off(0);
-    if (glow > 0.1 && this.fall < 0.3) {
+    // Wounded, the storm fire takes the horse as well.
+    if (glow > 0.1 && this.fall < 0.3 && Math.random() < (this.phase === 2 ? 0.8 : 0.05)) {
       // Mane along the neck's crest, tail from the rump.
       const t = Math.random();
       const p = new THREE.Vector3(0, 0.22 + t * 0.95, -0.18 + t * 0.6).applyMatrix4(this.neck.matrixWorld);

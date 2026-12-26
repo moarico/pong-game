@@ -40,9 +40,9 @@ void main() {
   float n = vnoise(p * 1.3 + uTime * 0.25) * 0.6 + vnoise(p * 3.1 - uTime * 0.4) * 0.4;
   float veins = pow(1.0 - abs(sin(p.x * 1.7 + sin(p.y * 1.3 + uTime * 0.7) * 1.4 + uTime * 0.5) * 0.5 + sin(p.y * 1.9 - uTime * 0.6) * 0.5), 5.0);
   float fres = pow(1.0 - max(V.y, 0.0), 4.0);
-  vec3 deep = vec3(0.02, 0.08, 0.16);
-  vec3 glow = vec3(0.2, 0.75, 1.1);
-  vec3 col = deep + glow * (0.25 * n + 0.9 * veins) + uEnvSky * fres * 0.8;
+  vec3 deep = vec3(0.006, 0.035, 0.09);
+  vec3 glow = vec3(0.05, 0.3, 0.55);
+  vec3 col = deep + glow * (0.12 * n + 0.55 * veins) + uEnvSky * fres * 0.6;
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(col, 0.92);
 }
@@ -57,8 +57,8 @@ void main() {
   float streak = vnoise(vec2(x * 9.0, vUv.y * 2.0 + uTime * 5.0)) * 0.6 + vnoise(vec2(x * 17.0, vUv.y * 4.0 + uTime * 7.0)) * 0.4;
   float edge = smoothstep(0.0, 0.15, x) * smoothstep(1.0, 0.85, x);
   float a = smoothstep(0.35, 0.8, streak) * edge;
-  vec3 col = vec3(0.4, 0.75, 1.0) * (0.6 + 1.4 * a);
-  gl_FragColor = vec4(col * a * 0.8, 0.0);
+  vec3 col = mix(vec3(0.05, 0.16, 0.4), vec3(0.3, 0.55, 0.9), a * a);
+  gl_FragColor = vec4(col * a * 0.42, 0.0);
 }
 `;
 
@@ -75,7 +75,8 @@ export class CavesStage extends Stage {
     this.lighting = {
       sunDir: [-0.2, 0.9, -0.15],
       lightDir: [0.2, 0.95, 0.1],
-      sun: [0.09, 0.12, 0.22],
+      sun: [0.16, 0.22, 0.42],
+      back: [0.2, 0.35, 0.8],
       ambSky: [0.03, 0.04, 0.095],
       ambGround: [0.025, 0.015, 0.045],
       fog: [0.008, 0.012, 0.032],
@@ -85,7 +86,7 @@ export class CavesStage extends Stage {
       mist: [0.022, 0.9],
       envSky: [0.25, 0.3, 0.6],
       envGround: [0.08, 0.06, 0.16],
-      rays: 0.5,
+      rays: 0.22,
       flare: 0.2,
       bloom: 0.11,
       key: 0.16,
@@ -154,7 +155,7 @@ export class CavesStage extends Stage {
     const iron = amat('#2c2a2a', { pat: APAT.iron, rough: 0.5, metal: 0.8 });
     const lantern = amat('#ffb45e', { pat: APAT.emissive, param: 6 });
     const sky = amat('#cfe2ff', { pat: APAT.emissive, param: 14 });
-    const palette = ['#4f8dff', '#8a5cff', '#3fe0e8', '#b36bff', '#5fb0ff', '#ff6bd0'];
+    const palette = ['#2560ff', '#5f35f5', '#1fa8e0', '#8b38f0', '#2f86ff', '#d53ab8', '#3a4dff'];
     const crystal = (hex, glow = 2.1) => amat(hex, { pat: APAT.crystal, param: glow, rough: 0.1 });
     const noise = (x, y, z) => Math.sin(x * 0.7 + y * 0.3) * Math.sin(z * 0.6 - y * 0.4) + 0.5 * Math.sin(x * 1.9 + z * 1.3) * Math.sin(y * 1.1);
 
@@ -279,6 +280,23 @@ export class CavesStage extends Stage {
       cluster(x, 0, z, 5 + Math.floor(rnd() * 6), size);
       if (size > 3) this.bigCrystals.push(new THREE.Vector3(x, size * 0.4, z));
     }
+    // Giants grown out of the walls, taller than a man many times over.
+    for (const [a, size, hx] of [[0.55, 7.5, '#2560ff'], [1.35, 6.2, '#5f35f5'], [2.35, 8.2, '#2f6bff'], [3.55, 7.0, '#8b38f0'], [4.35, 6.0, '#1f7fe8'], [5.35, 8.0, '#3a4dff']]) {
+      const x = Math.sin(a) * (CAVE_R - 2.6);
+      const z = Math.cos(a) * (CAVE_R - 2.6);
+      const m = crystal(hx, 1.7);
+      this.glowSources.push({ x: x * 0.86, y: size * 0.4, z: z * 0.86, hex: hx, glow: 1.6, size: 3.4 });
+      for (let k = 0; k < 9; k++) {
+        const l = size * (0.35 + rnd() * 0.65);
+        // Leaning in from the wall, fanned out.
+        const lean = 0.25 + rnd() * 0.5;
+        const fan = (rnd() - 0.5) * 1.3;
+        const d = new THREE.Vector3(-Math.sin(a + fan) * lean, 1, -Math.cos(a + fan) * lean);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        const o = new THREE.Vector3(x + Math.cos(a) * (rnd() - 0.5) * 4.2, -0.2, z - Math.sin(a) * (rnd() - 0.5) * 4.2);
+        B.crystal(l * 0.13 + 0.12, l, rnd() < 0.25 ? crystal(palette[Math.floor(rnd() * palette.length)], 1.6) : m, new THREE.Matrix4().compose(o, q, new THREE.Vector3(1, 1, 1)), 6, 0.3);
+      }
+    }
     // A few inside the arena for cover and colour.
     for (const [x, z, s] of [[-9, 6, 1.7], [10.5, 3, 1.5], [-6, -12, 1.8], [8, -11, 1.4]]) {
       cluster(x, 0, z, 6, s);
@@ -374,9 +392,7 @@ export class CavesStage extends Stage {
       const z = Math.cos(a) * r;
       if (Math.hypot(x - PILLAR.x, z - PILLAR.z) < PILLAR_R + 0.3) continue;
       const s = 0.12 + rnd() * rnd() * 0.7;
-      const g = new THREE.DodecahedronGeometry(s, 0);
-      B.add(g, rnd() < 0.5 ? rock : rockDark, null, { matrix: place(x, s * 0.35, z, rnd() * 3, rnd() * 3, rnd() * 3, 1 + rnd() * 0.6, 0.6 + rnd() * 0.4, 1 + rnd() * 0.5) });
-      g.dispose();
+      B.rock(s, rnd() < 0.5 ? rock : rockDark, place(x, s * 0.35, z, rnd() * 3, rnd() * 3, rnd() * 3, 1 + rnd() * 0.6, 0.6 + rnd() * 0.4, 1 + rnd() * 0.5), k * 0.731, s > 0.35 ? 2 : 1);
     }
     for (let k = 0; k < 45; k++) {
       const a = rnd() * Math.PI * 2;

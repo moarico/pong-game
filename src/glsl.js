@@ -68,6 +68,49 @@ float inoise5(vec2 p) {
 }
 `;
 
+// 3D value noise, and what crystal looks like: deep colour, planes and wisps inside
+// it that shift as you move past, facet edges catching the light. Fragment only.
+export const solidGLSL = /* glsl */ `
+float hash13(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// p: a point fixed to the crystal; uv.x counts its sides, uv.y runs 0..1 along it.
+// Returns the light it gives off, for albedo alb (its colour).
+vec3 crystalLight(vec3 p, vec2 uv, vec3 alb, vec3 N, vec3 V, float pulse) {
+  float NdV = abs(dot(N, V));
+  vec3 rf = refract(-V, N, 0.62);
+  float a = noise3((p + rf * 0.22) * 4.3);
+  float b = noise3((p + rf * 0.6) * vec3(7.0, 3.0, 7.0) + 5.0);
+  // Flaws and fracture planes: thin bright sheets at two depths.
+  float sheet = smoothstep(0.07, 0.0, abs(a - 0.52)) * 0.7 + smoothstep(0.05, 0.0, abs(b - 0.5)) * 0.5;
+  float cloud = smoothstep(0.35, 0.9, a) * 0.5;
+  float f = fract(uv.x);
+  float e = min(f, 1.0 - f);
+  float fw = max(fwidth(uv.x), 1e-4);
+  float edge = (1.0 - smoothstep(fw * 0.4, fw * 1.2 + 0.018, e)) * (1.0 - smoothstep(0.12, 0.4, fw));
+  // Each facet holds its own share of the glow.
+  float facet = 0.55 + 0.9 * hash12(vec2(floor(uv.x), floor(uv.y * 1.34)) + 3.7);
+  float root = 1.0 - smoothstep(0.0, 0.8, uv.y);
+  vec3 deep = alb * alb * vec3(0.9, 0.85, 1.0);
+  vec3 pale = mix(alb, vec3(0.75, 0.9, 1.0), 0.28);
+  vec3 col = deep * facet * (0.3 + 0.9 * root + cloud);
+  col += alb * sheet * 0.55;
+  col += pale * edge * (0.15 + 0.5 * uv.y);
+  col += pale * pow(1.0 - NdV, 4.0) * 0.4;
+  return col * pulse * 0.42;
+}
+`;
+
 // Fragment shaders only (derivatives).
 export const specAA = /* glsl */ `
 // GGX alpha squared for a roughness, widened by how fast the normal N turns across
@@ -103,6 +146,7 @@ uniform vec4 uPtCol[4]; // colour x intensity
 uniform vec3 uEnvSky; // what polished surfaces see above and below, in an arena
 uniform vec3 uEnvGround;
 uniform float uFlashLight; // lightning: a brief cold flood of light
+uniform vec3 uBackLight; // what stands behind the scene (a window, a furnace): rims everything before it
 `;
 
 // Local lights in the arenas: torches, furnaces, crystals, a lure in the dark.

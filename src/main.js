@@ -96,6 +96,7 @@ const shared = {
   uEnvSky: { value: new THREE.Vector3(0.3, 0.3, 0.35) },
   uEnvGround: { value: new THREE.Vector3(0.1, 0.08, 0.07) },
   uFlashLight: { value: 0 },
+  uBackLight: { value: new THREE.Vector3() },
   // Baked land (see landmaps.js) and the gust texture the grass and cloth share.
   uLandNear: { value: null },
   uLandFar: { value: null },

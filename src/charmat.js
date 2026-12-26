@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { common, sharedUniforms, atmosphere, lights, specAA } from './glsl.js';
+import { common, sharedUniforms, atmosphere, lights, specAA, solidGLSL } from './glsl.js';
 import { lightVolumeGLSL } from './lightvolume.js';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +32,7 @@ export const PAT = {
   flesh: 16, // wet skin, mottled; suckers along the underside (uv.x = around, 0..1)
   armor: 17, // dark hammered steel, scratched, bright on the worn edges
   hide: 18, // short black hair, split by glowing cracks (rim value = glow)
+  leather: 19, // craggy living skin, wrinkled and pored in the model's own space (bump = how fine)
 };
 
 const vert = /* glsl */ `
@@ -45,7 +46,9 @@ varying vec2 vUv;
 varying vec3 vColor;
 varying vec4 vMat;
 varying vec2 vPatRim;
+varying vec3 vBind;
 void main() {
+  vBind = position;
   #include <skinbase_vertex>
   #include <beginnormal_vertex>
   #include <skinnormal_vertex>
@@ -60,6 +63,9 @@ void main() {
   vNormal = normalize(mat3(modelMatrix) * objectNormal);
   vUv = uv;
   vColor = aColor;
+  #ifdef USE_INSTANCING_COLOR
+  vColor *= instanceColor;
+  #endif
   vMat = aMat;
   vPatRim = aPat;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -69,6 +75,7 @@ void main() {
 const frag = /* glsl */ `
 ${common}
 ${specAA}
+${solidGLSL}
 ${lightVolumeGLSL}
 ${sharedUniforms}
 ${atmosphere}
@@ -83,11 +90,18 @@ varying vec2 vUv;
 varying vec3 vColor;
 varying vec4 vMat;
 varying vec2 vPatRim;
+varying vec3 vBind;
 
 // What polished steel sees: bright hazy sky above, the sunlit golden field below
 // (or, in an arena, the hall around it).
 vec3 envColor(vec3 r) {
-  if (uArena > 0.5) return mix(uEnvGround, uEnvSky, smoothstep(-0.35, 0.45, r.y));
+  if (uArena > 0.5) {
+    // A hall has a horizon, dark walls and bright openings: broken, stretched shapes
+    // sliding over the metal, not one smooth gradient.
+    vec3 e = mix(uEnvGround, uEnvSky, smoothstep(-0.3, 0.35, r.y));
+    float shapes = noise3(r * vec3(3.2, 6.0, 3.2) + 2.0) * 0.65 + noise3(r * vec3(8.0, 13.0, 8.0)) * 0.35;
+    return e * (0.25 + 2.2 * smoothstep(0.38, 0.72, shapes));
+  }
   vec3 sky = mix(hazeColor(r), vec3(0.6, 0.78, 1.15), smoothstep(0.1, 0.8, r.y));
   vec3 field = mix(vec3(1.05, 0.72, 0.36), uFogSunColor * 0.5, pow(sat(dot(r, uSunDir)), 3.0));
   return mix(field, sky, smoothstep(-0.12, 0.04, r.y));
@@ -302,13 +316,30 @@ void main() {
     rough = mix(rough, 0.22, rivet);
     N = bumpNormal(N, rivet * 0.004 * (0.3 - length(rv)) - seam * 0.0015);
   } else if (pat == 14) {
-    // Crystal: facets come from the geometry; inside, veins of cold fire.
-    float vein = vnoise(vWorld.xz * 3.1 + vWorld.y * 2.3) * 0.6 + vnoise(vWorld.xy * 7.3 - uTime * 0.2) * 0.4;
-    float core = pow(sat(1.0 - abs(dot(N, V))), 1.2);
-    float pulse = 0.85 + 0.15 * sin(uTime * 2.1 + vWorld.x * 0.7 + vWorld.z * 0.5);
-    emit = alb * uGlow.rgb * uGlow.a * rimAmt * (0.25 + 0.9 * core + 0.8 * smoothstep(0.55, 0.8, vein)) * pulse;
-    rough = 0.08;
-    rimAmt = 0.4;
+    // Crystal (see solidGLSL). rim value = how much light lives in it.
+    float pulse = 0.88 + 0.12 * sin(uTime * 2.1 + vWorld.x * 0.7 + vWorld.z * 0.5);
+    vec3 tone = alb * mix(vec3(1.0), uGlow.rgb / max(max(uGlow.r, uGlow.g), uGlow.b), 0.35);
+    emit = crystalLight(vBind, vUv, tone, N, V, pulse) * uGlow.a * rimAmt;
+    alb *= 0.12;
+    rough = 0.12;
+    rimAmt = 0.25;
+  } else if (pat == 19) {
+    // Living hide: deep folds, a net of finer wrinkles, pores; wet in the hollows.
+    float fq = bump > 0.0 ? bump : 1.0;
+    vec3 q = vBind * fq;
+    float fw = length(fwidth(q));
+    float n1 = noise3(q * vec3(2.3, 4.1, 2.3) + 1.7);
+    float n2 = noise3(q * vec3(8.0, 11.0, 8.0));
+    float folds = 1.0 - smoothstep(0.0, 0.32, abs(n1 - 0.5));
+    float net = (1.0 - smoothstep(0.0, 0.22, abs(n2 - 0.5))) * (1.0 - smoothstep(0.08, 0.25, fw));
+    float pore = noise3(q * 37.0) * (1.0 - smoothstep(0.02, 0.06, fw));
+    float mott = noise3(q * 1.3 + 9.0);
+    alb *= (0.72 + 0.6 * mott) * (1.0 - 0.42 * folds) * (1.0 - 0.4 * net) * (0.88 + 0.24 * pore);
+    float hgt = -folds * 0.03 - net * 0.010 + pore * 0.0035;
+    N = bumpNormal(N, hgt / fq);
+    rough = clamp(rough + 0.18 * mott - 0.16 * folds + 0.1 * pore, 0.12, 1.0);
+    sheen = 0.5;
+    bump = 0.0;
   } else if (pat == 15) {
     float pits = vnoise(vUv * 55.0);
     float crack = smoothstep(0.025, 0.0, abs(vnoise(vUv * 7.0) - 0.5)) * 0.7;
@@ -413,6 +444,12 @@ void main() {
   col += alb * uFlashLight * vec3(0.55, 0.65, 1.0) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.5));
   col += sheen * (vec3(0.03, 0.05, 0.06) * uAmbSky * 6.0) * pow(1.0 - NdV, 2.0) * edgeAA;
   col += emit;
+  // Whatever glows at the far end of the hall draws a line of light round the silhouette.
+  if (uArena > 0.5) {
+    float bk = pow(sat(dot(-V, uSunDisc)), 1.5);
+    float fr = pow(1.0 - NdV, 2.6) * edgeAA * grassOcc;
+    col += uBackLight * bk * fr * sat(dot(N, uSunDisc) + 0.55) * (0.35 + 0.65 * vMat.y + alb);
+  }
   // Struck: a brief flash that blooms around the silhouette.
   col += uFlash.rgb * uFlash.a * uFlash.a * (0.12 + 1.4 * fres);
   col = applyFog(col, vWorld);

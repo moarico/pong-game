@@ -31,20 +31,21 @@ export class ForgeStage extends Stage {
     this.camClose = 3.2;
     this.tiltClose = 0.1;
     this.lighting = {
-      sunDir: [0.05, 0.35, -0.94],
+      sunDir: [-0.5, 0.66, 0.56],
       lightDir: [0, 0.12, -1],
-      sun: [2.3, 1.25, 0.55],
-      ambSky: [0.09, 0.12, 0.2],
-      ambGround: [0.1, 0.05, 0.025],
-      fog: [0.05, 0.045, 0.05],
-      fogSun: [0.75, 0.36, 0.12],
-      fogDensity: 0.013,
+      sun: [0.95, 0.88, 0.8],
+      back: [2.4, 0.95, 0.28],
+      ambSky: [0.13, 0.155, 0.2],
+      ambGround: [0.12, 0.065, 0.035],
+      fog: [0.04, 0.04, 0.046],
+      fogSun: [0.34, 0.16, 0.06],
+      fogDensity: 0.0085,
       fogFalloff: 0.05,
       mist: [0.0, 1],
-      envSky: [0.22, 0.2, 0.22],
-      envGround: [0.3, 0.12, 0.04],
-      rays: 0.35,
-      flare: 0.25,
+      envSky: [0.4, 0.42, 0.48],
+      envGround: [0.55, 0.24, 0.08],
+      rays: 0.16,
+      flare: 0.1,
       bloom: 0.1,
       key: 0.17,
       range: [0.1, 6],
@@ -209,7 +210,9 @@ export class ForgeStage extends Stage {
     for (const y of [0.5, 7.2, 12.5]) B.torus(WALL_R - 0.35, 0.15, iron, place(0, y, 0, Math.PI / 2, 0, 0), 6, 96);
 
     // --- Roof: a cone of iron and soot on radial trusses; a hood over the pit ------------
-    B.lathe([[WALL_R + 0.2, 0], [WALL_R * 0.6, 4], [5, 7.5], [3, 8.2], [0.001, 8.3]], darkIron, place(0, WALL_H, 0), 48);
+    // (Profile runs from the crown down, so its faces look inward.)
+    B.lathe([[0.001, 8.3], [3, 8.2], [5, 7.5], [WALL_R * 0.6, 4], [WALL_R + 0.2, 0]], darkIron, place(0, WALL_H, 0), 48);
+    for (const [r, y] of [[16.4, 1.95], [12.2, 4.0], [8.3, 5.7]]) B.torus(r, 0.16, iron, place(0, WALL_H + y, 0, Math.PI / 2, 0, 0), 6, 72);
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
       const pts = [new THREE.Vector3(Math.sin(a) * (WALL_R - 0.5), WALL_H - 0.2, Math.cos(a) * (WALL_R - 0.5)), new THREE.Vector3(Math.sin(a) * 4, WALL_H + 5.5, Math.cos(a) * 4)];
@@ -427,6 +430,23 @@ export class ForgeStage extends Stage {
       this.gears.push({ mesh, speed, a });
       return mesh;
     };
+    // Behind the working gears, a wall of older ones, stopped long ago.
+    {
+      const W = new ArenaBuilder();
+      const r3 = mulberry32(31);
+      for (let k = 0; k < 34; k++) {
+        const a = (k / 34) * Math.PI * 2 + (r3() - 0.5) * 0.12;
+        if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.32) continue;
+        const r = 1.1 + r3() * 1.9;
+        const y = 1.6 + r3() * 12;
+        const g = new THREE.ExtrudeGeometry(gearShape(r, Math.round(r * 8), { spokes: r > 1.8 ? 6 : 4, tooth: 0.1 }), { depth: 0.22, bevelEnabled: false, curveSegments: 10 });
+        const R = WALL_R - 0.42;
+        W.add(g, k % 3 ? darkIron : iron, null, { matrix: place(Math.sin(a) * R, y, Math.cos(a) * R, 0, a + Math.PI, 0), uvFn: (p) => [p.x, p.y] });
+        g.dispose();
+        W.cylinder(r * 0.2, r * 0.2, 0.5, brass, place(Math.sin(a) * (R - 0.2), y, Math.cos(a) * (R - 0.2), Math.PI / 2, a, 0), 12);
+      }
+      this.group.add(W.mesh(this.arenaMat));
+    }
     // Meshing pairs: speeds in inverse ratio to their teeth.
     addGear(2.2, 9.5, 4.2, 36, 0.12, brass);
     addGear(2.62, 5.2, 2.2, 18, -0.24, copper, 0.2);
@@ -436,6 +456,14 @@ export class ForgeStage extends Stage {
     addGear(-0.95, 4.2, 1.8, 14, 0.35, darkIron);
     addGear(3.9, 10.2, 5.0, 44, 0.08, darkIron, -0.2);
     addGear(-3.9, 9.8, 4.4, 38, -0.1, brass, -0.2);
+    addGear(1.62, 4.6, 2.6, 22, 0.2, darkIron, 0.1);
+    addGear(1.5, 9.4, 1.9, 15, -0.3, brass, 0.5);
+    addGear(-1.42, 6.6, 2.9, 24, 0.18, brass, -0.1);
+    addGear(-2.82, 4.4, 2.3, 18, 0.26, copper, 0.3);
+    addGear(2.78, 12.6, 2.2, 18, -0.26, copper, 0.3);
+    addGear(-2.55, 13.4, 1.7, 13, 0.34, darkIron, 0.4);
+    addGear(0.55, 8.8, 3.0, 26, 0.14, darkIron);
+    addGear(-0.5, 10.5, 3.4, 28, -0.13, brass);
 
     // Gauge needles.
     const needleG = new ArenaBuilder();
