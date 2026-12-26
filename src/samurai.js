@@ -14,7 +14,7 @@ import { sculptHead } from './head.js';
 // origin, facing +Z, +X on his left.
 //
 // His foes (foes.js) are made with the same tools. What they do differently is set on
-// S: q how much coarser the mesh is, build how broad the body, plain no straps to press
+// S: build how broad the body, plain no straps to press
 // the robe flat, hem where the hakama ends.
 // ---------------------------------------------------------------------------
 
@@ -24,6 +24,10 @@ export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const fract = (x) => x - Math.floor(x);
 export const hash = (n) => fract(Math.sin(n * 127.1 + 11.7) * 43758.5453);
+// How coarsely to mesh what is being made: 1 for the samurai; his foes, of whom there may
+// be six in view, set it higher (foes.js). few(n) is n thinned to match.
+export const detail = { q: 1 };
+export const few = (n, least = 3) => (detail.q > 1 ? Math.max(least, Math.round(n / detail.q)) : n);
 // The section of a fold in heavy cloth: a rounded crest between broad troughs.
 export const ridge = (a) => Math.pow(0.5 + 0.5 * Math.cos(a), 1.7);
 // The same, no two folds alike.
@@ -127,6 +131,7 @@ export function bodyPoint(clay, th, y, off = 0) {
 // uv.x runs 0..1 across it, uv.y in metres along it.
 const ACROSS = [[-1, 0], [-0.97, 0.72], [-0.8, 1], [0, 1.1], [0.8, 1], [0.97, 0.72], [1, 0]];
 export function band(B, P, segs, w, h, m, weights, { taper = null, tint = null } = {}) {
+  segs = few(segs, 8);
   const pts = Array.from({ length: segs + 1 }, (_, k) => P(k / segs));
   const T = V3(0, 0, 0);
   const side = V3(0, 0, 0);
@@ -147,8 +152,8 @@ export function plate(B, P, nu, nv, h, m, weights, { bevel = 0.08, crown = 0, ti
     a.push([1 - bevel, 1], [1 - bevel * 0.35, 0.8], [1, 0]);
     return a;
   };
-  const us = ramp(nu);
-  const vs = ramp(nv);
+  const us = ramp(few(nu, 2));
+  const vs = ramp(few(nv, 2));
   const nn = [];
   const rings = vs.map(([v, hv]) => us.map(([u, hu]) => {
     const { p, n } = P(u, v);
@@ -160,9 +165,9 @@ export function plate(B, P, nu, nv, h, m, weights, { bevel = 0.08, crown = 0, ti
 
 export const cord = (B, pts, r, m, w, { segs = 6, twist = 0, cap = true } = {}) => {
   const curve = new THREE.CatmullRomCurve3(pts);
-  const n = Math.max(6, pts.length * 5);
+  const n = Math.max(detail.q > 1 ? 4 : 6, few(pts.length * 5));
   const P = curve.getPoints(n);
-  let rings = tubeRings(P, typeof r === 'function' ? r : () => r, segs);
+  let rings = tubeRings(P, typeof r === 'function' ? r : () => r, few(segs, 4));
   if (cap) rings = capRings(capRings(rings, true, 0.001), false, 0.001);
   // A laid cord: strands winding round it, dark between them.
   const c = V3(0, 0, 0);
@@ -174,7 +179,7 @@ export const cord = (B, pts, r, m, w, { segs = 6, twist = 0, cap = true } = {}) 
 };
 
 export const bead = (B, p, r, m, w, sy = 1) => {
-  const g = new THREE.SphereGeometry(r, 10, 8);
+  const g = new THREE.SphereGeometry(r, few(10), few(8));
   g.scale(1, sy, 1);
   B.add(g, m, w, { matrix: new THREE.Matrix4().makeTranslation(p.x, p.y, p.z) });
 };
@@ -237,7 +242,7 @@ export function torso(S) {
   const { B, M } = S;
   const c = new Clay();
   const m = M.robe;
-  const { q = 1, build: b = 1 } = S;
+  const { build: b = 1 } = S;
   c.ell(0, 1.0, 0, 0.15 * b, 0.12, 0.117 * b, { m, k: 0.08 });
   c.ell(0, 1.12, 0.004, 0.155 * b, 0.11, 0.122 * b, { m, k: 0.08 });
   c.ell(0, 1.27, 0.004, 0.172 * b, 0.17, 0.124 * b, { m, k: 0.09 });
@@ -282,7 +287,7 @@ export function torso(S) {
   const trim = toward(m, lin(S.o.trim));
   const under = toward(m, lin(S.o.collar));
   const shirt = toward(m, lin('#2a2523'));
-  c.skin(B, [-0.27, 0.955, -0.21], [0.27, 1.52, 0.21], 0.0104 * q, {
+  c.skin(B, [-0.27, 0.955, -0.21], [0.27, 1.52, 0.21], 0.0104 * detail.q, {
     weights: torsoWeights,
     ao: 0.05,
     uv: (x, y, z) => [Math.atan2(-x, z) * 0.15, y],
@@ -309,8 +314,8 @@ export function obi(S) {
   const { B, M, body } = S;
   const y0 = 0.955;
   const y1 = 1.086;
-  const cols = S.q > 1 ? 56 : 80;
-  const rows = S.q > 1 ? 12 : 17;
+  const cols = few(80);
+  const rows = few(17);
   const lap = (th, y) => (y - y0) / (y1 - y0) * 3 + 0.3 * Math.sin(th + 0.6) + 0.12 * Math.sin(th * 3 + 1);
   const rings = [];
   const shade = [];
@@ -336,9 +341,10 @@ export function obi(S) {
   // The cord over it.
   for (const dy of [0.0055, -0.0055]) {
     const pts = [];
-    for (let k = 0; k < 48; k++) pts.push(bodyPoint(body, (k / 48) * TAU, 1.024 + dy + 0.004 * Math.sin((k / 48) * TAU), 0.0195).p);
+    const n = few(48);
+    for (let k = 0; k < n; k++) pts.push(bodyPoint(body, (k / n) * TAU, 1.024 + dy + 0.004 * Math.sin((k / n) * TAU), 0.0195).p);
     pts.push(pts[0].clone());
-    B.grid(tubeRings(pts, 0.0048, 7), M.knot, 'hips', { tint: (p) => 0.7 + 0.45 * Math.abs(Math.sin((p.x * 1.2 + p.z + p.y * 2) * 330)) });
+    B.grid(tubeRings(pts, 0.0048, few(7, 5)), M.knot, 'hips', { tint: (p) => 0.7 + 0.45 * Math.abs(Math.sin((p.x * 1.2 + p.z + p.y * 2) * 330)) });
   }
   const K = bodyPoint(body, 1.36, 1.024, 0.027).p;
   bead(B, K, 0.0125, M.knot, 'hips', 0.8);
@@ -402,6 +408,7 @@ export function straps(S) {
 
 // A disc or ring turned round Z from (radius, z) pairs, its outline lobed.
 export function lobes(pts, segs, amp, n = 4) {
+  segs = few(segs);
   const g = new THREE.BufferGeometry();
   const pos = [];
   const idx = [];
@@ -472,13 +479,14 @@ export function scarf(S) {
     const b = noise3(cs * 2 + 1, sn * 2, y * 130 + r * 60);
     return 0.0095 * (Math.abs(a - 0.5) * 2 - 0.4) + 0.003 * (b - 0.5);
   };
-  c.skin(B, [-0.17, 1.375, -0.165], [0.17, 1.605, 0.15], 0.0084 * (S.q || 1), {
+  c.skin(B, [-0.17, 1.375, -0.165], [0.17, 1.605, 0.15], 0.0084 * detail.q, {
     weights: neckWeights,
     ao: 0.03,
     aoK: 0.8,
     uv: (x, y, z) => [Math.atan2(-x, z) * 0.1, y],
     paint: (x, y, z, n, { edge }) => (0.8 + 0.4 * edge) * (0.88 + 0.24 * noise3(x * 30, y * 30, z * 30)),
   });
+  if (S.noEnd) return;
   // The loose end, folded once along its length.
   const half = 0.043;
   const rows = 18;
@@ -612,7 +620,7 @@ export function sleeve(S, side) {
     return W([`clav${sd}`, cl], [`arm${sd}`, 1 - cl - f], [`fore${sd}`, f]);
   };
   const lo = side > 0 ? 0.085 : -0.29;
-  c.skin(B, [lo, 1.045, z - 0.1], [lo + 0.205, 1.49, z + 0.1], 0.0092 * (S.q || 1), {
+  c.skin(B, [lo, 1.045, z - 0.1], [lo + 0.205, 1.49, z + 0.1], 0.0092 * detail.q, {
     weights,
     ao: 0.045,
     uv: (x, y, zz) => [Math.atan2(zz - z, side * (x - X)) * 0.075, y],
@@ -645,9 +653,10 @@ export function armguard(S, side) {
   };
   // Quilted sleeve.
   const rings = [];
-  const cols = 36;
-  for (let j = 0; j <= 26; j++) {
-    const d = lerp(-0.03, 0.243, j / 26);
+  const cols = few(36);
+  const rows = few(26);
+  for (let j = 0; j <= rows; j++) {
+    const d = lerp(-0.03, 0.243, j / rows);
     const ring = [];
     for (let i = 0; i < cols; i++) {
       const a = (i / cols) * TAU;
@@ -728,7 +737,7 @@ export function hand(S, side) {
   c.cap([-o * 0.013, -0.041, 0.041], [-o * 0.0265, -0.062, 0.043], 0.012, 0.0108, { m: skin, k: 0.004 });
   c.cap([-o * 0.0265, -0.062, 0.043], [-o * 0.0245, -0.085, 0.036], 0.0108, 0.0088, { m: skin, k: 0.004 });
   const fore = T(`fore${sd}`).elements[13];
-  c.skin(B, [-0.05, -0.118, -0.05], [0.05, 0.03, 0.066], 0.0047 * Math.sqrt(S.q || 1), {
+  c.skin(B, [-0.05, -0.118, -0.05], [0.05, 0.03, 0.066], 0.0047 * Math.sqrt(detail.q), {
     matrix: T(`hand${sd}`),
     weights: (p) => {
       const k = smoothstep(fore - DIM.FOREARM + 0.03, fore - DIM.FOREARM - 0.01, p.y);
@@ -759,7 +768,7 @@ export function hakama(S) {
     [0.17, 0.332, 0.248, 0.265, 2.05],
   ]);
   const hem = S.hem ?? 0.175;
-  const rows = S.q > 1 ? 16 : 26;
+  const rows = few(26);
   // The mesh follows the pleats, so every pressed edge runs down one column: each
   // column knows its bearing, its place within its pleat (0 = the pressed edge) and
   // which pleat that is, counted from the middle, front and back.
@@ -855,10 +864,12 @@ export function leg(S, side) {
   };
   const rings = [];
   const shade = [];
-  for (let j = 0; j <= 32; j++) {
+  const rows = few(32);
+  const cols = few(22);
+  for (let j = 0; j <= rows; j++) {
     const ring = [];
-    for (let i = 0; i < 22; i++) {
-      const [p, f] = P((i / 22) * TAU, lerp(0.045, 0.425, j / 32));
+    for (let i = 0; i < cols; i++) {
+      const [p, f] = P((i / cols) * TAU, lerp(0.045, 0.425, j / rows));
       ring.push(p);
       shade.push(lerp(0.45, 1.08, smoothstep(0, 0.25, f)));
     }
@@ -866,7 +877,7 @@ export function leg(S, side) {
   }
   const base = B.count;
   B.grid(rings, M.gaiter, bone, { outward: (p) => V3(p.x - shin.x, 0, p.z - shin.z) });
-  for (let j = 0; j <= 32; j++) for (let i = 0; i <= 22; i++) for (let k = 0; k < 3; k++) B.col[(base + j * 23 + i) * 3 + k] *= shade[j * 22 + (i % 22)];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) for (let k = 0; k < 3; k++) B.col[(base + j * (cols + 1) + i) * 3 + k] *= shade[j * cols + (i % cols)];
   for (const d of [0.352]) {
     const pts = Array.from({ length: 25 }, (_, k) => P((k / 24) * TAU, d, 0.0065)[0]);
     B.grid(tubeRings(pts, 0.0032, 6), M.cord, bone, { tint: (p) => 0.7 + 0.5 * Math.abs(Math.sin((p.x + p.z * 1.3) * 420)) });
@@ -885,7 +896,7 @@ export function leg(S, side) {
   c.cap([i * 0.02, -0.054, 0.1], [i * 0.0215, -0.057, 0.148], 0.0165, 0.0135, { m, k: 0.008 });
   for (let k = 0; k < 4; k++) c.cap([-i * (0.0 + k * 0.0115), -0.055, 0.1], [-i * (-0.001 + k * 0.0125), -0.0585, 0.142 - k * 0.0085], 0.0135 - k * 0.0006, 0.0112 - k * 0.0007, { m, k: 0.012 });
   c.fn((x, y, z) => Math.max(Math.abs(x - i * 0.0085) - 0.0016, 0.108 - z), i * 0.0085, -0.055, 0.135, 0.05, { sub: true, k: 0.004 });
-  c.skin(B, [-0.065, -0.085, -0.075], [0.065, 0.04, 0.17], 0.0066, {
+  c.skin(B, [-0.065, -0.085, -0.075], [0.065, 0.04, 0.17], 0.0066 * detail.q, {
     matrix: F, weights: fb, ao: 0.022,
     uv: (x, y, z) => [x, y + z],
     paint: (x, y, z, n, { edge }) => (0.85 + 0.3 * edge) * (0.75 + 0.35 * smoothstep(-0.075, -0.03, y)),
@@ -894,12 +905,14 @@ export function leg(S, side) {
   const half = profile([[-0.078, 0.006], [-0.066, 0.026], [-0.04, 0.036], [0.0, 0.036], [0.05, 0.043], [0.095, 0.047], [0.13, 0.04], [0.152, 0.024], [0.16, 0.006]]);
   const f0 = at(fb);
   const sole = [];
-  for (let j = 0; j <= 34; j++) {
-    const z = lerp(-0.078, 0.16, j / 34);
+  const along = few(34);
+  const round = few(20, 12);
+  for (let j = 0; j <= along; j++) {
+    const z = lerp(-0.078, 0.16, j / along);
     const w = half(z)[0];
     const ring = [];
-    for (let k = 0; k < 20; k++) {
-      const a = (k / 20) * TAU;
+    for (let k = 0; k < round; k++) {
+      const a = (k / round) * TAU;
       const cx = Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.4);
       const cy = Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.55);
       ring.push(V3(f0.x + cx * w - i * 0.003 * smoothstep(0, 0.1, z), f0.y - 0.0675 + cy * 0.0075, f0.z + z));
@@ -907,15 +920,16 @@ export function leg(S, side) {
     sole.push(ring);
   }
   const plait = (p) => 0.62 + 0.55 * Math.abs(Math.sin((p.z - f0.z) * 380 + Math.abs(p.x - f0.x) * 260));
-  B.grid(sole, M.straw, fb, { outward: (p, j) => V3(p.x - f0.x, (p.y - f0.y + 0.0675) * 4, j < 2 ? -0.05 : j > 32 ? 0.05 : 0), tint: plait });
+  B.grid(sole, M.straw, fb, { outward: (p, j) => V3(p.x - f0.x, (p.y - f0.y + 0.0675) * 4, j < 2 ? -0.05 : j > along - 2 ? 0.05 : 0), tint: plait });
   const rim = [];
-  for (let k = 0; k <= 60; k++) {
-    const a = (k / 60) * TAU;
+  const turn = few(60);
+  for (let k = 0; k <= turn; k++) {
+    const a = (k / turn) * TAU;
     const z = 0.041 - 0.119 * Math.cos(a);
     const s = Math.sin(a);
     rim.push(V3(f0.x + Math.sign(s) * half(z)[0] * Math.min(1, Math.abs(s) * 6) - i * 0.003 * smoothstep(0, 0.1, z), f0.y - 0.0635, f0.z + z));
   }
-  B.grid(tubeRings(rim, 0.0062, 7), M.straw, fb, { tint: (p) => 0.6 + 0.6 * Math.abs(Math.sin((p.z + p.x * 1.6) * 330)) });
+  B.grid(tubeRings(rim, 0.0062, few(7, 5)), M.straw, fb, { tint: (p) => 0.6 + 0.6 * Math.abs(Math.sin((p.z + p.x * 1.6) * 330)) });
   // Cords: from between the toes over the instep, through the side loops, round the ankle.
   const at2 = (x, y, z) => V3(f0.x + x, f0.y + y, f0.z + z);
   for (const s of [1, -1]) {
@@ -1016,7 +1030,7 @@ function kasa(S) {
 // A faceted section, so the ridge line and the flat catch the sun separately,
 // sweeping up into the point.
 export function bladeGeometry(len, width, sori) {
-  const segs = 40;
+  const segs = few(40);
   const sec = [];
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
@@ -1048,6 +1062,8 @@ export function bladeGeometry(len, width, sori) {
 
 // A bar of oval section along Z: half-widths rx, ry as functions of t.
 export function bar(z0, z1, n, rx, ry, cy = () => 0, segs = 18) {
+  segs = few(segs);
+  n = few(n);
   const rings = [];
   for (let j = 0; j <= n; j++) {
     const t = j / n;

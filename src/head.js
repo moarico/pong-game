@@ -17,7 +17,8 @@ export const FACE_C = V3(0, 0.105, 0.015);
 // Eyes, face coordinates; the shader's lashes follow the same almond.
 const EYE = { x: 0.0315, y: 0.0, z: 0.0735, r: 0.0122 };
 
-function faceClay(M) {
+// stern 0..1: heavy, lowered lids and a brow pulled down to the nose.
+function faceClay(M, stern = 0) {
   const c = new Clay({ mirror: true });
   const m = M.skin;
   c.ell(0, 0.034, -0.012, 0.0745, 0.086, 0.1, { m, k: 0.03 }); // cranium
@@ -33,6 +34,7 @@ function faceClay(M) {
   c.cap([0.0115, 0.0165, 0.088], [0.048, 0.0205, 0.0665], 0.0082, 0.0072, { m, k: 0.012 }); // brow
   c.ell(0.031, 0.0, 0.0925, 0.0185, 0.0108, 0.0115, { sub: true, k: 0.012 }); // socket
   c.ell(EYE.x, EYE.y, EYE.z, 0.0138, 0.0135, 0.0136, { m, k: 0.0035 }); // lids over the eye
+  if (stern) c.cap([0.0125, 0.0092, 0.0925], [0.048, 0.0142, 0.0725], 0.0052, 0.0046, { m, k: 0.007 }); // hooded
   c.cap([0, 0.012, 0.0855], [0, -0.034, 0.0955], 0.0075, 0.0105, { m, k: 0.014 }); // nose: its root, bridge, tip and wings
   c.cap([0, 0.01, 0.0893], [0, -0.0365, 0.106], 0.0046, 0.0056, { m, k: 0.012 });
   c.ell(0, -0.0415, 0.105, 0.0068, 0.0066, 0.0078, { m, k: 0.01 });
@@ -49,8 +51,8 @@ function faceClay(M) {
   c.fn((x, y, z) => {
     const t = (x - EYE.x) / 0.0148;
     const w = Math.max(1 - t * t, 0);
-    const up = 0.0034 * Math.pow(w, 0.7) + 0.001 * t;
-    const lo = -0.0029 * Math.pow(w, 0.85) + 0.0008 * t;
+    const up = 0.0034 * (1 - 0.5 * stern) * Math.pow(w, 0.7) + (0.001 + 0.0006 * stern) * t;
+    const lo = -0.0029 * (1 - 0.2 * stern) * Math.pow(w, 0.85) + 0.0008 * t;
     const e = y - EYE.y;
     return Math.max(Math.max(e - up, lo - e) * 0.85, (Math.abs(t) - 1) * 0.0148, EYE.z + 0.002 - z);
   }, EYE.x, EYE.y, 0.088, 0.02, { sub: true, k: 0.0012 });
@@ -68,15 +70,15 @@ function faceClay(M) {
 }
 
 // S.head (all optional): hair 0..1 how thick, ears, cords (of a hat), top: how high the
-// skin is modelled, before a helmet covers it.
+// skin is modelled, before a helmet covers it; stern 0..1 how he glares.
 export function sculptHead(S) {
   const { B, M, bind, T } = S;
-  const { hair: thick = 1, ears = true, cords = true, top = 0.064, low = -0.17 } = S.head || {};
-  const q = S.q || 1;
+  const { hair: thick = 1, ears = true, cords = true, top = 0.064, low = -0.17, stern = 0 } = S.head || {};
+  const q = S.coarse || 1;
   const head = bind.head;
   const O = head.clone().add(FACE_C);
   const place = new THREE.Matrix4().makeTranslation(O.x, O.y, O.z);
-  const face = faceClay(M);
+  const face = faceClay(M, stern);
   S.face = face;
   const weights = (p) => {
     const a = smoothstep(1.46, 1.51, p.y);
@@ -99,7 +101,8 @@ export function sculptHead(S) {
       const eye = g(EYE.x, 0.001, 0.021, 0.0125) * front;
       const lip = Math.exp(-((ax / 0.0185) ** 4)) * smoothstep(-0.0855, -0.0825, y) * smoothstep(-0.0605, -0.0645, y) * smoothstep(0.076, 0.082, z);
       const jaw = smoothstep(-0.05, -0.085, y) * (1 - lip) + 0.7 * g(0, -0.0585, 0.022, 0.005) * front;
-      const mott = 0.93 + 0.14 * noise3(x * 70 + 4, y * 70, z * 70);
+      // Grime and lack of sleep in the sockets of a man who lives rough.
+      const mott = (0.93 + 0.14 * noise3(x * 70 + 4, y * 70, z * 70)) * (1 - 0.5 * stern * g(EYE.x, 0.002, 0.026, 0.016) * front);
       // Folds in skin glow red rather than turning grey.
       const deep = 1 - ao;
       return [
@@ -112,7 +115,7 @@ export function sculptHead(S) {
 
   // Eyes: looking straight ahead, a touch inward; uv = position on the ball in radii.
   for (const s of [1, -1]) {
-    const g = new THREE.SphereGeometry(EYE.r, 20, 14);
+    const g = new THREE.SphereGeometry(EYE.r, q > 1 ? 12 : 20, q > 1 ? 8 : 14);
     B.add(g, M.eye, 'head', { matrix: new THREE.Matrix4().makeTranslation(O.x + s * EYE.x, O.y + EYE.y, O.z + EYE.z), uvFn: (p) => (p.z > 0 ? [(p.x / EYE.r) * s, p.y / EYE.r] : [2, 2]) });
   }
   // Ears: a cupped shell with a rolled rim, mostly under the hair.
@@ -156,8 +159,9 @@ function hair(S, face, O, thick) {
   const cap = [];
   for (let j = 0; j <= 12; j++) {
     const ring = [];
-    for (let i = 0; i < 48; i++) {
-      const th = (i / 48) * Math.PI * 2;
+    const around = thick < 1 ? 26 : 48;
+    for (let i = 0; i < around; i++) {
+      const th = (i / around) * Math.PI * 2;
       const front = Math.max(0, Math.sin(th));
       const back = Math.max(0, -Math.sin(th));
       const low = lerp(-0.012, 0.047, front * front) - 0.075 * Math.pow(back, 1.3);

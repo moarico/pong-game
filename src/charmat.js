@@ -91,6 +91,7 @@ ${lightingGLSL}
 uniform mat4 uShadowMatrix;
 uniform float uInMirror;
 uniform vec3 uHero;
+uniform vec3 uFill;
 uniform vec4 uWade; // caustic light: colour, and the height of the water it dances over
 uniform float uGroundY;
 uniform vec4 uHat;
@@ -286,12 +287,16 @@ void main() {
     // Lacquered lames laced with dark silk.
     mapLayer = SURF_METAL; mapScale = 3.5; mapK = 0.5;
     float f = fract(vUv.y * 22.0);
-    float lace = step(0.86, fract(vUv.x * 14.0)) * step(0.2, f) * (1.0 - step(0.8, f));
+    // Close-set laces, each a pair of flat braids.
+    vec2 lx = vec2(fract(vUv.x * 26.0), fwidth(vUv.x * 26.0) + 0.02);
+    float lace = smoothstep(0.58, 0.58 + lx.y, lx.x) * (1.0 - smoothstep(0.96 - lx.y, 0.96, lx.x)) * smoothstep(0.1, 0.16, f) * (1.0 - smoothstep(0.78, 0.84, f));
+    lace *= 0.82 + 0.18 * smoothstep(0.03, 0.06, abs(lx.x - 0.77));
     float groove = smoothstep(0.86, 0.96, f);
-    alb = mix(alb, vec3(0.1, 0.07, 0.06), lace);
+    float braid = 0.6 + 0.4 * abs(sin(vUv.y * 900.0 + lx.x * 9.0));
+    alb = mix(alb, (vec3(0.03, 0.02, 0.018) + alb * alb * 1.4) * braid, lace);
     rough = mix(rough, 0.9, lace);
     alb *= 1.0 - 0.55 * groove;
-    N = bumpNormal(N, f * 0.002);
+    N = bumpNormal(N, f * 0.002 + lace * 0.0006);
   } else if (pat == 8) {
     // Skin (hands too, their coordinates far from these features). Lashes along the
     // upper lid, brows hair by hair, a shadow of stubble, pores.
@@ -553,7 +558,9 @@ void main() {
 
   // Against the sun a molten edge of light wraps the silhouette (softer in the halls,
   // whose lights seldom stand right behind a foe).
-  float fres = pow(1.0 - NdV, 3.2);
+  // Widened to what the pixel covers, or a fold one pixel wide breaks into sparks.
+  float NdVw = min(NdV + 0.6 * fwidth(NdV), 1.0);
+  float fres = pow(1.0 - NdVw, 3.2);
   float back = pow(sat(dot(-V, L)), 1.6);
   float rim = fres * (0.18 + 2.5 * back) * sat(NdL + 0.7) * rimAmt * edgeAA * mix(1.0, 0.5, uArena);
 
@@ -582,7 +589,8 @@ void main() {
   vec3 col = alb * (1.0 - metal) * (diff * sun + amb);
   col += specCol * spec * sun * so;
   col += specCol * env * mix(0.25, 1.0, metal);
-  col += uSunColor * rim * hallVis * mix(0.75, 1.0, self) * mix(vec3(1.0), alb * 1.5 + 0.25, 0.35);
+  vec3 edge = uSunColor * rim * hallVis * mix(0.75, 1.0, self) * mix(vec3(1.0), alb * 1.5 + 0.25, 0.35);
+  col += edge / (1.0 + 0.45 * max(edge.r, max(edge.g, edge.b)));
   // Thin cloth, straw and ears glow where the sun shines through them.
   if (trans > 0.0) {
     float thru = pow(sat(dot(-V, L)), 2.5) * (0.35 + 0.65 * sat(-NdL + 0.3));
@@ -599,11 +607,6 @@ void main() {
     vec3 hall = hallLight(vWorld + Ng * 0.2, N);
     col += alb * (1.0 - metal) * hall * mix(1.0, cav, 0.7);
     col += specCol * hallLight(vWorld + Ng * 0.2, R) * mix(F0, 1.0, fr5) * (1.0 - rough) * mix(0.3, 1.0, metal) * so;
-    // A soft light from over the camera's shoulder, as on any film set: however dark the
-    // corner, you can tell cloth from leather and see his face.
-    float face = sat(dot(N, normalize(V + vec3(0.0, 0.8, 0.0))) * 0.62 + 0.38);
-    col += (alb * (1.0 - metal * 0.6) * scat.r * 0.3 + alb) * uHero * face * face * mix(1.0, cav, 0.6);
-    col += specCol * uHero * pow(sat(dot(N, normalize(V * 2.0 + vec3(0.0, 0.8, 0.0)))), 12.0) * (1.0 - rough) * (1.0 - rough) * mix(0.25, 1.4, metal);
     // Fresnel: seen edge-on, everything turns to a mirror of the light around it, so
     // crystals, coals and windows draw his outline in their own colours.
     col += hallLight(vWorld + Ng * 0.7, Ng) * pow(1.0 - NdV, 3.0) * edgeAA * (0.3 + 0.5 * rimAmt) * (0.55 + alb);
@@ -618,6 +621,13 @@ void main() {
       }
     }
   }
+  // A soft light from over the camera's shoulder, as on any film set: however dark the
+  // corner or low the sun behind him, you can tell cloth from leather and see his face.
+  // Outdoors it is for whoever stands near; far off, figures stay cut out of the sunset.
+  vec3 fill = uArena > 0.5 ? uHero : uFill * mix(1.0, 0.25, smoothstep(5.0, 17.0, length(cameraPosition - vWorld)));
+  float face = sat(dot(N, normalize(V + vec3(0.0, 0.8, 0.0))) * 0.62 + 0.38);
+  col += (alb * (1.0 - metal * 0.6) * scat.r * 0.3 + alb) * fill * face * face * mix(1.0, cav, 0.6);
+  col += specCol * fill * pow(sat(dot(N, normalize(V * 2.0 + vec3(0.0, 0.8, 0.0)))), 12.0) * (1.0 - rough) * (1.0 - rough) * mix(0.25, 1.4, metal);
   col += alb * uFlashLight * vec3(0.55, 0.65, 1.0) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.5));
   col += sheen * (vec3(0.03, 0.05, 0.06) * uAmbSky * 6.0) * pow(1.0 - NdV, 2.0) * edgeAA;
   col += (uSunColor * 0.035 * sunVis + uAmbSky * 0.02) * strandSpec;
@@ -643,6 +653,7 @@ export function makeCharacterMaterial(shared) {
       uGroundY: { value: 0 },
       uHat: { value: new THREE.Vector4(0, -1000, 0, 0) },
       uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
+      uFill: { value: new THREE.Vector3(0.1, 0.085, 0.07) }, // the same light out on the hill
       uGlow: { value: new THREE.Vector4(1, 1, 1, 1) },
     },
     vertexShader: vert,
