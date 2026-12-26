@@ -92,7 +92,7 @@ export class Rider extends Boss {
     const dark = mat('#34383c', { pat: PAT.armor, rough: 0.5, metal: 0.85, rim: 0.8 });
     const trim = mat('#8f7a4c', { pat: PAT.armor, rough: 0.38, metal: 1 });
     const leather = mat('#3a2719', { pat: PAT.leather, rough: 0.6, bump: 6 });
-    const cloth = mat('#4d5a5e', { pat: PAT.cloak, rough: 0.95, bump: 1, rim: 0.7 });
+    const cloth = mat('#5c5b55', { pat: PAT.cloak, rough: 0.95, bump: 1, rim: 0.7 });
     const hood = mat('#5b6870', { pat: PAT.brocade, rough: 0.95, bump: 1.4, rim: 0.8 });
     const eyes = mat('#ff8a2a', { pat: PAT.glow, rim: 4 });
     const wood = mat('#4a3524', { pat: PAT.leather, rough: 0.7, bump: 4 });
@@ -447,14 +447,14 @@ export class Rider extends Boss {
     }
     // The cloak: cloth over the shoulders, streaming back over the horse.
     const cols = 11;
-    const rows = 13;
+    const rows = 16;
     const rest = (c, r) => {
       const u = (c / (cols - 1)) * 2 - 1;
       const v = r / (rows - 1);
-      return new THREE.Vector3(u * (0.36 + v * 0.55), 0.68 - v * 1.6, -0.17 - v * 0.6 - Math.cos(u * 1.4) * 0.07);
+      return new THREE.Vector3(u * (0.36 + v * 0.75), 0.68 - v * 2.1, -0.17 - v * 1.0 - Math.cos(u * 1.4) * 0.07);
     };
-    const surface = mat('#66747d', { pat: PAT.cloak, rough: 0.95, trans: 0.12, bump: 1.6, rim: 0.7 });
-    this.cape = new Cloth(this.material, cols, rows, rest, surface, [1.8, 2.0]);
+    const surface = mat('#565b5f', { pat: PAT.cloak, rough: 0.95, trans: 0.12, bump: 1.6, rim: 0.7 });
+    this.cape = new Cloth(this.material, cols, rows, rest, surface, [2.2, 2.4]);
     this.cape.drag = 3.2;
     this.capeColliders = {
       spheres: [[new THREE.Vector3(), 0.5], [new THREE.Vector3(), 0.3]],
@@ -585,7 +585,19 @@ export class Rider extends Boss {
     C.capsules[0][0].set(0, 1.6, -0.9).applyMatrix4(H.matrixWorld);
     C.capsules[0][1].set(0, 1.6, 0.8).applyMatrix4(H.matrixWorld);
     const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    if (this.cape.mesh.visible) this.cape.update(dt, this.torso.matrixWorld, this.g.wind, C, back);
+    // The cloak feels the storm, but mostly his own passage: it billows out behind.
+    const W = this.g.wind;
+    const flow = 3.4 + sp * 0.75;
+    this.draft = this.draft || { velocityAt: (x, y, z, out) => {
+      W.velocityAt(x, y, z, out);
+      out.x = out.x * 0.45 + this.draftDir.x * this.draftSpeed;
+      out.z = out.z * 0.45 + this.draftDir.z * this.draftSpeed;
+      out.y += 1.2 + this.draftSpeed * 0.16;
+      return out;
+    } };
+    this.draftDir = back;
+    this.draftSpeed = flow;
+    if (this.cape.mesh.visible) this.cape.update(dt, this.torso.matrixWorld, this.draft, C, back);
   }
 
   hoofFx(L) {
@@ -628,8 +640,8 @@ export class Rider extends Boss {
     const fc = [lerp(4, 1.4, blue), lerp(1.6, 2.2, blue), lerp(0.35, 4.5, blue), 1];
     const fc1 = [lerp(1.4, 0.3, blue), lerp(0.25, 0.6, blue), lerp(0.04, 1.8, blue), 0];
     if (this.lanceFire > 0.05 && glow > 0.1) {
-      for (let k = 0; k < 3; k++) {
-        const t = 0.72 + Math.random() * 0.3;
+      for (let k = 0; k < 5; k++) {
+        const t = 0.68 + Math.random() * 0.34;
         const p = _v.lerpVectors(this.lanceBase, this.lanceTip, t);
         fx.add.emit(p.x, p.y, p.z, { vel: [(Math.random() - 0.5) * 0.4, 1.4, (Math.random() - 0.5) * 0.4], life: 0.45, size: [0.35 * this.lanceFire, 0.1], color: fc, color1: fc1, drag: 1.2, kind: PK.flame });
       }

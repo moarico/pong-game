@@ -42,7 +42,7 @@ void main() {
   float fres = pow(1.0 - max(V.y, 0.0), 4.0);
   vec3 deep = vec3(0.006, 0.035, 0.09);
   vec3 glow = vec3(0.05, 0.3, 0.55);
-  vec3 col = deep + glow * (0.12 * n + 0.55 * veins) + uEnvSky * fres * 0.6;
+  vec3 col = deep + glow * (0.06 * n + 0.2 * veins) + uEnvSky * fres * 0.22;
   col = applyFog(col, vWorld);
   gl_FragColor = vec4(col, 0.92);
 }
@@ -392,6 +392,7 @@ export class CavesStage extends Stage {
       const z = Math.cos(a) * r;
       if (Math.hypot(x - PILLAR.x, z - PILLAR.z) < PILLAR_R + 0.3) continue;
       const s = 0.12 + rnd() * rnd() * 0.7;
+      if (s > 0.34 && r < FLOOR_R + 0.4) this.solids.push([x, z, s * 1.05]);
       B.rock(s, rnd() < 0.5 ? rock : rockDark, place(x, s * 0.35, z, rnd() * 3, rnd() * 3, rnd() * 3, 1 + rnd() * 0.6, 0.6 + rnd() * 0.4, 1 + rnd() * 0.5), k * 0.731, s > 0.35 ? 2 : 1);
     }
     for (let k = 0; k < 45; k++) {

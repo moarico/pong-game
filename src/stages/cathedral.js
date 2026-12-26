@@ -115,7 +115,13 @@ void main() {
         + hallLight(vWorld - vec3(0.0, 0.3, 0.0), vec3(0.0, 1.0, 0.0)) * 2.5;
   // Whatever is lit along the reflected ray shows in the water, softly.
   refl += hallLight(vWorld + R * 3.0, -R) * 0.35;
-  vec3 col = mix(body, refl, F) + refl * 0.03;
+  // Seen from above it is black glass over drowned stone, creased by every ripple:
+  // slopes that tip toward the lancets catch a cold glint, the others fall dark.
+  float tilt = dot(N.xz, normalize(vec2(-0.6, 0.8)));
+  body *= 0.42 + 3.2 * sat(tilt * 2.2) + 0.25 * vnoise(p * 1.4 + uTime * 0.1);
+  vec3 Hw = normalize(uSunDir + V);
+  float glint = pow(max(dot(N, Hw), 0.0), 220.0) * fade;
+  vec3 col = mix(body, refl, F) + refl * 0.03 + uSunColor * glint * 0.8;
   // Scum and floating petals of algae in the still corners.
   float scum = smoothstep(0.62, 0.8, vnoise(p * 0.45) * 0.6 + vnoise(p * 1.7) * 0.4) * 0.35;
   col = mix(col, vec3(0.05, 0.07, 0.04) * (uAmbSky * 3.0 + 0.2), scum * (1.0 - F));
@@ -147,7 +153,7 @@ export class CathedralStage extends Stage {
       fogSun: [0.26, 0.6, 0.55],
       fogDensity: 0.0125,
       fogFalloff: 0.03,
-      mist: [0.085, 1.1],
+      mist: [0.045, 1.1],
       envSky: [0.12, 0.3, 0.3],
       envGround: [0.02, 0.05, 0.05],
       rays: 0.55,
@@ -765,7 +771,7 @@ export class CathedralStage extends Stage {
     }
     const warm = [2.4, 1.15, 0.4];
     for (const c of this.candleLights) add(c.x, c.y, c.z, warm, 0.75, 7);
-    for (const v of this.votives) add(v.x, v.y, v.z, warm, 1.1, 5.2);
+    for (const v of this.votives) add(v.x, v.y, v.z, warm, 0.7, 3.8);
     const ch = this.chandelier.position;
     add(ch.x, ch.y, ch.z, warm, 0.9, 9);
     add(0, -4, -17, [0.1, 0.55, 0.42], 1.6, 13);

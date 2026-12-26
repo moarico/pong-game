@@ -608,7 +608,7 @@ export class Bolts {
     const main = [a.clone(), b.clone()];
     let pts = main;
     let disp = a.distanceTo(b) * 0.18;
-    for (let lvl = 0; lvl < 6; lvl++) {
+    for (let lvl = 0; lvl < 8; lvl++) {
       const next = [pts[0]];
       for (let i = 0; i < pts.length - 1; i++) {
         const m = pts[i].clone().lerp(pts[i + 1], 0.5);
@@ -618,7 +618,7 @@ export class Bolts {
         next.push(m, pts[i + 1]);
       }
       pts = next;
-      disp *= 0.55;
+      disp *= lvl < 3 ? 0.55 : 0.66;
     }
     paths.push({ pts, w: width });
     // A few branches off the upper two thirds.

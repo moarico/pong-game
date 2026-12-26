@@ -28,7 +28,8 @@ export class ForgeStage extends Stage {
     this.spawn = { x: 0, z: 11.5, yaw: Math.PI };
     this.camDist = 2.4;
     this.pitchBias = -0.12;
-    this.camClose = 3.2;
+    this.camClose = 5.0;
+    this.fovClose = 9;
     this.tiltClose = 0.1;
     this.lighting = {
       sunDir: [-0.5, 0.66, 0.56],
@@ -44,7 +45,7 @@ export class ForgeStage extends Stage {
       mist: [0.0, 1],
       envSky: [0.4, 0.42, 0.48],
       envGround: [0.55, 0.24, 0.08],
-      rays: 0.16,
+      rays: 0.07,
       flare: 0.1,
       bloom: 0.1,
       key: 0.17,

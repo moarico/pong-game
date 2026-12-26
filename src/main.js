@@ -364,14 +364,25 @@ function resume() {
   canvas.focus({ preventScroll: true });
 }
 
-// Fade to black, do something, fade back in.
+// Fade to black, do something (which may take a while), fade back in.
 function fade(then) {
   fadeEl.classList.add('on');
-  setTimeout(() => {
-    then();
-    setTimeout(() => fadeEl.classList.remove('on'), 120);
+  setTimeout(async () => {
+    await then();
+    setTimeout(() => fadeEl.classList.remove('on', 'busy'), 160);
   }, 520);
 }
+
+// Give the browser a chance to put what we just changed on the screen.
+const painted = () => new Promise((r) => {
+  const t = setTimeout(r, 120);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    clearTimeout(t);
+    r();
+  }));
+});
+// While a hall is being built nothing is drawn: drawing it half ready would stall.
+let building = false;
 
 // Into a boss arena: the hall, the samurai at its door, the boss in its lair, and an intro.
 function startStage(id) {
@@ -384,13 +395,30 @@ function startStage(id) {
   state = 'loading';
   // The boss bar and the hall's title own the top of the screen here.
   hint.classList.add('gone');
-  fade(() => {
+  fade(async () => {
     director.reset(true);
     combat.revive();
     combat.fall = null;
     hud.setFallen(false);
-    const st = stages.enter(id);
-    warmStage(st);
+    // Halls are built the first time they are entered, behind the curtain.
+    building = true;
+    fadeEl.querySelector('span').textContent = `Entering ${stages.stages[id].title}`;
+    fadeEl.classList.add('busy');
+    await painted();
+    let st;
+    try {
+      st = stages.enter(id);
+      await warmStage(st);
+    } catch (err) {
+      console.error('hall', id, err);
+      building = false;
+      if (stages.current) stages.exit();
+      state = 'title';
+      menu.open('title');
+      return;
+    }
+    building = false;
+    last = performance.now();
     drs.sceneChanged();
     gpuClock.clear();
     state = 'intro';
@@ -457,6 +485,9 @@ function quitToTitle() {
     hud.hideCard();
     hud.show('', '', 0.01);
     rig.focus = null;
+    rig.headPoint = null;
+    rig.tilt = 0;
+    rig.extraFov = 0;
     rig.extraDist = 0;
     rig.pitchBias = 0;
     rig.ready = false;
@@ -611,7 +642,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000;
   last = now;
-  if (!(dt > 0) || window.samurai.paused) return;
+  if (!(dt > 0) || window.samurai.paused || building) return;
   tick(Math.min(dt, 0.1), true);
 }
 
@@ -699,10 +730,12 @@ function tick(realDt, live, draw = true) {
     const boss = arena.boss;
     rig.focus = boss.alive || boss.state === 'dying' ? boss.focus : null;
     rig.focusW = 1;
+    rig.headPoint = boss.lookPoint;
     // Tall foes close by: the camera stands back and looks up to keep them in frame.
     const bd = Math.hypot(boss.focus.x - player.pos.x, boss.focus.z - player.pos.z);
     const near = THREE.MathUtils.smoothstep(10, 3, bd);
     rig.extraDist = (arena.camDist ?? 1.2) + (arena.camClose ?? 0) * near;
+    rig.extraFov = (arena.fovClose ?? 0) * near;
     rig.pitchBias = (arena.pitchBias ?? -0.08) - (arena.tiltClose ?? 0) * near;
   }
   if (state === 'intro') {
@@ -817,7 +850,7 @@ function tick(realDt, live, draw = true) {
   // Keep the samurai's chest in focus; in a fight, soften the blur so foes stay readable.
   center.y += 0.35;
   post.focus = camera.position.distanceTo(center);
-  post.dof = quality.dof * (1 - 0.55 * rig.combat) * (state === 'play' ? 1 : 0.4) * (arena ? 0.35 : 1);
+  post.dof = quality.dof * (1 - 0.55 * rig.combat) * (state === 'play' ? 1 : 0.4) * (arena ? 0 : 1);
   if (draw) post.render(scene, camera, dt, stages.lightDir);
   if (live && draw) gpuClock.mark();
 
@@ -846,7 +879,9 @@ function showHint() {
 
 // Compile every shader a hall can show, hidden things included (a boss's wave, its
 // spikes, effects that have not happened yet), so none compiles mid-fight.
-function warmStage(st) {
+async function warmStage(st) {
+  if (st.warm) return;
+  st.warm = true;
   const hidden = [];
   const reveal = (o) => {
     if (!o.visible) {
@@ -857,71 +892,19 @@ function warmStage(st) {
   st.group.traverse(reveal);
   stages.fxGroup.traverse(reveal);
   for (const o of [trailP.mesh, sparks.mesh, blood.points, glints.points, puffs.points]) reveal(o);
-  const t0 = performance.now();
   const prev = renderer.getRenderTarget();
+  let ready = null;
   try {
     // Into the scene target, as in play (see start()).
     renderer.setRenderTarget(post.targets.scene);
-    renderer.compile(scene, camera);
+    ready = renderer.compileAsync(scene, camera);
   } catch (err) {
     console.warn('warm', st.id, err);
   }
   renderer.setRenderTarget(prev);
   for (const o of hidden) o.visible = false;
-  st.warmMs = performance.now() - t0;
-}
-
-// Live renders of each hall for the stage select, taken behind the loading veil.
-async function renderPreviews() {
-  const src = renderer.domElement;
-  // Render at a fixed landscape size whatever the screen, then put everything back.
-  const pw = 960;
-  const ph = 540;
-  renderer.setPixelRatio(1);
-  renderer.setSize(pw, ph, false);
-  post.setSize(pw, ph, 0, quality.bloomLevels);
-  camera.aspect = pw / ph;
-  rig.aspect = camera.aspect;
-  camera.updateProjectionMatrix();
-  const shoot = (cv) => {
-    const ctx = cv.getContext('2d');
-    const aw = cv.width / cv.height;
-    let sw = src.width;
-    let sh = sw / aw;
-    if (sh > src.height) {
-      sh = src.height;
-      sw = sh * aw;
-    }
-    ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) * 0.45, sw, sh, 0, 0, cv.width, cv.height);
-    cv.classList.add('ready');
-  };
-  for (const card of document.querySelectorAll('.stage-card')) {
-    const id = card.dataset.stage;
-    const cv = card.querySelector('canvas');
-    try {
-      if (id !== 'hilltop') {
-        const st = stages.enter(id);
-        if (!st) continue;
-        warmStage(st);
-        st.boss.previewPose?.();
-        const pv = st.preview;
-        debugCam = { pos: new THREE.Vector3(...pv.pos), target: new THREE.Vector3(...pv.look), fov: pv.fov };
-      }
-      post.init = true;
-      for (let i = 0; i < 40; i++) tick(1 / 30, false, false);
-      tick(1 / 30, false, true);
-      tick(1 / 30, false, true);
-      shoot(cv);
-      await new Promise((r) => setTimeout(r, 0));
-    } catch (err) {
-      console.warn('preview', id, err);
-    }
-  }
-  debugCam = null;
-  if (stages.current) stages.exit();
-  appliedKey = '';
-  applyQuality();
-  post.init = true;
+  // Never wait for ever on a driver that does not say when it is done.
+  await Promise.race([ready, new Promise((r) => setTimeout(r, 8000))]).catch(() => {});
 }
 
 async function start() {
@@ -941,7 +924,6 @@ async function start() {
   } catch {
     // Older browsers without parallel compile simply compile on first draw.
   }
-  if (!opts.has('nopreview')) await renderPreviews();
   last = performance.now();
   if (opts.has('play')) {
     state = 'title';

@@ -140,13 +140,17 @@ export class Stage {
 
   ensureBuilt(scene) {
     if (this.built) return;
+    const tb = performance.now();
     this.build();
+    this.buildMs = performance.now() - tb;
     // The hall's steady light, baked once (a stage lists it in bakedLights()).
     const t0 = performance.now();
     const bl = this.bakedLights?.();
     if (bl) this.volume = new LightVolume(bl.min, bl.max, bl.cell).bake(bl.lights, bl.occluders);
     this.bakeMs = performance.now() - t0;
+    const tm = performance.now();
     this.boss = this.makeBoss();
+    this.bossMs = performance.now() - tm;
     // Anything the boss would otherwise build mid-fight is built now, so its first
     // use costs no shader compile (a stutter on a phone).
     this.boss.prepare?.();

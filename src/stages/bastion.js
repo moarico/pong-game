@@ -134,7 +134,7 @@ export class BastionStage extends Stage {
       rays: 0.1,
       flare: 0.0,
       bloom: 0.07,
-      key: 0.17,
+      key: 0.22,
       range: [0.1, 7],
       wind: 1.5,
     };
@@ -601,8 +601,9 @@ export class BastionStage extends Stage {
     // Fallen masonry across the courtyard.
     for (let k = 0; k < 46; k++) {
       const a = rnd() * Math.PI * 2;
-      const r = FLOOR_R - 3 + rnd() * 6;
-      const s = 0.3 + rnd() * 0.6;
+      const s = 0.2 + rnd() * rnd() * 0.75;
+      // Pebbles may lie where he fights; anything he would trip over lies beyond the edge.
+      const r = s > 0.34 ? FLOOR_R + 0.9 + rnd() * 2.6 : 6 + rnd() * 13;
       B.rock(s, rnd() < 0.5 ? stone : stoneDark, place(Math.sin(a) * r, s * 0.35, Math.cos(a) * r, rnd() * 0.6, rnd() * 6, rnd() * 0.6, 1.5, 0.85, 1.05), k * 0.77, 1);
     }
 

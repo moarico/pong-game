@@ -237,6 +237,11 @@ void main() {
     // The coast out toward the sun is wooded and dark against it; inland, meadows.
     float sunward = smoothstep(-0.1, 0.5, dot(normalize(p), normalize(uSunDisc.xz)));
     float forest = smoothstep(0.42, 0.6, scrubN + smoothstep(160.0, 420.0, vWorld.y) * 0.4 - smoothstep(20.0, 90.0, vWorld.y) * 0.25 + 0.2 + sunward * 0.45);
+    // Gullies and outcrops the coarse far mesh cannot hold, felt by the light alone.
+    float e1 = 9.0;
+    vec2 gd = vec2(inoise(p * 0.021 + vec2(e1 * 0.021, 0.0)) - inoise(p * 0.021), inoise(p * 0.021 + vec2(0.0, e1 * 0.021)) - inoise(p * 0.021)) * 1.5
+            + vec2(inoise(p * 0.067 + vec2(0.3, 0.0)) - inoise(p * 0.067), inoise(p * 0.067 + vec2(0.0, 0.3)) - inoise(p * 0.067)) * 0.8;
+    N = normalize(N - vec3(gd.x, 0.0, gd.y) * 1.5 * wild * smoothstep(20.0, 90.0, vWorld.y));
     vec3 meadow = canopy * vec3(0.8, 0.74, 0.62);
     vec3 woods = mix(vec3(0.035, 0.038, 0.022), vec3(0.08, 0.07, 0.035), scrubN);
     vec3 scrub = mix(meadow, woods, forest);

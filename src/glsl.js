@@ -89,11 +89,16 @@ float noise3(vec3 p) {
 vec3 crystalLight(vec3 p, vec2 uv, vec3 alb, vec3 N, vec3 V, float pulse) {
   float NdV = abs(dot(N, V));
   vec3 rf = refract(-V, N, 0.62);
-  float a = noise3((p + rf * 0.22) * 4.3);
-  float b = noise3((p + rf * 0.6) * vec3(7.0, 3.0, 7.0) + 5.0);
-  // Flaws and fracture planes: thin bright sheets at two depths.
-  float sheet = smoothstep(0.07, 0.0, abs(a - 0.52)) * 0.7 + smoothstep(0.05, 0.0, abs(b - 0.5)) * 0.5;
-  float cloud = smoothstep(0.35, 0.9, a) * 0.5;
+  // Flaws and fracture planes: flat bright sheets lying at two depths, broken off
+  // where the crystal is sound; between them it clouds.
+  vec3 q1 = p + rf * 0.22;
+  vec3 q2 = p + rf * 0.6;
+  float gate = noise3(q1 * 2.1);
+  float d1 = dot(q1, vec3(1.9, 1.1, -1.4)) + noise3(q1 * 1.3) * 0.35;
+  float d2 = dot(q2, vec3(-1.3, 0.8, 2.3)) + noise3(q2 * 1.7 + 4.0) * 0.3;
+  float sheet = smoothstep(0.05, 0.0, abs(fract(d1) - 0.5)) * smoothstep(0.42, 0.62, gate) * 0.8
+              + smoothstep(0.04, 0.0, abs(fract(d2) - 0.5)) * smoothstep(0.55, 0.38, gate) * 0.6;
+  float cloud = smoothstep(0.3, 0.85, noise3(q2 * vec3(3.0, 1.6, 3.0))) * 0.6;
   float f = fract(uv.x);
   float e = min(f, 1.0 - f);
   float fw = max(fwidth(uv.x), 1e-4);

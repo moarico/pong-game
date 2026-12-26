@@ -72,9 +72,9 @@ float hg(float c, float g) {
   return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * c, 1.5));
 }
 
-// The low sun lights the clouds from beneath and behind: thick bodies go dark and
-// smoky, and light scattered through the thin edges facing the sun adds a burning
-// gold lining over the sky behind (brightest near the sun).
+// The low sun lights the clouds from beneath and behind. Each billow is shaded as a
+// rounded body: its thickness darkens it to slate, the side that faces the sun
+// warms through rose to gold, and only the thin torn fringes let the light blaze.
 vec4 clouds(vec3 v, vec3 sky) {
   float h = v.y;
   if (h < 0.01) return vec4(sky, 0.0);
@@ -82,26 +82,32 @@ vec4 clouds(vec3 v, vec3 sky) {
   // Heaviest in a band across the middle of the sky, breaking up overhead.
   float band = 0.05 * exp(-pow((h - 0.2) / 0.12, 2.0)) - 0.16 * smoothstep(0.22, 0.7, h);
   float c = cloudField(p, 6) + band;
-  float d = cover(c);
   float fade = smoothstep(0.012, 0.09, h);
-  if (d * fade < 0.003) return vec4(sky, 0.0);
-  // Look toward the sun through the deck: how much cloud stands in the light's way.
-  vec2 sp = normalize(uSunDisc.xz) * 0.15;
-  float o1 = cover(cloudField(p + sp, 5) + band);
-  float o2 = cover(cloudField(p + sp * 2.6, 3) + band);
-  float sunT = exp(-(o1 * 2.4 + o2 * 1.4));
+  float alpha = smoothstep(0.47, 0.63, c);
+  alpha *= alpha * (3.0 - 2.0 * alpha) * 0.4 + 0.6;
+  alpha *= fade;
+  if (alpha < 0.003) return vec4(sky, 0.0);
+  float thick = smoothstep(0.5, 0.86, c);
+  // Which way the billow slopes, near and far, along the line to the sun.
+  vec2 dir = normalize(uSunDisc.xz);
+  float near = c - (cloudField(p + dir * 0.09, 5) + band);
+  float wide = c - (cloudField(p + dir * 0.34, 3) + band);
+  float facing = smoothstep(-0.09, 0.13, near * 0.75 + wide * 0.45);
   float s = dot(v, uSunDisc);
-  float phase = hg(s, 0.72) * 3.2 + 0.2;
-  // Smoky blue-grey where the cloud is thick, browner toward the sun.
-  vec3 body = mix(vec3(0.3, 0.3, 0.36), vec3(0.62, 0.42, 0.3), pow(s * 0.5 + 0.5, 5.0));
+  float toward = pow(s * 0.5 + 0.5, 6.0);
+  float close = pow(sat(s), 26.0);
+  // Shadowed body: blue slate away from the sun, bruised umber toward it.
+  vec3 dark = mix(vec3(0.17, 0.19, 0.27), vec3(0.3, 0.2, 0.17), toward);
+  vec3 mid = mix(vec3(0.4, 0.38, 0.46), vec3(0.95, 0.5, 0.26), toward);
+  vec3 body = mix(mid, dark, thick);
+  body = mix(body, dark * 0.75, (1.0 - facing) * 0.6 * thick);
   body *= 0.8 + 0.5 * smoothstep(0.1, 0.5, h);
-  float alpha = d * fade;
-  // Light the cloud scatters toward us: all of it at thin edges, only the sunward
-  // face of the thick parts.
-  float scatter = (1.0 - exp(-3.5 * d)) * fade;
-  vec3 tint = mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.94, 0.82), pow(sat(s), 30.0));
-  vec3 lit = uSunColor * tint * sunT * phase * scatter * (0.35 + 2.4 * (1.0 - d));
-  vec3 col = sky * (1.0 - alpha) + body * alpha + lit;
+  // Sunlight on the facing slopes and through the fringes.
+  float through = exp(-thick * 3.4);
+  float phase = 0.12 + 0.5 * toward + 1.5 * close;
+  vec3 tint = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.78, 0.45), close);
+  vec3 lit = uSunColor * tint * phase * (facing * (0.18 + 0.55 * through) + 0.32 * through * through);
+  vec3 col = sky * (1.0 - alpha) + (body + lit) * alpha;
   return vec4(col, alpha);
 }
 

@@ -159,7 +159,7 @@ void main() {
   vec3 L = uSunDisc;
   vec3 Hv = normalize(L + V);
   float NdH = max(dot(N, Hv), 0.0);
-  float a = clamp(0.022 + rough * 0.12, 0.022, 0.075);
+  float a = clamp(0.03 + rough * 0.2, 0.03, 0.12);
   float a2 = a * a;
   float dd = NdH * NdH * (a2 - 1.0) + 1.0;
   float D = a2 / (PI * dd * dd);
@@ -172,7 +172,17 @@ void main() {
   vec2 cell = floor(vWorld.xz * 3.0);
   float tw = step(0.985, hash12(cell + floor(uTime * 6.0)));
   spec *= 1.0 + tw * 4.0 * (1.0 - smoothstep(20.0, 300.0, dist));
-  col += uSunColor * spec * 1.6 * smoothstep(-0.02, 0.05, L.y);
+  // Swells turn whole strips of water toward the sun and away again: far off, the road
+  // breaks into bright bars and dark gaps, ragged at its sides, always shifting.
+  vec2 hd = normalize(uSunDisc.xz);
+  vec2 rel = vWorld.xz - cameraPosition.xz;
+  float lat = dot(rel, vec2(-hd.y, hd.x)) / dist * 190.0;
+  float deepV = log(max(dist, 1.0)) * 15.0;
+  float bars = vnoise(vec2(lat * 0.22 + 3.0, deepV * 1.7 + uTime * 0.35)) * 0.5
+             + vnoise(vec2(lat * 0.75, deepV * 4.6 - uTime * 0.55)) * 0.32
+             + vnoise(vec2(lat * 2.4 - uTime * 0.4, deepV * 11.0 + uTime * 0.8)) * 0.18;
+  spec *= mix(1.0, 0.1 + 2.1 * smoothstep(0.42, 0.7, bars), smoothstep(30.0, 200.0, dist));
+  col += uSunColor * vec3(1.0, 0.86, 0.66) * spec * 0.8 * smoothstep(-0.02, 0.05, L.y);
 
   // Surf: bands of foam running in over the shallows and a lace of it at the edge,
   // broken up so it never looks drawn.

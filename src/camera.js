@@ -49,10 +49,15 @@ export class CameraRig {
     this.focusAmt = 0;
     this.lookIdle = 0;
     this.extraDist = 0;
+    this.extraFov = 0;
     this.pitchBias = 0;
     // How far out the camera may stand (1 = all the way): walls and pillars pull it
     // in, quickly; it eases back out slowly once they are clear.
     this.reach = 1;
+    // The foe's head: the view tips up as far as it takes to keep it in frame,
+    // but never so far that the samurai's feet leave the bottom.
+    this.headPoint = null;
+    this.tilt = 0;
     this.want = new THREE.Vector3();
   }
 
@@ -104,7 +109,7 @@ export class CameraRig {
     this.dist = damp(this.dist, this.baseDist + run * 0.6 + this.combat * 0.9 + this.extraDist, 2.2, dt);
     // Portrait screens get a taller view so the sides are not cropped away.
     const baseFov = this.aspect >= 1 ? 44 : Math.min(74, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(22)) / this.aspect)) * 0.8);
-    this.fov = damp(this.fov, baseFov + run * 4 + this.combat * 2, 2.5, dt);
+    this.fov = damp(this.fov, baseFov + run * 4 + this.combat * 2 + this.extraFov, 2.5, dt);
 
     const pitch = this.pitch + this.combat * 0.07;
     const cp = Math.cos(pitch);
@@ -129,6 +134,23 @@ export class CameraRig {
     cam.lookAt(this.aim);
     // Tall foes: tilt the view up without dropping the camera to the floor.
     if (this.pitchBias && this.focusAmt > 0.01) cam.rotateX(-this.pitchBias * this.focusAmt);
+    {
+      let want = 0;
+      if (this.focus && this.headPoint && this.focusAmt > 0.01) {
+        const half = THREE.MathUtils.degToRad(this.fov) / 2;
+        const c = cam.position;
+        cam.getWorldDirection(this.want);
+        const now = Math.asin(Math.max(-1, Math.min(1, this.want.y)));
+        const hx = this.headPoint.x - c.x;
+        const hz = this.headPoint.z - c.z;
+        const inFront = hx * this.want.x + hz * this.want.z > 0;
+        const head = Math.atan2(this.headPoint.y + 0.6 - c.y, Math.max(1.5, Math.hypot(hx, hz)));
+        const feet = Math.atan2(p.y - 0.1 - c.y, Math.max(0.5, Math.hypot(p.x - c.x, p.z - c.z)));
+        if (inFront) want = Math.max(0, Math.min(head - half * 0.66 - now, feet + half * 0.94 - now)) * this.focusAmt;
+      }
+      this.tilt = damp(this.tilt, want, 3.2, dt);
+      if (this.tilt > 1e-3) cam.rotateX(this.tilt);
+    }
     // Shake: smooth noise, scaled by trauma squared, decaying in real time.
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
     if (this.trauma > 0.001) {
