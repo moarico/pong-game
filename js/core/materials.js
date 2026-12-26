@@ -20,18 +20,19 @@ export const G = {
   uStorm: { value: new THREE.Vector4(0, 0, 9999, 0) },
   uPL: { value: [new THREE.Vector4(0, -99, 0, 0.01), new THREE.Vector4(0, -99, 0, 0.01), new THREE.Vector4(0, -99, 0, 0.01), new THREE.Vector4(0, -99, 0, 0.01)] },
   uPC: { value: [new V3(), new V3(), new V3(), new V3()] },
+  uSD: { value: null }, uRF: { value: null }, uRM: { value: new THREE.Matrix4() }, uRK: { value: 0 }, // sun depth, water reflection, its projection and strength
   uCut: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
 export const matPool = [], pool = matPool;
-export const gfxState = { direct: false };
+export const gfxState = { direct: false, fx: 1 };
 
 // kind: a key of FRAG. defs: vertex/fragment switches. Returns the material and (lazily) its shadow twin.
 export function material(kind, defs = {}, uniforms = {}, extra = {}) {
   const defines = { ...defs };
   if (kind === 'prop') { defines.ACOL = 1; defines.HASUV = 1; if (!defs.MERGED) defines.TINT = 1; defines.PRIM = defs.PRIM ?? '.35'; }
   if (kind === 'char') { defines.SKIN = 1; defines.HASUV = 1; }
-  if (kind === 'nature') { defines.ACOL = 1; defines.HASUV = 1; }
+  if (kind === 'nature') { defines.ACOL = 1; defines.HASUV = 1; defines.FASTSH = 1; }
   if (kind === 'build') { defines.ACOL = 1; defines.ARRAYUV = 1; }
   if (kind === 'car' || kind === 'gear') { defines.ACOL = 1; defines.HASUV = 1; if (!defs.MERGED) defines.TINT = 1; }
   if (kind === 'road') { defines.ACOL = 1; defines.ARRAYUV = 1; }
@@ -41,6 +42,7 @@ export function material(kind, defs = {}, uniforms = {}, extra = {}) {
   });
   m.kind = kind;
   if (gfxState.direct) m.defines.DIRECT = 1;
+  m.defines.FX = gfxState.fx;
   pool.push(m);
   return m;
 }
@@ -56,6 +58,7 @@ export function depthMaterial(kind, defs = {}, uniforms = {}, extra = {}) {
 export function custom(vertexShader, fragmentShader, uniforms = {}, extra = {}) {
   const m = new THREE.ShaderMaterial({ uniforms: { ...G, ...uniforms }, vertexShader: COMMON + vertexShader, fragmentShader: COMMON + LIGHT + FEND + fragmentShader, ...extra });
   if (gfxState.direct) m.defines.DIRECT = 1;
+  m.defines.FX = gfxState.fx;
   pool.push(m);
   return m;
 }

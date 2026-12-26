@@ -18,7 +18,8 @@ Works with mouse and keyboard or a controller. The full list is under **Controls
 | --- | --- |
 | `js/config.js` | Every tuning number: weapons, storm, movement, loot odds |
 | `js/core` | Renderer, asset packs, collision, sound, input |
-| `js/core/shaders` | Shader code: shared lighting, and the look of each surface |
+| `js/core/shaders` | Shader code: shared lighting, surface effects (noise relief, soft shadows, caustics), the look of each surface, and mist and contact shade |
+| `js/core/mirror.js` | Reflections in the water |
 | `js/core/anim.js`, `limbs.js`, `bones.js`, `people.js` | Poses, foot planting and aiming, the skeleton, drawing characters |
 | `js/world` | Island, terrain, nature, building pieces and floor plans |
 | `js/world/towns.js` + `towns/` | Towns: houses, furniture, streets, and joining props into meshes |
@@ -30,5 +31,7 @@ Works with mouse and keyboard or a controller. The full list is under **Controls
 | `assets` | Models, textures, sounds and music |
 
 `match.js`, `towns.js`, `landmarks.js`, `anim.js`, `hud.js` and `cars.js` hold the class itself. Larger groups of its methods sit in their own files and are added at the bottom with `Object.assign(Match.prototype, Shooting, ...)`. Aim to keep each file under about 20 KB.
+
+Graphics quality sets `FX` in every shader: 0 on Low (none of the extra effects), 1 on Medium, 2 on High (more samples, larger reflection).
 
 See [CREDITS.md](CREDITS.md) for the art and sound sources.
