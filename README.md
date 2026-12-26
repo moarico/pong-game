@@ -22,8 +22,14 @@ Press Play to choose a battle. A hall is built when you first enter it, so the g
 Bosses signal their attacks with glowing shapes on the floor that fill as the blow comes. A white glint means you can parry the attack; a red one means you must dodge. Enough damage breaks a boss's poise and it staggers, dropping its weak point within reach. At half health each boss enters a second phase with new attacks. Every boss has an intro, a death scene and a victory screen, and the halls you've won are marked on the stage select.
 
 - **Combat:** a four-cut combo, a heavy thrust or a charged leaping cleave, a spinning cut, a dashing cut on the run, two aerial cuts and a plunge from the air. There's also a dodge, and a parry that opens the enemy up for a lethal riposte. Attacks turn toward the nearest enemy and step in to cutting range, and combos flow into each other. Hits land with hit-stop, screen shake, sparks or blood, and a trail of light along the blade. Big moments slow time.
-- **Enemies:** bandits, ronin and an armoured heavy. They close in through the grass, circle you and take turns to attack. A glint runs along the blade just before a strike, and it's red when the strike can't be parried. They also guard against your cuts, reel back, get knocked down, and fall dead in the grass.
-- **Characters:** skinned, sculpted figures: a kimono over a broad chest, a crossed collar, obi, wide pleated hakama, lacquered kote, and a kasa, jingasa or crested kabuto. The samurai is a young ronin with a strong jaw and shaggy black hair under a wide woven bamboo kasa tied beneath his chin. He wears a heavy wrapped scarf, leather straps crossed over a dark damask robe, and a long, tattered cloak that streams in the wind.
+- **Enemies:** road bandits in straw rain capes with their faces covered, masterless ronin in iron hats and snarling half-masks, and a brute in full laced armour with a horned helmet and a demon's mask. They close in through the grass, circle you and take turns to attack. A glint runs along the blade just before a strike, and it's red when the strike can't be parried. They also guard against your cuts, reel back, get knocked down, and fall dead in the grass.
+- **Characters:** skinned, sculpted figures: robes with a crossed collar, obi, wide pleated hakama, armguards, laced armour, and a kasa, jingasa or crested kabuto. The samurai is a young ronin with a strong jaw and shaggy black hair under a wide woven bamboo kasa tied beneath his chin. He wears a heavy wrapped scarf, leather straps crossed over a dark damask robe, and a long, tattered cloak that streams in the wind.
+- **Light and surfaces:** everything is made in code, with no image files.
+  - Stone, wood, metal, cloth and rock take their relief, roughness and crevice shade from surface maps generated from layered noise when the game loads.
+  - Shadows are soft and widen with distance. Figures shade themselves, and sunlight falls through each hall's windows and broken roofs, tinted by the glass.
+  - Water, wet stone and polished floors mirror the scene. Light rippling off the water plays over floors, walls and whoever wades in it.
+  - Light bleeds through skin, wax, leaves and the bosses' fins, and edges catch the light behind them.
+  - Mist drifts through the air in three dimensions, carrying the light shafts and lamp glow.
 - **Movement:** planted feet that never skate, a gait that runs from a stroll to a sprint without a hitch, hips that stay within the legs' reach, and a fixed 120 Hz simulation interpolated for any frame rate.
 - **The coast:** the hill rolls over a crest and falls to a bay. Headlands, islands and far mountains stand in the water, and the sun lays a road of glitter across the sea. Inland, meadows and pine woods climb toward the mountains.
 - **Sun and sky:** a low sun under a deck of broken cloud, dark and smoky where it's thick, burning gold at the edges, with blue showing through overhead. There's bloom, light shafts, lens flare, eye adaptation and a thin sea mist.
@@ -74,7 +80,7 @@ Any static host works (GitHub Pages, Netlify, `npx serve`). Opening `index.html`
 
 Add these to the URL hash, for example `index.html#fps,medium`:
 
-- `low`, `medium`, `high` choose the quality level (grass density, shadows, bloom, depth of field). Otherwise desktops start on high, tablets on medium and phones on low. Within a level the game renders at an internal resolution that adapts to the device: it times the GPU, lowers the resolution only when the GPU is what holds the frame rate back (a phone in Low Power Mode, capped at 30 fps, keeps its sharpness), thins the grass when pixels aren't the problem, and raises the resolution again when there is room. The frame is always drawn to the screen at full resolution with a sharp upscale and, where supported, 4x multisampling.
+- `low`, `medium`, `high` choose the quality level (grass density, shadows, bloom, depth of field). Otherwise desktops start on high, tablets on medium and phones on low. The simplest level, which the game drops to by itself on slow devices, leaves out mirrors and drifting mist. Within a level the game renders at an internal resolution that adapts to the device: it times the GPU, lowers the resolution only when the GPU is what holds the frame rate back (a phone in Low Power Mode, capped at 30 fps, keeps its sharpness), thins the grass when pixels aren't the problem, and raises the resolution again when there is room. The frame is always drawn to the screen at full resolution with a sharp upscale and, where supported, 4x multisampling.
 - `fps` shows the frame rate, the GPU time, the quality level and the current resolution scale.
 - `lock` keeps the chosen quality level and resolution fixed.
 - `play` skips the title screen.
@@ -94,9 +100,10 @@ src/landmaps.js    the land baked once at startup (height, slope, hill shade, gr
 src/wind.js        wind field shared by the grass, dust and cloth
 src/particles.js   drifting dust and seed fluff, landing puffs
 src/rig.js         the skeleton every figure shares: joint positions, proportions, skin weights
-src/figure.js      builds a character on that skeleton; the bodies and dress of the enemies
+src/figure.js      builds a character on that skeleton; everyone's colours
 src/samurai.js     the samurai: robe, harness, scarf, armguards, hands, hakama, sandals, kasa, swords
-src/head.js        the samurai's face, hair and chin cords
+src/foes.js        his enemies: bandit, ronin and brute, their masks, helmets and armour
+src/head.js        faces: the samurai's face, hair and chin cords
 src/meshbuilder.js builds one skinned mesh from many parts, with a material per vertex
 src/charmat.js     character shading: cloth, skin, straw, lacquer, steel, hit flash
 src/animator.js    procedural animation: foot planting, gait, hips, arms and sword by IK, secondary motion
@@ -112,7 +119,12 @@ src/audio.js       synthesised sound
 src/player.js      body physics (the player's and the enemies')
 src/camera.js      third-person camera, fight framing, shake
 src/trail.js       where the grass is being pushed down
-src/shadow.js      sunset shadows of everyone in the fight
+src/shadow.js      soft shadows of everyone in the fight
+src/sunmap.js      sunlight in the halls: soft shadows of the building, coloured by its glass
+src/surface.js     surface maps (relief, roughness, crevices) and mist noise, generated at startup
+src/mirror.js      reflections in water and polished floors
+src/water.js       the water in the cathedral and the caves
+src/mist.js        drifting mist with light in it
 src/post.js        depth of field, light shafts, bloom, exposure, ambient occlusion, lens flare, tone mapping, sharp upscale
 src/governor.js    dynamic resolution, and a GPU timer built from fences
 src/ground.js      the floor under everyone's feet: the terrain on the hilltop, each hall's own floor and walls

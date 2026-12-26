@@ -506,7 +506,7 @@ void main() {
   // Level and wet, or polished: the hall itself, upside down in it.
   float mirrorK = 0.0;
   if (level && uMirrorP.y > 0.5 && abs(vWorld.y - uMirrorP.x) < 0.3) {
-    float shine = max(puddle, max(wetMask * 0.75, uPolish * smoothstep(0.75, 0.25, rough)));
+    float shine = max(puddle, max(wetMask * 0.75, uPolish * smoothstep(0.95, 0.25, rough)));
     mirrorK = shine;
     if (shine > 0.01) {
       vec3 m = mirrorAt(vWorld, N.xz, dist, clamp(rough * 1.15 - 0.03, 0.0, 1.0));

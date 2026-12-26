@@ -76,7 +76,7 @@ export class CavesStage extends Stage {
       rays: 0.22,
       flare: 0.2,
       bloom: 0.11,
-      key: 0.16,
+      key: 0.18,
       range: [0.1, 7],
       wind: 0.12,
     };

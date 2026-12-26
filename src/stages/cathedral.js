@@ -66,7 +66,7 @@ export class CathedralStage extends Stage {
       rays: 0.55,
       flare: 0.6,
       bloom: 0.09,
-      key: 0.16,
+      key: 0.185,
       range: [0.1, 6],
       wind: 0.15,
     };

@@ -36,9 +36,9 @@ export class ForgeStage extends Stage {
       // Cold daylight down through a barred skylight, against all that fire.
       sunDir: [-0.42, 0.86, 0.3],
       lightDir: [0, 0.12, -1],
-      sun: [2.0, 2.2, 2.6],
+      sun: [1.6, 1.76, 2.1],
       soft: [0.03, 0.03],
-      hero: [0.62, 0.56, 0.52],
+      hero: [0.78, 0.7, 0.64],
       back: [2.4, 0.95, 0.28],
       ambSky: [0.22, 0.25, 0.31],
       ambGround: [0.2, 0.11, 0.06],
@@ -53,7 +53,7 @@ export class ForgeStage extends Stage {
       rays: 0.022, // the furnace door is blinding: more than this and it veils whoever stands before it
       flare: 0.1,
       bloom: 0.1,
-      key: 0.17,
+      key: 0.19,
       range: [0.1, 6],
       wind: 0.25,
     };
@@ -97,7 +97,7 @@ export class ForgeStage extends Stage {
   }
 
   makeMaterial() {
-    return makeArenaMaterial(this.shared, { floorY: 0, polish: 0.8, grateGlow: [2.4, 0.72, 0.16] });
+    return makeArenaMaterial(this.shared, { floorY: 0, polish: 0.6, grateGlow: [2.4, 0.72, 0.16] });
   }
 
   // The steady light of the foundry, baked: the furnace mouth, the pit under the
@@ -118,7 +118,9 @@ export class ForgeStage extends Stage {
     }
     add(this.pour.bottom.x, 0.8, this.pour.bottom.z, molten, 1.6, 7);
     add(this.pour.top.x + 1.4, 5.6, this.pour.top.z, molten, 0.9, 6);
-    for (const l of this.lanterns) add(l.x, l.y, l.z, [2.2, 1.25, 0.55], 0.75, 7.5);
+    for (const l of this.lanterns) add(l.x, l.y, l.z, [2.2, 1.25, 0.55], 1.5, 12);
+    // Braziers out of sight along the wall, so the machinery behind you is not lost in soot.
+    for (const a of [0.35, 1.05, 2.1, 2.8, 3.7, 5.7]) add(Math.cos(a) * (WALL_R - 2.5), 4.2, Math.sin(a) * (WALL_R - 2.5), [2.2, 1.05, 0.42], 1.3, 12);
     add(0, WALL_H + 3, 0, [0.9, 0.42, 0.16], 2.2, 17);
     add(0, WALL_H + 6.5, 0, [0.9, 0.42, 0.16], 1.2, 9);
     return { min: [-WALL_R - 1, -1.5, -WALL_R - 1], max: [WALL_R + 1, WALL_H + 9, WALL_R + 1], cell: 0.85, lights, occluders: [] };

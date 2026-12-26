@@ -125,7 +125,7 @@ export class BastionStage extends Stage {
       lightDir: MOON.toArray(),
       sun: [2.7, 2.85, 3.05],
       soft: [0.05, 0.05],
-      hero: [0.3, 0.32, 0.36],
+      hero: [0.44, 0.46, 0.5],
       back: [0.5, 0.56, 0.66],
       ambSky: [0.23, 0.26, 0.315],
       ambGround: [0.13, 0.125, 0.115],
@@ -140,7 +140,7 @@ export class BastionStage extends Stage {
       rays: 0.1,
       flare: 0.0,
       bloom: 0.07,
-      key: 0.22,
+      key: 0.24,
       range: [0.1, 7],
       wind: 1.5,
     };
