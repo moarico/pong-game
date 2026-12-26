@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { common, sharedUniforms, terrain, wind, atmosphere, shadow } from './glsl.js';
 import { landGLSL } from './landmaps.js';
+import { cloudShadeGLSL } from './surface.js';
 import { TRAIL_N } from './config.js';
 import { mulberry32 } from './noise.js';
 
@@ -17,6 +18,8 @@ ${sharedUniforms}
 ${terrain}
 ${wind}
 ${landGLSL}
+uniform highp sampler2DArray uSurf;
+${cloudShadeGLSL}
 #define TRAIL_N ${TRAIL_N}
 attribute vec2 aOffset;
 attribute vec4 aRand;
@@ -181,7 +184,7 @@ void main() {
   vGust = gust;
   vSeed = floor(r0 * 4096.0) + r3;
   // Dense stems shade each other's bases; rises in the ground shade whole hollows.
-  vSunVis = mix(0.12, 1.0, smoothstep(0.1, 0.9, t));
+  vSunVis = mix(0.12, 1.0, smoothstep(0.1, 0.9, t)) * cloudShade(root);
 
   // Light golden-brown straw, with pale bleached patches and the odd darker stem.
   vec3 cLight = vec3(0.24, 0.14, 0.045);
@@ -261,6 +264,8 @@ ${sharedUniforms}
 ${terrain}
 ${wind}
 ${landGLSL}
+uniform highp sampler2DArray uSurf;
+${cloudShadeGLSL}
 #define TRAIL_N ${TRAIL_N}
 #define PLUME_START ${PLUME_START.toFixed(2)}
 attribute vec2 aOffset;
@@ -406,7 +411,7 @@ void main() {
   vS = s;
   vSide = side;
   vSeed = floor(r0 * 4096.0) + r3;
-  vSunVis = mix(0.3, 1.0, smoothstep(0.1, 0.7, t));
+  vSunVis = mix(0.3, 1.0, smoothstep(0.1, 0.7, t)) * cloudShade(root);
   vShadow = (uShadowMatrix * vec4(pos, 1.0)).xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
 }

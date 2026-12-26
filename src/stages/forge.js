@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { extrude } from '../meshbuilder.js';
 import { Stage } from '../stage.js';
 import { ArenaBuilder, amat, APAT, makeArenaMaterial, place, gearShape } from '../arenamat.js';
 import { clampCircle, pushOutCircle, cameraInCircle } from '../ground.js';
@@ -32,17 +33,21 @@ export class ForgeStage extends Stage {
     this.fovClose = 9;
     this.tiltClose = 0.1;
     this.lighting = {
-      sunDir: [-0.5, 0.66, 0.56],
+      // Cold daylight down through a barred skylight, against all that fire.
+      sunDir: [-0.42, 0.86, 0.3],
       lightDir: [0, 0.12, -1],
-      sun: [0.95, 0.88, 0.8],
+      sun: [2.0, 2.2, 2.6],
+      soft: [0.03, 0.03],
+      hero: [0.62, 0.56, 0.52],
       back: [2.4, 0.95, 0.28],
-      ambSky: [0.13, 0.155, 0.2],
-      ambGround: [0.12, 0.065, 0.035],
+      ambSky: [0.22, 0.25, 0.31],
+      ambGround: [0.2, 0.11, 0.06],
       fog: [0.04, 0.04, 0.046],
       fogSun: [0.34, 0.16, 0.06],
       fogDensity: 0.0085,
       fogFalloff: 0.05,
       mist: [0.0, 1],
+      air: { all: 0.011, low: 0.02, foot: 0, fall: 0.5, tile: 9, torn: 1.2, drift: 0.35, far: 40, sun: 1.0, lamps: 0.5, sky: 0.35, fwd: 0.35 },
       envSky: [0.4, 0.42, 0.48],
       envGround: [0.55, 0.24, 0.08],
       rays: 0.022, // the furnace door is blinding: more than this and it veils whoever stands before it
@@ -77,6 +82,8 @@ export class ForgeStage extends Stage {
         { t: 10, pos: [1.2, 3.4, 16.5], look: [0, 4, 4], fov: 48 },
       ],
     };
+    this.sunBox = { min: [-WALL_R, -0.5, -WALL_R], max: [WALL_R, WALL_H, WALL_R], top: WALL_H - 0.5, hole: { at: [0, 0, 1], r: 7.5, soft: 0.35, bars: 12, rest: 0.05 } };
+    this.mirrorY = 0;
     this.preview = { pos: [4.5, 2.4, 12.5], look: [-0.5, 5.2, -3], fov: 52 };
     this.rand = mulberry32(77);
     this.gears = [];
@@ -90,7 +97,7 @@ export class ForgeStage extends Stage {
   }
 
   makeMaterial() {
-    return makeArenaMaterial(this.shared, { floorY: 0, grateGlow: [2.4, 0.72, 0.16] });
+    return makeArenaMaterial(this.shared, { floorY: 0, polish: 0.8, grateGlow: [2.4, 0.72, 0.16] });
   }
 
   // The steady light of the foundry, baked: the furnace mouth, the pit under the
@@ -406,7 +413,7 @@ export class ForgeStage extends Stage {
     for (let k = 0; k < 5; k++) {
       const a = rnd() * Math.PI * 2;
       const r = FLOOR_R + 1.2 + rnd() * 2;
-      const g = new THREE.ExtrudeGeometry(gearShape(0.5 + rnd() * 0.5, 10 + Math.floor(rnd() * 8), { spokes: 0 }), { depth: 0.18, bevelEnabled: false });
+      const g = extrude(gearShape(0.5 + rnd() * 0.5, 10 + Math.floor(rnd() * 8), { spokes: 0 }), { depth: 0.18, bevelEnabled: false });
       B.add(g, brass, null, { matrix: place(Math.sin(a) * r, 0.1 + k * 0.02, Math.cos(a) * r, -Math.PI / 2 + (rnd() - 0.5) * 0.3, rnd() * 6, 0) });
       g.dispose();
     }
@@ -417,7 +424,7 @@ export class ForgeStage extends Stage {
     // --- Turning gears set into the wall (each its own mesh) ----------------------------
     const addGear = (a, y, r, teeth, speed, m, depthOff = 0) => {
       const G = new ArenaBuilder();
-      const g = new THREE.ExtrudeGeometry(gearShape(r, teeth, { spokes: r > 2 ? 6 : 4, tooth: 0.08 }), { depth: 0.5, bevelEnabled: false, curveSegments: 12 });
+      const g = extrude(gearShape(r, teeth, { spokes: r > 2 ? 6 : 4, tooth: 0.08 }), { depth: 0.5, bevelEnabled: false, curveSegments: 12 });
       G.add(g, m, null, { uvFn: (p) => [p.x, p.y] });
       g.dispose();
       const hub = new THREE.CylinderGeometry(r * 0.2, r * 0.2, 0.9, 16);
@@ -440,7 +447,7 @@ export class ForgeStage extends Stage {
         if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.32) continue;
         const r = 1.1 + r3() * 1.9;
         const y = 1.6 + r3() * 12;
-        const g = new THREE.ExtrudeGeometry(gearShape(r, Math.round(r * 8), { spokes: r > 1.8 ? 6 : 4, tooth: 0.1 }), { depth: 0.22, bevelEnabled: false, curveSegments: 10 });
+        const g = extrude(gearShape(r, Math.round(r * 8), { spokes: r > 1.8 ? 6 : 4, tooth: 0.1 }), { depth: 0.22, bevelEnabled: false, curveSegments: 10 });
         const R = WALL_R - 0.42;
         W.add(g, k % 3 ? darkIron : iron, null, { matrix: place(Math.sin(a) * R, y, Math.cos(a) * R, 0, a + Math.PI, 0), uvFn: (p) => [p.x, p.y] });
         g.dispose();

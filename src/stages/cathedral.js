@@ -1,8 +1,8 @@
 import * as THREE from 'three';
+import { extrude } from '../meshbuilder.js';
 import { Stage } from '../stage.js';
 import { ArenaBuilder, amat, APAT, makeArenaMaterial, place, pointedArch } from '../arenamat.js';
-import { common, sharedUniforms, atmosphere, lights } from '../glsl.js';
-import { lightVolumeGLSL } from '../lightvolume.js';
+import { makeWaterMaterial } from '../water.js';
 import { clampRect, pushOutCircle, cameraInCircle } from '../ground.js';
 import { PK, additive } from '../vfx.js';
 import { mulberry32 } from '../noise.js';
@@ -25,110 +25,11 @@ const AISLE_TOP = 10.8;
 const ROSE = new THREE.Vector3(0, 15.5, END_Z + 0.3);
 const ROSE_R = 5.4;
 
-// ---------------------------------------------------------------------------
-// The water: shallow and clear over the flagstones, black over the crypt.
-// It mirrors the windows and the candles, and rings spread where anything
-// breaks it.
-// ---------------------------------------------------------------------------
-
-const waterVert = /* glsl */ `
-varying vec3 vWorld;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}
-`;
-
-const waterFrag = /* glsl */ `
-${common}
-${sharedUniforms}
-${atmosphere}
-${lights}
-${lightVolumeGLSL}
-uniform vec4 uRipples[16]; // x, z, start time, strength
-uniform vec4 uGlowPos[6]; // windows mirrored in the water: xyz, size
-uniform vec3 uGlowCol[6];
-uniform float uLevel;
-uniform float uCalm;
-varying vec3 vWorld;
-
-float edgeZ(float x) {
-  return -8.2 + 0.55 * sin(x * 1.1 + 0.4) + 0.35 * sin(x * 2.9 + 2.1) + 0.2 * sin(x * 6.3);
-}
-
-void main() {
-  vec3 toCam = cameraPosition - vWorld;
-  float dist = length(toCam);
-  vec3 V = toCam / dist;
-  float floorY = vWorld.z < edgeZ(vWorld.x) ? -7.5 : 0.0;
-  float depth = vWorld.y - floorY;
-  // Slow swell and fine ripples, calmer as they fade with distance.
-  vec2 p = vWorld.xz;
-  vec2 g = vec2(0.0);
-  g += vec2(cos(p.x * 0.9 + uTime * 0.7), sin(p.y * 0.8 - uTime * 0.6)) * 0.02;
-  g += vec2(sin(p.y * 2.3 + uTime * 1.3 + p.x), cos(p.x * 2.1 - uTime * 1.1)) * 0.018;
-  float fade = 1.0 - smoothstep(10.0, 45.0, dist);
-  g += (vec2(vnoise(p * 3.1 + uTime * 0.3), vnoise(p * 3.1 - uTime * 0.27 + 7.0)) - 0.5) * 0.11 * fade;
-  // Rings from footsteps, splashes, tentacles.
-  for (int i = 0; i < 16; i++) {
-    vec4 r = uRipples[i];
-    if (r.w <= 0.0) continue;
-    float age = uTime - r.z;
-    if (age < 0.0 || age > 4.0) continue;
-    vec2 d = p - r.xy;
-    float len = length(d);
-    float front = age * 2.4;
-    float x = len - front;
-    float env = exp(-x * x * 5.0) * exp(-age * 1.1) * r.w;
-    g += (d / max(len, 1e-3)) * cos(x * 11.0) * env * 0.35;
-  }
-  g *= uCalm;
-  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
-  float NdV = max(dot(N, V), 1e-3);
-  vec3 R = reflect(-V, N);
-  float F = 0.05 + 0.95 * pow(1.0 - NdV, 4.0);
-  // The hall mirrored: dark stone, the windows and flames as bright smears.
-  vec3 refl = mix(uEnvGround, uEnvSky, smoothstep(-0.2, 0.5, R.y)) * 0.8;
-  // The lit haze at the far end lies along the water in broken bars.
-  refl += uFogSunColor * pow(max(dot(R, uSunDisc), 0.0), 5.0) * 1.1;
-  for (int i = 0; i < 6; i++) {
-    vec4 gp = uGlowPos[i];
-    if (gp.w <= 0.0) continue;
-    vec3 d = gp.xyz - vWorld;
-    float l = length(d);
-    float c = dot(R, d / l);
-    float w = gp.w / l;
-    refl += uGlowCol[i] * smoothstep(1.0 - w * w * 0.9, 1.0, c) * 1.2;
-  }
-  for (int i = 0; i < 3; i++) {
-    vec4 L = uPtPos[i];
-    if (L.w <= 0.0) continue;
-    vec3 d = L.xyz - vWorld;
-    float l = length(d);
-    float c = max(dot(R, d / l), 0.0);
-    refl += uPtCol[i].rgb * pow(c, 900.0 / (1.0 + l * 0.1)) * 1.5 / (1.0 + l * 0.08);
-  }
-  float murk = 1.0 - exp(-max(depth, 0.0) * 1.3);
-  vec3 body = mix(vec3(0.02, 0.06, 0.055), vec3(0.002, 0.009, 0.012), smoothstep(0.3, 3.0, depth));
-  body *= uAmbSky * 4.0 + pointLights(vWorld - vec3(0.0, 0.3, 0.0), vec3(0.0, 1.0, 0.0), V, vec3(0.3, 0.5, 0.45), 1.0, 0.5) * 0.25
-        + hallLight(vWorld - vec3(0.0, 0.3, 0.0), vec3(0.0, 1.0, 0.0)) * 2.5;
-  // Whatever is lit along the reflected ray shows in the water, softly.
-  refl += hallLight(vWorld + R * 3.0, -R) * 0.35;
-  // Seen from above it is black glass over drowned stone, creased by every ripple:
-  // slopes that tip toward the lancets catch a cold glint, the others fall dark.
-  float tilt = dot(N.xz, normalize(vec2(-0.6, 0.8)));
-  body *= 0.42 + 3.2 * sat(tilt * 2.2) + 0.25 * vnoise(p * 1.4 + uTime * 0.1);
-  vec3 Hw = normalize(uSunDir + V);
-  float glint = pow(max(dot(N, Hw), 0.0), 220.0) * fade;
-  vec3 col = mix(body, refl, F) + refl * 0.03 + uSunColor * glint * 0.8;
-  // Scum and floating petals of algae in the still corners.
-  float scum = smoothstep(0.62, 0.8, vnoise(p * 0.45) * 0.6 + vnoise(p * 1.7) * 0.4) * 0.35;
-  col = mix(col, vec3(0.05, 0.07, 0.04) * (uAmbSky * 3.0 + 0.2), scum * (1.0 - F));
-  col = applyFog(col, vWorld);
-  float alpha = mix(0.72, 0.98, murk);
-  alpha = max(alpha, F);
-  gl_FragColor = vec4(col, alpha);
+// Shallow and clear over the flagstones, black over the crypt.
+const DEPTH = /* glsl */ `
+float waterDepth(vec3 p) {
+  float edge = -8.2 + 0.55 * sin(p.x * 1.1 + 0.4) + 0.35 * sin(p.x * 2.9 + 2.1) + 0.2 * sin(p.x * 6.3);
+  return p.y + (p.z < edge ? 7.5 : 0.0);
 }
 `;
 
@@ -143,17 +44,23 @@ export class CathedralStage extends Stage {
     this.camDist = 1.4;
     this.pitchBias = -0.1;
     this.lighting = {
-      sunDir: [-0.5, 0.62, 0.6],
+      // Low sun behind the rose window: its panes lie across the flooded floor, right
+      // where he fights.
+      sunDir: [0.07, 0.6, -1],
       lightDir: [0, 0.32, -0.95],
-      sun: [0.72, 1.05, 1.0].map((v) => v * 1.15),
+      sun: [3.4, 4.1, 3.9],
+      soft: [0.03, 0.028],
+      hero: [0.42, 0.6, 0.6],
       back: [0.7, 1.7, 1.6],
-      ambSky: [0.12, 0.2, 0.22],
-      ambGround: [0.05, 0.08, 0.075],
+      ambSky: [0.2, 0.33, 0.35],
+      ambGround: [0.08, 0.13, 0.12],
       fog: [0.026, 0.06, 0.066],
       fogSun: [0.26, 0.6, 0.55],
       fogDensity: 0.0125,
       fogFalloff: 0.03,
       mist: [0.045, 1.1],
+      air: { all: 0.007, low: 0.05, foot: WATER_Y, fall: 1.0, tile: 8, torn: 1.3, drift: 0.1, far: 46, sun: 1.5, lamps: 0.7, sky: 0.5, fwd: 0.5 },
+      wade: [0.8, 1.0, 0.95, WATER_Y],
       envSky: [0.12, 0.3, 0.3],
       envGround: [0.02, 0.05, 0.05],
       rays: 0.55,
@@ -193,6 +100,8 @@ export class CathedralStage extends Stage {
         { t: 9.5, pos: [1.2, 3.2, 21], look: [0, 3.5, 8], fov: 46 },
       ],
     };
+    this.sunBox = { min: [-HALF_W, -1, END_Z - 0.6], max: [HALF_W, VAULT_TOP, ENTRY_Z] };
+    this.mirrorY = WATER_Y;
     this.preview = { pos: [3.2, 2.6, 14.5], look: [-0.6, 5.2, -12], fov: 50 };
     this.rand = mulberry32(31);
     this.ripples = Array.from({ length: 16 }, () => new THREE.Vector4());
@@ -237,10 +146,10 @@ export class CathedralStage extends Stage {
     const dark = amat('#2b312f', { pat: APAT.ashlar, param: 0.6, rough: 0.95 });
     const wood = amat('#3b2a1c', { pat: APAT.wood, param: 0.2, rough: 0.8 });
     const iron = amat('#2a2826', { pat: APAT.iron, rough: 0.6, metal: 0.7 });
-    const wax = amat('#d9ccb0', { rough: 0.6 });
+    const wax = amat('#d9ccb0', { pat: APAT.wax, rough: 0.5, param: 1.2 });
     const gold = amat('#a8843c', { pat: APAT.gold, rough: 0.35, metal: 1 });
     const glassBlue = amat('#4f86b8', { pat: APAT.glass, param: 3.2, rough: 0.3 });
-    const glassRose = amat('#7fb6c4', { pat: APAT.glass, param: 8.5, rough: 0.3 });
+    const glassRose = amat('#7fb6c4', { pat: APAT.glass, param: 7, rough: 0.3 });
     const cloth = (hex) => amat(hex, { pat: APAT.banner, param: 4.2, rough: 0.95, bump: 0 });
 
     // --- The floor, its broken edge, the crypt below ---------------------------------
@@ -329,7 +238,7 @@ export class CathedralStage extends Stage {
           shape.holes.push(hole);
         }
       }
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 1.1, bevelEnabled: false, curveSegments: 6 });
+      const g = extrude(shape, { depth: 1.1, bevelEnabled: false, curveSegments: 6 });
       // Shape x runs along world z; extrude along world x.
       const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(side, 0, 0));
       m.setPosition(side * (PILLAR_X - 0.55), 0, 0);
@@ -385,7 +294,7 @@ export class CathedralStage extends Stage {
         shape.holes.push(hole);
         wins.push(mid);
       }
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 1.2, bevelEnabled: false, curveSegments: 6 });
+      const g = extrude(shape, { depth: 1.2, bevelEnabled: false, curveSegments: 6 });
       const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(side, 0, 0));
       m.setPosition(side * HALF_W, 0, 0);
       B.add(g, stone, null, { matrix: m });
@@ -408,6 +317,8 @@ export class CathedralStage extends Stage {
       }
       // The aisle's low vault, a flat ceiling on ribs.
       B.box(HALF_W - PILLAR_X, 0.5, ENTRY_Z - END_Z, dark, place(side * (PILLAR_X + HALF_W) / 2, AISLE_TOP + 0.25, (ENTRY_Z + END_Z) / 2));
+      // The arches rise a little higher than that: close the gap behind their points.
+      B.box(0.3, 1.9, ENTRY_Z - END_Z, dark, place(side * (PILLAR_X + 0.75), AISLE_TOP + 1.2, (ENTRY_Z + END_Z) / 2));
       for (const z of [...PILLAR_Z, ...CRYPT_Z]) B.box(HALF_W - PILLAR_X, 0.35, 0.5, trim, place(side * (PILLAR_X + HALF_W) / 2, AISLE_TOP - 0.15, z));
       // Engaged half-columns on the outer wall.
       for (const z of [...PILLAR_Z, ...CRYPT_Z]) B.cylinder(0.45, 0.45, AISLE_TOP, pillarStone, place(side * (HALF_W - 0.1), AISLE_TOP / 2, z), 10);
@@ -489,7 +400,7 @@ export class CathedralStage extends Stage {
         h.closePath();
         shape.holes.push(h);
       }
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 1.4, bevelEnabled: false, curveSegments: 24 });
+      const g = extrude(shape, { depth: 1.4, bevelEnabled: false, curveSegments: 24 });
       B.add(g, stone, null, { matrix: place(0, 0, END_Z - 1.4) });
       g.dispose();
       // Rose glass and its tracery: spokes, rings of roundels.
@@ -540,7 +451,7 @@ export class CathedralStage extends Stage {
       shape.lineTo(-PILLAR_X, AISLE_TOP + 1);
       shape.lineTo(-HALF_W, AISLE_TOP + 1);
       shape.closePath();
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 1.2, bevelEnabled: false, curveSegments: 8 });
+      const g = extrude(shape, { depth: 1.2, bevelEnabled: false, curveSegments: 8 });
       B.add(g, stone, null, { matrix: place(0, 0, ENTRY_Z) });
       g.dispose();
       // Doors: planked, iron-strapped, set in a deep pointed portal.
@@ -660,7 +571,7 @@ export class CathedralStage extends Stage {
       B.cylinder(0.05, 0.05, 1.8, iron, place(x, 12.62, z, Math.PI / 2, 0, 0), 6);
     }
     // Weed trailing from the arches and down the pillars.
-    const weed = amat('#1d2e1c', { rough: 0.7, trans: 0.3 });
+    const weed = amat('#2a4426', { pat: APAT.leaf, rough: 0.4 });
     for (let k = 0; k < 26; k++) {
       const [px, pz] = PILLARS[Math.floor(rnd() * PILLARS.length)];
       const a = rnd() * Math.PI * 2;
@@ -707,37 +618,9 @@ export class CathedralStage extends Stage {
     this.group.add(this.chandelier);
 
     // --- The water ---------------------------------------------------------------------
-    this.waterMat = new THREE.ShaderMaterial({
-      uniforms: {
-        ...this.shared,
-        uRipples: { value: this.ripples },
-        uGlowPos: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
-        uGlowCol: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
-        uLevel: { value: WATER_Y },
-        uCalm: { value: 1 },
-      },
-      vertexShader: waterVert,
-      fragmentShader: waterFrag,
-      transparent: true,
-      depthWrite: true,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.SrcAlphaFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.ZeroFactor,
-      blendDstAlpha: THREE.OneFactor,
+    this.waterMat = makeWaterMaterial(this.shared, {
+      ripples: this.ripples, depth: DEPTH, shallow: [0.05, 0.13, 0.115], deep: [0.012, 0.045, 0.045], clear: 1.5,
     });
-    const gp = this.waterMat.uniforms.uGlowPos.value;
-    const gc = this.waterMat.uniforms.uGlowCol.value;
-    gp[0].set(ROSE.x, ROSE.y, ROSE.z, ROSE_R * 0.9);
-    gc[0].set(1.4, 2.6, 2.5);
-    gp[1].set(-3.6, 5, END_Z, 1.2);
-    gc[1].set(0.5, 1.0, 1.4);
-    gp[2].set(3.6, 5, END_Z, 1.2);
-    gc[2].set(0.5, 1.0, 1.4);
-    gp[3].set(-HALF_W, 5, 6, 0.9);
-    gc[3].set(0.3, 0.6, 0.9);
-    gp[4].set(HALF_W, 5, 0, 0.9);
-    gc[4].set(0.3, 0.6, 0.9);
     const wg = new THREE.PlaneGeometry(HALF_W * 2, ENTRY_Z - END_Z, 1, 1);
     wg.rotateX(-Math.PI / 2);
     this.water = new THREE.Mesh(wg, this.waterMat);
@@ -748,7 +631,7 @@ export class CathedralStage extends Stage {
   }
 
   makeMaterial() {
-    return makeArenaMaterial(this.shared, { floorY: 0, waterY: WATER_Y, caustic: [0.25, 0.55, 0.5] });
+    return makeArenaMaterial(this.shared, { floorY: 0, waterY: WATER_Y, caustic: [0.8, 1.0, 0.95] });
   }
 
   // The steady light of the nave, baked: the rose window, the lancets in the
@@ -758,15 +641,17 @@ export class CathedralStage extends Stage {
     const add = (x, y, z, color, k, range) => lights.push({ pos: [x, y, z], color: color.map((c) => c * k), range });
     const teal = [0.3, 0.95, 0.9];
     const blue = [0.3, 0.6, 1.0];
-    add(0, 15.5, END_Z + 2.2, teal, 2.2, 26);
+    add(0, 15.5, END_Z + 2.2, teal, 3.4, 30);
+    // Grey day from the doorway behind: what you see the near pillars by.
+    add(0, 9, ENTRY_Z - 2, [0.55, 0.8, 0.85], 2.6, 26);
     add(0, 8, END_Z + 3, teal, 1.4, 18);
     add(0, 2.5, END_Z + 7, teal, 0.9, 14);
     const zs = [ENTRY_Z, ...PILLAR_Z, ...CRYPT_Z, END_Z];
     for (let i = 0; i < zs.length - 1; i++) {
       const mid = (zs[i] + zs[i + 1]) / 2;
       for (const s of [-1, 1]) {
-        add(s * (PILLAR_X - 1.2), 15.2, mid, blue, 0.55, 10);
-        add(s * (HALF_W - 1.1), 5.4, mid, teal, 0.5, 8.5);
+        add(s * (PILLAR_X - 1.2), 15.2, mid, blue, 1.0, 11);
+        add(s * (HALF_W - 1.1), 5.4, mid, [0.35, 0.8, 1.0], 1.5, 10);
       }
     }
     const warm = [2.4, 1.15, 0.4];

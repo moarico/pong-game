@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surfaceGLSL, cloudShadeGLSL } from './surface.js';
 import { common, sharedUniforms, terrain as terrainGLSL, wind as windGLSL, atmosphere, shadow } from './glsl.js';
 import { SUN_AZIMUTH, TERRAIN } from './config.js';
 import { inoise, inoise5 } from './noise.js';
@@ -188,6 +189,9 @@ ${windGLSL}
 ${landGLSL}
 ${atmosphere}
 ${shadow}
+${surfaceGLSL}
+${cloudShadeGLSL}
+uniform float uInMirror;
 varying vec3 vWorld;
 varying vec3 vShadow;
 varying vec3 vNormal;
@@ -224,6 +228,25 @@ void main() {
   vec3 alb = mix(soil, canopy, far);
   float plumes = smoothstep(0.55, 0.85, vnoise(p * 3.3) * 0.6 + vnoise(p * 9.1) * 0.4) * far;
 
+  // Trodden earth, roots and litter underfoot; further out the clumps and hollows of
+  // the canopy, which the low sun rakes across.
+  float pit = 1.0;
+  float gritty = 0.0;
+  if (uInMirror < 0.5) {
+    float near = 1.0 - smoothstep(8.0, 32.0, dist);
+    if (near > 0.0) {
+      vec4 e1 = surf(p * 0.62, SURF_EARTH);
+      vec4 e2 = surf(p.yx * 2.3, SURF_EARTH);
+      N = normalize(N + vec3(e1.x + e2.y * 0.6, 0.0, e1.y + e2.x * 0.6) * near * 0.9);
+      pit = mix(1.0, e1.w * mix(0.6, 1.0, e2.w) * 1.5, near);
+      gritty = near;
+    }
+    vec4 e3 = surf(p * 0.043 + 0.2, SURF_EARTH);
+    N = normalize(N + vec3(e3.x, 0.0, e3.y) * far * 0.5);
+    alb *= mix(1.0, 0.72 + 0.5 * e3.w, far);
+    alb *= mix(1.0, 0.6 + 0.5 * min(pit, 1.2), near);
+  }
+
   // Beyond the hilltop the pampas gives way to dark scrub and pine on the headlands,
   // with pale rock where the land meets the sea.
   // Further out: golden meadows on the lower slopes, dark pine woods in the folds and
@@ -246,6 +269,12 @@ void main() {
     vec3 woods = mix(vec3(0.035, 0.038, 0.022), vec3(0.08, 0.07, 0.035), scrubN);
     vec3 scrub = mix(meadow, woods, forest);
     scrub = mix(scrub, rock, sat((1.0 - smoothstep(1.5, 9.0, vWorld.y)) * 0.8 + smoothstep(0.5, 0.75, 1.0 - N.y) * 0.6));
+    // Crags where it is steep: ledges, gullies, broken faces.
+    float bare = smoothstep(0.35, 0.7, 1.0 - N.y);
+    vec3 dN;
+    vec2 r = surfTri(vWorld * 0.011, N, SURF_ROCK, dN);
+    N = normalize(N + dN * wild * mix(0.35, 1.1, bare));
+    scrub *= 0.62 + 0.62 * r.y;
     alb = mix(alb, scrub, wild);
   }
 
@@ -265,11 +294,14 @@ void main() {
     vec3 shoreCol = mix(sand, rock * mix(0.8, 1.1, n), steep);
     shoreCol = mix(shoreCol, mix(vec3(0.2, 0.18, 0.12), vec3(0.06, 0.09, 0.07), smoothstep(-0.5, -5.0, vWorld.y + (patchN - 0.5) * 3.0)), under);
     alb = mix(alb, shoreCol, beach);
+    vec4 e = surf(p * mix(0.3, 0.12, steep), steep > 0.5 ? SURF_ROCK : SURF_EARTH);
+    N = normalize(N + vec3(e.x, 0.0, e.y) * beach * mix(0.4, 1.0, steep));
+    alb *= mix(1.0, 0.65 + 0.5 * e.w, beach);
   }
   float solid = max(wild, beach);
   plumes *= 1.0 - solid;
 
-  float sunVis = vSunVis * charShadow(vShadow);
+  float sunVis = vSunVis * charShadow(vShadow) * cloudShade(p);
   float fwd = sat(dot(-V, L));
   float NdL = dot(N, L);
   float diff = mix(sat(NdL * 2.0 + 0.1) * 0.4, sat(NdL * 0.6 + 0.55), far);
@@ -280,7 +312,11 @@ void main() {
   sun *= exp(min(vWorld.y, 0.0) * 0.35);
   vec3 col = alb * sun * (diff + trans * vec3(1.1, 0.85, 0.55));
   col += vec3(0.9, 0.75, 0.55) * plumes * sun * (0.08 + trans * 0.9);
-  col += alb * mix(uAmbGround, uAmbSky, 0.65) * mix(0.35, 1.0, far) * mix(1.0, 0.5, under);
+  col += alb * mix(uAmbGround, uAmbSky, 0.65) * mix(0.35 * pit, 1.0, far) * mix(1.0, 0.5, under);
+  // The waves gather the sun into a bright net on the seabed.
+  if (under > 0.0 && dist < 900.0) col += alb * sun * causticLight(p * 0.35, uTime) * under * 2.4 * exp(vWorld.y * 0.3) * (1.0 - smoothstep(400.0, 900.0, dist));
+  // Grit and dew catch the light along the ground.
+  col += sun * gritty * pit * 0.05 * pow(sat(dot(N, normalize(L + V))), 24.0);
   // Wet sand holds a sheen of the sky and a smear of the sun.
   float gloss = wet * beach * (1.0 - steep) * (1.0 - under);
   float fres = pow(1.0 - sat(dot(N, V)), 4.0);

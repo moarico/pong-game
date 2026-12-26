@@ -39,6 +39,7 @@ export const PK = { soft: 0, flame: 1, smoke: 2, ember: 3, shard: 4, bubble: 5, 
 const partVert = /* glsl */ `
 ${common}
 ${sharedUniforms}
+uniform float uInMirror;
 attribute vec4 aCol;
 attribute vec4 aInfo; // size, kind, seed, spin
 uniform float uPointScale;
@@ -51,7 +52,7 @@ void main() {
   vWorld = position;
   vec4 mv = viewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = aCol.a > 0.0 ? clamp(aInfo.x * uPointScale / max(-mv.z, 0.1), 1.0, 256.0) : 0.0;
+  gl_PointSize = aCol.a > 0.0 ? clamp(aInfo.x * uPointScale / max(-mv.z, 0.1), 1.0, 256.0) * (uInMirror > 0.0 ? uInMirror : 1.0) : 0.0;
 }
 `;
 

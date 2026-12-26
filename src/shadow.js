@@ -39,24 +39,30 @@ export class CharacterShadow {
     this.shared.uShadowMap.value = depth;
   }
 
-  // extra: other casters' positions; the map widens to take in those nearby.
-  render(renderer, scene, center, sunDir, extra = []) {
+  // extra: other casters { pos, r }; the map widens to take in those nearby. hall: the
+  // things in there are taller than a man, so the light starts from further back.
+  render(renderer, scene, center, sunDir, extra = [], hall = false) {
     const cam = this.camera;
+    this.back = hall ? 22 : 8;
+    this.range = hall ? 62 : 40;
+    cam.far = this.range;
     cam.position.copy(center).addScaledVector(sunDir, this.back);
     cam.lookAt(center);
     cam.updateMatrixWorld();
     // Fit the view (in the light's frame) around everyone within reach.
     let half = 1.4;
     const inv = cam.matrixWorldInverse;
-    for (const p of extra) {
-      if (p.distanceToSquared(center) > 13 * 13) continue;
-      this.tmp = (this.tmp || new THREE.Vector3()).copy(p).applyMatrix4(inv);
-      half = Math.max(half, Math.abs(this.tmp.x) + 1.1, Math.abs(this.tmp.y) + 1.3);
+    for (const { pos, r } of extra) {
+      const reach = 12 + r * 1.5;
+      if (pos.distanceToSquared(center) > reach * reach) continue;
+      this.tmp = (this.tmp || new THREE.Vector3()).copy(pos).applyMatrix4(inv);
+      half = Math.max(half, Math.abs(this.tmp.x) + r, Math.abs(this.tmp.y) + r + 0.1);
     }
-    half = Math.min(half, 13);
+    half = Math.min(half, 15);
     // Ease the size so the penumbra doesn't pump.
     this.half = this.half ? this.half + (half - this.half) * 0.12 : half;
-    if (Math.abs(cam.right - this.half) > 1e-3) {
+    if (Math.abs(cam.right - this.half) > 1e-3 || this.lastRange !== this.range) {
+      this.lastRange = this.range;
       cam.left = -this.half;
       cam.right = this.half;
       cam.top = this.half;

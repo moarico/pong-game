@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mistGLSL } from './mist.js';
 
 // HDR post chain: light shafts, bloom, eye adaptation, lens flare, filmic tone map.
 // The scene target's alpha channel is an occlusion mask: 0 where open sky lets
@@ -20,12 +21,14 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 // Sky near the sun, masked by whatever stands in front of it.
 const raysPrefilter = /* glsl */ `
 ${lumaFn}
+${mistGLSL}
 uniform sampler2D tScene;
 uniform vec2 uSunUV;
 uniform float uAspect;
 varying vec2 vUv;
 void main() {
   vec4 s = texture(tScene, vUv);
+  s.rgb = throughMist(s.rgb, vUv);
   vec3 c = clamp(s.rgb, 0.0, 60.0) * (1.0 - clamp(s.a, 0.0, 1.0));
   vec2 d = (vUv - uSunUV) * vec2(uAspect, 1.0);
   float w = exp(-dot(d, d) * 16.0);
@@ -67,8 +70,12 @@ ${lumaFn}
 uniform sampler2D tSrc;
 uniform vec2 uTexel;
 uniform float uKaris;
+${mistGLSL}
 varying vec2 vUv;
-vec3 tap(vec2 o) { return clamp(texture(tSrc, vUv + o * uTexel).rgb, 0.0, 80.0); }
+vec3 tap(vec2 o) {
+  vec3 c = clamp(texture(tSrc, vUv + o * uTexel).rgb, 0.0, 80.0);
+  return uKaris > 0.5 ? throughMist(c, vUv + o * uTexel) : c;
+}
 float kw(vec3 c) { return mix(1.0, 1.0 / (1.0 + lum(c) * 0.2), uKaris); }
 void main() {
   vec3 a = tap(vec2(-2.0, 2.0));
@@ -123,13 +130,14 @@ uniform sampler2D tDepth;
 uniform vec2 uClip;
 uniform vec3 uDof;
 uniform float uMaxBlur;
+${mistGLSL}
 varying vec2 vUv;
 float viewZ(float d) {
   float z = d * 2.0 - 1.0;
   return 2.0 * uClip.x * uClip.y / (uClip.y + uClip.x - z * (uClip.y - uClip.x));
 }
 void main() {
-  vec3 c = texture(tScene, vUv).rgb;
+  vec3 c = throughMist(texture(tScene, vUv).rgb, vUv);
   float z = viewZ(texture(tDepth, vUv).r);
   float f = uDof.x;
   float coc = z > f ? (1.0 - f / z) * uDof.y : -min((f / z - 1.0) * uDof.z, uMaxBlur);
@@ -315,7 +323,35 @@ uniform int uDebug;
 uniform float uGrain;
 uniform sampler2D tAo;
 uniform float uAo;
+uniform sampler2D tDepth;
+uniform vec2 uClip;
+${mistGLSL}
 varying vec2 vUv;
+
+float viewZ(float d) {
+  float z = d * 2.0 - 1.0;
+  return 2.0 * uClip.x * uClip.y / (uClip.y + uClip.x - z * (uClip.y - uClip.x));
+}
+// The mist is worked out small: spread it from the neighbours at a like distance, so
+// what hangs behind a sleeve does not spill over it.
+vec4 mistAt(vec2 uv) {
+  float z = viewZ(textureLod(tDepth, uv, 0.0).r);
+  vec2 p = uv / uMistTexel - 0.5;
+  vec2 b = floor(p);
+  vec2 f = p - b;
+  vec4 sum = vec4(0.0);
+  float ws = 0.0;
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    vec2 o = vec2(float(i), float(j));
+    vec2 q = (b + o + 0.5) * uMistTexel;
+    vec2 k = mix(1.0 - f, f, o);
+    float dz = abs(viewZ(textureLod(tDepth, q, 0.0).r) - z) / (0.12 + z * 0.06);
+    float w = (k.x * k.y + 0.004) / (1.0 + dz * dz * 24.0);
+    sum += textureLod(tMist, q, 0.0) * w;
+    ws += w;
+  }
+  return sum / max(ws, 1e-5);
+}
 
 // ACES fitted (Stephen Hill).
 vec3 acesFit(vec3 c) {
@@ -365,17 +401,20 @@ void main() {
   col.g = texture(tScene, uv).g;
   col.b = texture(tScene, uv + dc * ca).b;
   col = clamp(col, 0.0, 1e4);
-  if (uDofOn > 0.5) {
-    vec4 dof = texture(tDof, uv);
-    col = mix(col, dof.rgb, smoothstep(0.35, 1.2, dof.a));
-  }
-
   vec3 ex = texture(tExposure, vec2(0.5)).rgb;
   if (uAo > 0.0) {
     // Fire, glass and glowing crystal make their own light: leave them be.
     float ao = texture(tAo, uv).r;
     ao = mix(1.0, ao, uAo * (1.0 - smoothstep(0.35, 1.3, lum(col) * ex.r)));
     col *= vec3(ao, mix(ao, 1.0, 0.03), mix(ao, 1.0, 0.07));
+  }
+  if (uMistTexel.x > 0.0) {
+    vec4 m = mistAt(uv);
+    col = col * m.a + m.rgb;
+  }
+  if (uDofOn > 0.5) {
+    vec4 dof = texture(tDof, uv);
+    col = mix(col, dof.rgb, smoothstep(0.35, 1.2, dof.a));
   }
 
   vec3 bloom = texture(tBloom, uv).rgb * uBloomNorm;
@@ -476,12 +515,12 @@ export class Post {
       ...extra,
     });
     this.m = {
-      prefilter: mat(raysPrefilter, { tScene: { value: null }, uSunUV: { value: new THREE.Vector2() }, uAspect: { value: 1 } }),
+      prefilter: mat(raysPrefilter, { tMist: { value: null }, uMistTexel: { value: new THREE.Vector2() }, tScene: { value: null }, uSunUV: { value: new THREE.Vector2() }, uAspect: { value: 1 } }),
       blur: mat(raysBlur, {
         tSrc: { value: null }, uSunUV: { value: new THREE.Vector2() }, uStep: { value: 1 },
         uDecay: { value: 0.96 }, uRes: { value: new THREE.Vector2() },
       }),
-      down: mat(bloomDown, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uKaris: { value: 0 } }),
+      down: mat(bloomDown, { tMist: { value: null }, uMistTexel: { value: new THREE.Vector2() }, tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uKaris: { value: 0 } }),
       // Each wider level adds a little less: a bright core without a veil over everything.
       up: mat(bloomUp, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uScale: { value: 0.7 } }, {
         blending: THREE.CustomBlending,
@@ -490,6 +529,7 @@ export class Post {
         blendDst: THREE.OneFactor,
       }),
       dofPrep: mat(dofPrep, {
+        tMist: { value: null }, uMistTexel: { value: new THREE.Vector2() },
         tScene: { value: null }, tDepth: { value: null }, uClip: { value: new THREE.Vector2(0.1, 1000) },
         uDof: { value: new THREE.Vector3(4, 2, 7) }, uMaxBlur: { value: 12 },
       }),
@@ -502,6 +542,7 @@ export class Post {
         uDt: { value: 0 }, uInit: { value: 1 }, uKey: { value: 0.2 }, uRange: { value: new THREE.Vector2(0.06, 2.0) },
       }),
       composite: mat(compositeFrag, {
+        tMist: { value: null }, uMistTexel: { value: new THREE.Vector2() }, tDepth: { value: null }, uClip: { value: new THREE.Vector2(0.1, 1000) },
         tScene: { value: null }, tBloom: { value: null }, tRays: { value: null }, tExposure: { value: null },
         uSunUV: { value: new THREE.Vector2() }, uSunOn: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 },
         uBloom: { value: 0.06 }, uBloomNorm: { value: 1 }, uRays: { value: 0.26 }, uFlare: { value: 4 },
@@ -519,6 +560,8 @@ export class Post {
     this.focus = 4;
     this.dof = 1;
     this.ao = 0;
+    this.mist = null; // volumetric mist (see mist.js), set by main.js
+    this.mistDiv = 4;
   }
 
   rt(w, h, opts = {}) {
@@ -550,6 +593,10 @@ export class Post {
     const dofB = this.rt(hw, hh);
     const aoA = this.rt(hw, hh);
     const aoB = this.rt(hw, hh);
+    const mw = Math.max(1, Math.round(w / this.mistDiv));
+    const mh = Math.max(1, Math.round(h / this.mistDiv));
+    const mistA = this.rt(mw, mh);
+    const mistB = this.rt(mw, mh);
     const bloom = [];
     let bw = w;
     let bh = h;
@@ -574,8 +621,8 @@ export class Post {
       stencilBuffer: false,
       generateMipmaps: false,
     });
-    this.targets = { scene, raysA, raysB, bloom, dofA, dofB, aoA, aoB, ldr };
-    this.all = [scene, raysA, raysB, dofA, dofB, aoA, aoB, ...bloom, ...(ldr ? [ldr] : [])];
+    this.targets = { scene, raysA, raysB, bloom, dofA, dofB, aoA, aoB, mistA, mistB, ldr };
+    this.all = [scene, raysA, raysB, dofA, dofB, aoA, aoB, mistA, mistB, ...bloom, ...(ldr ? [ldr] : [])];
     this.msaa = msaa;
     this.outW = outW;
     this.outH = outH;
@@ -607,6 +654,17 @@ export class Post {
     r.setClearColor(0x000000, 1);
     r.clear(true, true, false);
     r.render(scene, camera);
+
+    // The air between: shafts of light, mist over the water.
+    const misty = this.mist?.active;
+    if (misty) this.mist.render(this, camera, T.scene.depthTexture, T.mistA, T.mistB);
+    for (const k of ['prefilter', 'down', 'dofPrep', 'composite']) {
+      const u = m[k].uniforms;
+      u.tMist.value = misty ? T.mistA.texture : null;
+      u.uMistTexel.value.set(misty ? 1 / T.mistA.width : 0, misty ? 1 / T.mistA.height : 0);
+    }
+    m.composite.uniforms.tDepth.value = T.scene.depthTexture;
+    m.composite.uniforms.uClip.value.set(camera.near, camera.far);
 
     // Depth of field focused on the samurai: soft foreground grass, gently hazy distance.
     const dofOn = this.dof > 0;

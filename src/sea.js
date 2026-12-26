@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { common, sharedUniforms, atmosphere, terrain as terrainGLSL } from './glsl.js';
+import { common, sharedUniforms, atmosphere, terrain as terrainGLSL, mirrorGLSL } from './glsl.js';
 import { SUN_AZIMUTH } from './config.js';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +32,7 @@ ${common}
 ${sharedUniforms}
 ${terrainGLSL}
 ${atmosphere}
+${mirrorGLSL}
 uniform sampler2D uSeabed;
 uniform float uMapSize;
 uniform float uMapOk;
@@ -144,6 +145,12 @@ void main() {
 
   float F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
   vec3 refl = skyAbove(R) * 0.6;
+  // The real picture of what stands over the bay: the hills upside down in it, the
+  // clouds, the burning west. Waves too small to see smear it; rough water loses it.
+  if (uMirrorP.y > 0.5) {
+    vec3 m = mirrorAt(vWorld, -g * 0.55, min(dist, 420.0), clamp(0.18 + rough * 1.6, 0.0, 0.8));
+    refl = mix(refl, min(m, vec3(12.0)) * 0.78, 0.8);
+  }
   // The water itself: clear green over sand in the shallows, dark and blue in the
   // deep, lit a little by the low sun shining through the wave crests.
   float murk = 1.0 - exp(-max(depth, 0.0) * 0.28);

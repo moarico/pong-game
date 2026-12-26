@@ -31,6 +31,17 @@ export function mat(hex, o = {}) {
   };
 }
 
+// THREE.ExtrudeGeometry, but with its holes always facing the right way. (It only puts
+// the winding of holes right when the outline runs one way round; the other way, the
+// insides of windows come out back to front and are never drawn.)
+export function extrude(shape, opts) {
+  const { shape: pts, holes } = shape.extractPoints(opts.curveSegments ?? 12);
+  if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+  const s = new THREE.Shape(pts);
+  s.holes = holes.map((h) => new THREE.Path(h));
+  return new THREE.ExtrudeGeometry(s, opts);
+}
+
 export class MeshBuilder {
   constructor(boneIndex) {
     this.boneIndex = boneIndex;

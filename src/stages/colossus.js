@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Boss, vol, clamp, lerp, smooth, easeOut, easeIn, easeInOut, damp, wrapAngle } from '../boss.js';
-import { MeshBuilder, mat } from '../meshbuilder.js';
+import { MeshBuilder, mat, extrude } from '../meshbuilder.js';
 import { PAT } from '../charmat.js';
 import { PK, SHAPE } from '../vfx.js';
 import { gearShape } from '../arenamat.js';
@@ -180,7 +180,7 @@ export class Colossus extends Boss {
       g.dispose();
     };
     const gear = (B, r, teeth, thick, m, matrix, spokes = 5) => {
-      const g = new THREE.ExtrudeGeometry(gearShape(r, teeth, { spokes, tooth: 0.12 }), { depth: thick, bevelEnabled: false, curveSegments: 8 });
+      const g = extrude(gearShape(r, teeth, { spokes, tooth: 0.12 }), { depth: thick, bevelEnabled: false, curveSegments: 8 });
       g.translate(0, 0, -thick / 2);
       B.add(g, m, null, { matrix, uvFn: (p) => [p.x, p.y] });
       g.dispose();
@@ -457,7 +457,7 @@ export class Colossus extends Boss {
       shape.absarc(0, 0, 1.05, 0.62, Math.PI * 2 - 0.62, false);
       shape.absarc(0, 0, 0.5, Math.PI * 2 - 0.9, 0.9, true);
       shape.closePath();
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 14 });
+      const g = extrude(shape, { depth: 0.55, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 14 });
       g.translate(0, 0, -0.275);
       B.add(g, iron, null, { matrix: m4(0, 0, 4.25, 0, -Math.PI / 2, -Math.PI / 2), uvFn: (p) => [p.x, p.y] });
       g.dispose();
@@ -1246,7 +1246,7 @@ export class Colossus extends Boss {
     const P = this.g.player.pos;
     const dir = new THREE.Vector3(P.x - hand.x, 0, P.z - hand.z).normalize();
     const B = new MeshBuilder(null);
-    const g = new THREE.ExtrudeGeometry(gearShape(0.95, 16, { spokes: 5, tooth: 0.12 }), { depth: 0.25, bevelEnabled: false });
+    const g = extrude(gearShape(0.95, 16, { spokes: 5, tooth: 0.12 }), { depth: 0.25, bevelEnabled: false });
     g.translate(0, 0, -0.125);
     B.add(g, mat('#c4953f', { pat: PAT.brass, rough: 0.3, metal: 1 }), null, { uvFn: (p) => [p.x, p.y] });
     g.dispose();

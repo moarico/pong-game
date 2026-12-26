@@ -32,6 +32,10 @@ export const LIGHT = {
   fogFalloff: 1 / 420, // clears with height
   mist: 0.00012, // a thin sea mist lying in the bay and the valleys
   mistFalloff: 1 / 26,
+  // The air on the hilltop: a ground mist lying in the grass, torn by the wind, blazing
+  // where you look through it toward the sun.
+  air: { all: 0.0005, low: 0.0065, foot: 0, fall: 0.42, tile: 21, torn: 1.7, drift: 1.1, far: 150, sun: 0.55, sky: 0.8, fwd: 0.62, land: true },
+  ao: 0.55,
 };
 
 // The world: a grassy hilltop 150 m above a bay. The land rolls over a crest toward
@@ -117,13 +121,16 @@ export const TRAIL_STEPS = 8;
 // between minScale and maxScale (never above the screen's own pixel ratio). out: the
 // most screen pixels per CSS pixel the finished frame is drawn at (it is scaled up
 // with a sharp filter when the internal resolution is lower). Phones start on low.
+// mirror: size of the planar reflection as a share of the frame (0: none). mist: steps
+// of the volumetric march (0: none), worked out at 1/mistDiv size. sunMap: texels
+// across a hall's own shadow map.
 export const QUALITY = {
-  high: { name: 'high', scale: 1.5, minScale: 0.8, maxScale: 1.5, out: 2, msaa: 4, grass: 1.0, plumes: 1.0, motes: 1.0, bloomLevels: 6, shadowSize: 1024, dof: 1 },
-  medium: { name: 'medium', scale: 1.2, minScale: 0.75, maxScale: 1.45, out: 2, msaa: 4, grass: 0.6, plumes: 0.65, motes: 0.7, bloomLevels: 6, shadowSize: 1024, dof: 1 },
-  low: { name: 'low', scale: 1.3, minScale: 0.8, maxScale: 1.6, out: 2, msaa: 4, grass: 0.45, plumes: 0.5, motes: 0.5, bloomLevels: 5, shadowSize: 1024, dof: 0 },
+  high: { name: 'high', scale: 1.5, minScale: 0.8, maxScale: 1.5, out: 2, msaa: 4, grass: 1.0, plumes: 1.0, motes: 1.0, bloomLevels: 6, shadowSize: 2048, dof: 1, mirror: 0.5, mist: 18, mistDiv: 3, sunMap: 2048 },
+  medium: { name: 'medium', scale: 1.2, minScale: 0.75, maxScale: 1.45, out: 2, msaa: 4, grass: 0.6, plumes: 0.65, motes: 0.7, bloomLevels: 6, shadowSize: 1024, dof: 1, mirror: 0.42, mist: 14, mistDiv: 4, sunMap: 2048 },
+  low: { name: 'low', scale: 1.3, minScale: 0.8, maxScale: 1.6, out: 2, msaa: 4, grass: 0.45, plumes: 0.5, motes: 0.5, bloomLevels: 5, shadowSize: 1024, dof: 0, mirror: 0.36, mist: 11, mistDiv: 4, sunMap: 1024 },
 };
 // For weak devices: fewer pixels, no multisampling, less grass.
-QUALITY.lowest = { name: 'lowest', scale: 0.9, minScale: 0.7, maxScale: 1.1, out: 1.5, msaa: 0, grass: 0.28, plumes: 0.32, motes: 0.35, bloomLevels: 4, shadowSize: 512, dof: 0 };
+QUALITY.lowest = { name: 'lowest', scale: 0.9, minScale: 0.7, maxScale: 1.1, out: 1.5, msaa: 0, grass: 0.28, plumes: 0.32, motes: 0.35, bloomLevels: 4, shadowSize: 512, dof: 0, mirror: 0, mist: 0, mistDiv: 4, sunMap: 1024 };
 // The internal resolutions the dynamic scaler steps between.
 export const SCALES = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.45, 1.6];
 export const QUALITY_ORDER = ['lowest', 'low', 'medium', 'high'];

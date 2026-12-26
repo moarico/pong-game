@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { common, sharedUniforms, atmosphere, lights, specAA, solidGLSL } from './glsl.js';
+import { common, sharedUniforms, atmosphere, shadow, lights, specAA, solidGLSL, lightingGLSL } from './glsl.js';
+import { surfaceGLSL } from './surface.js';
 import { lightVolumeGLSL } from './lightvolume.js';
 
 // ---------------------------------------------------------------------------
@@ -83,7 +84,14 @@ ${solidGLSL}
 ${lightVolumeGLSL}
 ${sharedUniforms}
 ${atmosphere}
+${shadow}
 ${lights}
+${surfaceGLSL}
+${lightingGLSL}
+uniform mat4 uShadowMatrix;
+uniform float uInMirror;
+uniform vec3 uHero;
+uniform vec4 uWade; // caustic light: colour, and the height of the water it dances over
 uniform float uGroundY;
 uniform vec4 uHat;
 uniform vec4 uFlash;
@@ -174,9 +182,28 @@ float hatOcclusion(vec3 p, vec3 n, bool isHat) {
   return 1.0 - 0.58 * inside * (1.0 - smoothstep(0.2, 0.55, dy));
 }
 
+// A surface map laid onto coordinates fixed to the body (three planes, each turned to
+// follow the limb): returns how the normal leans, roughness and height.
+vec4 bodyMap(vec3 q, vec3 N, float layer, out vec3 lean) {
+  vec3 nb = abs(normalize(cross(dFdx(q), dFdy(q)) + 1e-9));
+  vec3 w = max(nb - 0.3, 0.0);
+  w /= max(w.x + w.y + w.z, 1e-4);
+  vec3 dx = dFdx(q);
+  vec3 dy = dFdy(q);
+  vec4 sum = vec4(0.0);
+  lean = vec3(0.0);
+  vec3 T;
+  vec3 B;
+  if (w.x > 0.02) { vec4 s = surfG(q.zy, dx.zy, dy.zy, layer); uvFrame(N, vWorld, q.zy, T, B); lean += (T * s.x + B * s.y) * w.x; sum += s * w.x; }
+  if (w.y > 0.02) { vec4 s = surfG(q.xz, dx.xz, dy.xz, layer); uvFrame(N, vWorld, q.xz, T, B); lean += (T * s.x + B * s.y) * w.y; sum += s * w.y; }
+  if (w.z > 0.02) { vec4 s = surfG(q.xy, dx.xy, dy.xy, layer); uvFrame(N, vWorld, q.xy, T, B); lean += (T * s.x + B * s.y) * w.z; sum += s * w.z; }
+  return sum;
+}
+
 void main() {
-  vec3 N = normalize(vNormal);
-  if (!gl_FrontFacing) N = -N;
+  vec3 Ng = normalize(vNormal);
+  if (!gl_FrontFacing) Ng = -Ng;
+  vec3 N = Ng;
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = uSunDir;
   vec3 alb = vColor;
@@ -188,6 +215,14 @@ void main() {
   float rimAmt = vPatRim.y;
   vec3 emit = vec3(0.0);
   float sheen = 0.0;
+  float cav = 1.0; // light that reaches down into folds and pits
+  vec3 scat = vec3(0.16); // how far light wanders under the surface: red, green, blue
+  // The surface map this material wears: layer, tiles per metre, strength, on the body
+  // (bosses' hides) or on its own coordinates.
+  float mapLayer = -1.0;
+  float mapScale = 1.0;
+  float mapK = 0.0;
+  bool mapBody = false;
 
   if (pat == 1) {
     // Split cane in a twill: each strip floats over two and dives under two, stepping
@@ -211,11 +246,13 @@ void main() {
     alb *= mix(shade * 1.25, 0.8, far);
     N = bumpNormal(N, strip * dive * 0.0012 * (1.0 - far));
   } else if (pat == 9) {
+    mapLayer = SURF_CLOTH; mapScale = 4.6; mapK = 0.8;
     float m = damask(vUv);
     alb = mix(alb, alb * 1.4 + vec3(0.008, 0.008, 0.009), m * 0.32);
     rough = mix(rough, 0.6, m * 0.5);
   } else if (pat == 10) {
     // A traveller's cloak: damask worn thin, the hem torn into tatters, a few holes.
+    mapLayer = SURF_CLOTH; mapScale = 3.6; mapK = 0.9;
     float hem = vUv.y;
     float n = vnoise(vec2(vUv.x * 16.0, 0.0)) * 0.6 + vnoise(vec2(vUv.x * 43.0, 3.0)) * 0.4;
     float tear = 0.015 + 0.12 * n * n + 0.2 * smoothstep(0.9, 1.0, vnoise(vec2(vUv.x * 7.0, 7.0)));
@@ -225,6 +262,7 @@ void main() {
     alb = mix(alb, alb * 1.4 + vec3(0.006), m * 0.3);
     alb *= mix(0.72, 1.0, smoothstep(0.0, 0.06, hem - tear));
   } else if (pat == 2) {
+    mapLayer = SURF_CLOTH; mapScale = 4.6; mapK = 0.8;
     alb *= 0.88 + 0.12 * step(0.66, fract(vUv.x * 28.0));
   } else if (pat == 3) {
     float z = vUv.y * 34.0;
@@ -232,6 +270,7 @@ void main() {
     alb = mix(alb, vec3(0.13, 0.105, 0.085), (1.0 - smoothstep(0.24, 0.32, d)) * 0.9);
   } else if (pat == 4) {
     // Horizontal lacquered splints over dark mail.
+    mapLayer = SURF_METAL; mapScale = 3.5; mapK = 0.55;
     float f = fract(vUv.y * 13.0);
     float gap = smoothstep(0.8, 0.88, f);
     float mail = step(0.5, fract(vUv.x * 90.0 + step(0.5, fract(vUv.y * 90.0)) * 0.5));
@@ -245,6 +284,7 @@ void main() {
     N = bumpNormal(N, edge * 0.0015);
   } else if (pat == 6) {
     // Lacquered lames laced with dark silk.
+    mapLayer = SURF_METAL; mapScale = 3.5; mapK = 0.5;
     float f = fract(vUv.y * 22.0);
     float lace = step(0.86, fract(vUv.x * 14.0)) * step(0.2, f) * (1.0 - step(0.8, f));
     float groove = smoothstep(0.86, 0.96, f);
@@ -281,13 +321,18 @@ void main() {
                 + smoothstep(0.0055, 0.002, abs(p.y + 0.0585)) * smoothstep(0.024, 0.014, ax);
     float dots = vnoise(p * 2100.0);
     alb *= 1.0 - sat(beard) * mix(0.16, 0.42 * smoothstep(0.45, 0.8, dots), 1.0 - smoothstep(0.0001, 0.0005, fw)) * step(ax, 1.0);
-    float pores = vnoise(p * 1500.0) * (1.0 - smoothstep(0.0001, 0.0006, fw));
-    rough = clamp(rough + 0.12 * (pores - 0.5), 0.2, 1.0);
+    // Pores and the fine net of creases between them; oilier down the middle of the face.
+    mapLayer = SURF_HIDE; mapScale = 21.0; mapK = 0.3;
+    rough = clamp(rough - 0.1 * smoothstep(0.03, 0.0, ax) * step(ax, 0.2), 0.2, 1.0);
+    // Blood near the surface: cheeks, nose and ears redder, the brow paler.
+    alb *= mix(vec3(1.0), vec3(1.12, 0.9, 0.86), smoothstep(0.03, 0.0, length(vec2(ax - 0.038, p.y + 0.03))) * step(ax, 0.2) * 0.7);
+    scat = vec3(0.62, 0.24, 0.13);
   } else if (pat == 11) {
     emit = alb * rimAmt * uGlow.rgb * uGlow.a;
     rimAmt = 0.0;
   } else if (pat == 12) {
     // Scales in overlapping rows, each rimmed dark, every one its own shade.
+    mapLayer = SURF_HIDE; mapScale = 1.6; mapK = 0.35; mapBody = true;
     vec2 g = vUv * vec2(7.0, 9.0);
     float row = floor(g.y);
     g.x += 0.5 * mod(row, 2.0);
@@ -301,6 +346,7 @@ void main() {
     sheen = 1.0;
   } else if (pat == 13) {
     // Brushed brass plates on a riveted grid, dulled and greened in the seams.
+    mapLayer = SURF_METAL; mapScale = 1.1; mapK = 1.2;
     vec2 g = vUv * 1.6;
     vec2 f = fract(g);
     float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
@@ -338,10 +384,14 @@ void main() {
     alb *= (0.72 + 0.6 * mott) * (1.0 - 0.42 * folds) * (1.0 - 0.4 * net) * (0.88 + 0.24 * pore);
     float hgt = -folds * 0.03 - net * 0.010 + pore * 0.0035;
     N = bumpNormal(N, hgt / fq);
+    mapLayer = SURF_HIDE; mapScale = 0.62 * fq; mapK = 0.95; mapBody = true;
+    scat = vec3(0.42, 0.18, 0.13);
     rough = clamp(rough + 0.18 * mott - 0.16 * folds + 0.1 * pore, 0.12, 1.0);
     sheen = 0.5;
     bump = 0.0;
   } else if (pat == 15) {
+    mapLayer = SURF_STONE; mapScale = 0.9; mapK = 0.6; mapBody = true;
+    scat = vec3(0.34, 0.27, 0.2);
     float pits = vnoise(vUv * 55.0);
     float crack = smoothstep(0.025, 0.0, abs(vnoise(vUv * 7.0) - 0.5)) * 0.7;
     alb *= (0.86 + 0.18 * pits) * (1.0 - crack * 0.6);
@@ -364,7 +414,10 @@ void main() {
     N = bumpNormal(N, (ring - hole) * 0.01);
     rough = 0.3;
     sheen = 0.6;
+    mapLayer = SURF_HIDE; mapScale = 0.8; mapK = 0.6; mapBody = true;
+    scat = vec3(0.6, 0.2, 0.17);
   } else if (pat == 17) {
+    mapLayer = SURF_METAL; mapScale = 1.7; mapK = 1.3;
     // Dark hammered steel, scratched, bright where the edges have worn.
     float ham = vnoise(vUv * 38.0) * 0.6 + vnoise(vUv * 90.0) * 0.4;
     float scratch = smoothstep(0.012, 0.0, abs(vnoise(vec2(vUv.x * 140.0, vUv.y * 9.0)) - 0.5)) * 0.8;
@@ -373,6 +426,7 @@ void main() {
     N = bumpNormal(N, ham * 0.0025);
   } else if (pat == 18) {
     // Black hide over embers: short hair, and cracks glowing from within.
+    mapLayer = SURF_HIDE; mapScale = 1.3; mapK = 0.8; mapBody = true;
     float hair = vnoise(vec2(vUv.x * 380.0, vUv.y * 26.0));
     alb *= 0.8 + 0.3 * hair;
     float c = abs(vnoise(vUv * 3.2 + 1.7) - 0.5);
@@ -381,6 +435,7 @@ void main() {
     sheen = 0.3;
   } else if (pat == 7) {
     // Frosty tempered edge below a wavy hamon; mirror-polished body above it.
+    mapLayer = SURF_METAL; mapScale = 5.0; mapK = 0.1;
     float h = 0.6 + 0.07 * sin(vUv.y * 38.0) + 0.035 * sin(vUv.y * 91.0 + 1.3);
     float edgeM = smoothstep(h - 0.04, h + 0.04, vUv.x);
     rough = mix(rough, 0.3, edgeM);
@@ -417,6 +472,7 @@ void main() {
     emit = (uAmbSky * 0.9 + uSunColor * 0.05) * (1.0 - smoothstep(0.045, 0.085, length(vUv - vec2(0.13, 0.15))));
   } else if (pat == 22) {
     // Harness leather: grain, stitching down either edge, scuffed pale where it bends.
+    scat = vec3(0.24, 0.14, 0.08);
     float ed = min(vUv.x, 1.0 - vUv.x);
     float fw = fwidth(vUv.y);
     float grain = vnoise(vUv * vec2(26.0, 700.0)) * 0.6 + vnoise(vUv * vec2(9.0, 240.0)) * 0.4;
@@ -438,12 +494,41 @@ void main() {
     float slub = vnoise(vec2(vUv.x * 60.0, vUv.y * 900.0)) * 0.5 + vnoise(vec2(vUv.x * 900.0, vUv.y * 60.0)) * 0.5;
     alb *= mix(1.0, 0.62 + 0.62 * th, vis * 0.8) * (0.78 + 0.44 * slub);
     N = bumpNormal(N, th * 0.0009 * vis);
+    mapLayer = SURF_CLOTH; mapScale = 2.3; mapK = 0.5;
+  } else if (pat == 0) {
+    if (metal > 0.5) { mapLayer = SURF_METAL; mapScale = 3.0; mapK = 0.7; }
+    else if (bump > 0.0) { mapLayer = SURF_CLOTH; mapScale = 4.2; mapK = 0.8; }
+    else { mapLayer = SURF_HIDE; mapScale = 6.0; mapK = 0.25; }
   }
   if (bump > 0.0) N = bumpNormal(N, fabricHeight(vUv) * bump);
+  // What it is made of, close up: the lean of the normal, where it is rough, and the
+  // dark down in the weave, the pores, the pits.
+  if (mapLayer >= 0.0 && uInMirror < 0.5) {
+    vec4 s;
+    vec3 lean;
+    if (mapBody) s = bodyMap(vBind * mapScale, Ng, mapLayer, lean);
+    else {
+      vec3 T;
+      vec3 B;
+      s = surf(vUv * mapScale, mapLayer);
+      uvFrame(Ng, vWorld, vUv, T, B);
+      lean = T * s.x + B * s.y;
+    }
+    N = normalize(N + lean * mapK);
+    rough = clamp(rough + s.z * min(mapK, 1.0) * 0.55, 0.06, 1.0);
+    // (Kept so that on the whole neither darkens the figure, only gives it grain.)
+    cav = mix(1.0, min(s.w * 1.5, 1.15), min(mapK, 1.0) * 0.75);
+    alb *= mix(1.0, 0.68 + 0.66 * s.w, min(mapK, 1.0));
+  }
 
   float NdL = dot(N, L);
   float NdV = max(dot(N, V), 1e-3);
-  float diff = max((NdL + 0.3) / 1.3, 0.0);
+  // Skin: the red in the light has wandered furthest, so for it the pores are smoothed
+  // away and the edge of shadow runs on; blue stays where it fell.
+  float NdLg = dot(Ng, L);
+  vec3 diff = pat == 8
+    ? vec3(scatterDiffuse(mix(NdL, NdLg, 0.85), scat).r, scatterDiffuse(mix(NdL, NdLg, 0.5), scat).g, scatterDiffuse(mix(NdL, NdLg, 0.25), scat).b)
+    : scatterDiffuse(NdL, scat);
 
   // GGX specular.
   vec3 Hv = normalize(L + V);
@@ -470,33 +555,68 @@ void main() {
   // whose lights seldom stand right behind a foe).
   float fres = pow(1.0 - NdV, 3.2);
   float back = pow(sat(dot(-V, L)), 1.6);
-  float rim = fres * (0.12 + 1.5 * back) * sat(NdL + 0.6) * rimAmt * edgeAA * mix(1.0, 0.5, uArena);
+  float rim = fres * (0.18 + 2.5 * back) * sat(NdL + 0.7) * rimAmt * edgeAA * mix(1.0, 0.5, uArena);
 
   // Tall grass swallows the light around the legs; the brim shades the face.
   float grassOcc = mix(smoothstep(0.1, 1.1, vWorld.y - uGroundY), 1.0, uArena);
-  float sunVis = grassOcc * hatShadow(vWorld, normalize(vNormal), pat == 1);
+  float roomSun = grassOcc * hatShadow(vWorld, normalize(vNormal), pat == 1);
+  // The hall's shadows, then his own: an arm across the chest, a hat brim, a foe between
+  // him and the light. (Measured a little off the surface, more so when the map is coarse.)
+  vec3 hallVis = roomSun * hallSun(vWorld, Ng);
+  float self = 1.0;
+  if (hallVis.r + hallVis.g + hallVis.b > 0.004 && uInMirror < 0.5) {
+    float off = 0.012 + uShadowParams.x * 0.0018;
+    self = charShadow((uShadowMatrix * vec4(vWorld + (Ng + L * 0.6) * off, 1.0)).xyz);
+  }
+  // The hat's shade falls across the face softly enough to leave the eyes alive.
+  if (pat == 8 || pat == 20 || pat == 21) self = mix(self, 1.0, 0.7);
+  vec3 sunVis = hallVis * self;
   vec3 sun = uSunColor * sunVis;
-  vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y) * mix(0.5, 1.0, grassOcc) * hatOcclusion(vWorld, normalize(vNormal), pat == 1);
-
-  // Skin: light bleeds red across the edge of shadow.
-  if (pat == 8) sun *= vec3(1.0) + vec3(0.32, 0.02, -0.06) * smoothstep(-0.3, 0.05, NdL) * smoothstep(0.55, 0.1, NdL);
+  vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y) * mix(0.5, 1.0, grassOcc) * hatOcclusion(vWorld, normalize(vNormal), pat == 1) * cav;
 
   vec3 R = reflect(-V, N);
-  vec3 env = envColor(R) * mix(F0, 1.0, pow(1.0 - NdV, 5.0) * edgeAA) * (1.0 - rough) * (1.0 - rough);
+  float so = specOcclusion(NdV, cav, rough);
+  float fr5 = pow(1.0 - NdV, 5.0) * edgeAA;
+  vec3 env = envColor(R) * mix(F0, 1.0, fr5) * (1.0 - rough) * (1.0 - rough) * so;
 
   vec3 col = alb * (1.0 - metal) * (diff * sun + amb);
-  col += specCol * spec * sun;
+  col += specCol * spec * sun * so;
   col += specCol * env * mix(0.25, 1.0, metal);
-  col += uSunColor * rim * sunVis * mix(vec3(1.0), alb * 1.5 + 0.25, 0.35);
+  col += uSunColor * rim * hallVis * mix(0.75, 1.0, self) * mix(vec3(1.0), alb * 1.5 + 0.25, 0.35);
   // Thin cloth, straw and ears glow where the sun shines through them.
-  float thru = pow(sat(dot(-V, L)), 2.5) * (0.35 + 0.65 * sat(-NdL + 0.3));
-  col += alb * uSunColor * thru * trans * sunVis;
+  if (trans > 0.0) {
+    float thru = pow(sat(dot(-V, L)), 2.5) * (0.35 + 0.65 * sat(-NdL + 0.3));
+    // Whatever stands well in front of the cloth stops the light; the cloth itself does not.
+    float past = thru * trans > 0.01 && uInMirror < 0.5 ? charShadow((uShadowMatrix * vec4(vWorld + L * 0.14, 1.0)).xyz) : 1.0;
+    col += alb * uSunColor * thru * trans * hallVis * past;
+  }
+  // Flesh lit from behind glows at its edges and in its fins.
+  if (scat.r > 0.3) col += alb * vec3(1.25, 0.55, 0.42) * uSunColor * hallVis * throughLight(Ng, V, L, 3.0) * scat.r * 0.7;
   // Torches, furnaces and lures close by; lightning; an oily sheen on scales and skin.
   if (uArena > 0.5) {
-    col += pointLights(vWorld, N, V, alb * (1.0 - metal * 0.7), rough, 0.25) * mix(1.0, 0.75, metal);
+    col += pointLights(vWorld, N, V, alb * (1.0 - metal * 0.7), rough, 0.15 + scat.r * 0.5) * mix(1.0, 0.75, metal) * mix(1.0, cav, 0.6);
     // The hall's steady light, baked (see lightvolume.js).
-    col += alb * (1.0 - metal) * hallLight(vWorld + N * 0.2, N);
-    col += specCol * hallLight(vWorld + N * 0.2, R) * mix(F0, 1.0, pow(1.0 - NdV, 5.0) * edgeAA) * (1.0 - rough) * mix(0.3, 1.0, metal);
+    vec3 hall = hallLight(vWorld + Ng * 0.2, N);
+    col += alb * (1.0 - metal) * hall * mix(1.0, cav, 0.7);
+    col += specCol * hallLight(vWorld + Ng * 0.2, R) * mix(F0, 1.0, fr5) * (1.0 - rough) * mix(0.3, 1.0, metal) * so;
+    // A soft light from over the camera's shoulder, as on any film set: however dark the
+    // corner, you can tell cloth from leather and see his face.
+    float face = sat(dot(N, normalize(V + vec3(0.0, 0.8, 0.0))) * 0.62 + 0.38);
+    col += (alb * (1.0 - metal * 0.6) * scat.r * 0.3 + alb) * uHero * face * face * mix(1.0, cav, 0.6);
+    col += specCol * uHero * pow(sat(dot(N, normalize(V * 2.0 + vec3(0.0, 0.8, 0.0)))), 12.0) * (1.0 - rough) * (1.0 - rough) * mix(0.25, 1.4, metal);
+    // Fresnel: seen edge-on, everything turns to a mirror of the light around it, so
+    // crystals, coals and windows draw his outline in their own colours.
+    col += hallLight(vWorld + Ng * 0.7, Ng) * pow(1.0 - NdV, 3.0) * edgeAA * (0.3 + 0.5 * rimAmt) * (0.55 + alb);
+    // Light bunched up by the water, thrown onto whoever stands in or over it.
+    if (uWade.r + uWade.g + uWade.b > 0.0) {
+      float up = vWorld.y - uWade.w;
+      if (up < 5.0) {
+        vec2 from = vWorld.xz + L.xz / max(L.y, 0.2) * up;
+        float face = sat(dot(N, vec3(L.x, -L.y, L.z)) * 0.7 + 0.4);
+        vec3 lit = hallSun(vec3(from.x, uWade.w + 0.1, from.y), vec3(0.0, 1.0, 0.0)) * uSunColor + hall * 0.4;
+        col += (alb + 0.03) * uWade.rgb * causticLight(from * 0.9 + vWorld.y * 0.15, uTime) * lit * face * (1.0 - smoothstep(0.6, 5.0, up)) * 1.3;
+      }
+    }
   }
   col += alb * uFlashLight * vec3(0.55, 0.65, 1.0) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.5));
   col += sheen * (vec3(0.03, 0.05, 0.06) * uAmbSky * 6.0) * pow(1.0 - NdV, 2.0) * edgeAA;

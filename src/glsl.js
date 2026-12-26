@@ -22,6 +22,12 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
+// Interleaved gradient noise: evenly spread from pixel to pixel, so a few turned
+// samples average out over neighbours instead of looking like grain. Fragment only.
+float igNoise(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
 float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -329,26 +335,121 @@ vec3 applyFog(vec3 col, vec3 wp) {
 }
 `;
 
-// Soft shadow of the samurai (the only shadow caster). Fragment shaders only.
+// Sunlight and what stands in its way. Fragment shaders only.
+//   uShadowMap  everyone who moves (the samurai, his foes), redrawn every frame
+//   uSunMap     the hall itself, drawn once on entering (see sunmap.js)
+//   uSunTint    what colour the light is after passing its windows
 export const shadow = /* glsl */ `
 uniform sampler2D uShadowMap;
 uniform vec4 uShadowParams; // x: map width (m), y: depth range (m), z: caster depth (0..1), w: enabled
+uniform highp sampler2D uSunMap;
+uniform sampler2D uSunTint;
+uniform mat4 uSunMat;
+uniform vec4 uSunMapP; // x: map width (m), y: depth range (m), z: texels across, w: enabled
+uniform vec2 uSunSoft; // how fast penumbras widen per metre: for the living, for the hall
 
+// Contact-hardening shadow: sharp where a foot meets the ground, softer the further
+// the light has run past whoever casts it, like a real sun shadow.
 float charShadow(vec3 sc) {
   if (uShadowParams.w < 0.5) return 1.0;
   if (sc.x < 0.002 || sc.x > 0.998 || sc.y < 0.002 || sc.y > 0.998 || sc.z >= 1.0) return 1.0;
-  float behind = max(sc.z - uShadowParams.z, 0.0) * uShadowParams.y;
-  // Penumbra widens with distance from the caster, like a real sun shadow.
-  float radius = (behind * 0.032 + 0.012) / uShadowParams.x;
-  float rot = hash12(gl_FragCoord.xy) * TAU;
-  float lit = 0.0;
-  for (int i = 0; i < 12; i++) {
+  float bias = 0.03 / uShadowParams.y;
+  float most = max(sc.z - uShadowParams.z, 0.0) * uShadowParams.y + 1.5;
+  float rot = igNoise(gl_FragCoord.xy) * TAU;
+  float search = min(most * uSunSoft.x + 0.03, 0.8) / uShadowParams.x;
+  float sum = 0.0;
+  float n = 0.0;
+  for (int i = 0; i < 6; i++) {
     float fi = float(i) + 0.5;
-    float r = sqrt(fi / 12.0) * radius;
     float a = fi * 2.39996 + rot;
-    float d = texture(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * r).r;
-    lit += step(sc.z - 0.0006, d);
+    float d = textureLod(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * sqrt(fi / 6.0) * search, 0.0).r;
+    if (d < sc.z - bias) { sum += d; n += 1.0; }
   }
-  return mix(lit / 12.0, 1.0, smoothstep(22.0, 30.0, behind));
+  if (n < 0.5) return 1.0;
+  float behind = (sc.z - sum / n) * uShadowParams.y;
+  float radius = min(behind * uSunSoft.x + 0.01, 0.8) / uShadowParams.x;
+  float lit = 0.0;
+  for (int i = 0; i < 10; i++) {
+    float fi = float(i) + 0.5;
+    float a = fi * 2.39996 + rot;
+    float d = textureLod(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * sqrt(fi / 10.0) * radius, 0.0).r;
+    lit += step(sc.z - bias, d);
+  }
+  return mix(lit / 10.0, 1.0, smoothstep(26.0, 40.0, behind));
+}
+
+// The hall's shadows, from the average depth (and its spread) of everything the light
+// meets: one read gives a shadow already as soft as wished, with no grain in it.
+float sunCheb(vec4 t, float z) {
+  vec2 m = t.xy + t.zw * (1.0 / 256.0);
+  float v = max(m.y - m.x * m.x, 0.0) + 2e-6;
+  float d = z - m.x;
+  float p = v / (v + d * d);
+  return d <= 0.0 ? 1.0 : sat((p - 0.22) / 0.78);
+}
+vec3 hallSun(vec3 p, vec3 N) {
+  if (uSunMapP.w < 0.5) return vec3(1.0);
+  vec4 q = uSunMat * vec4(p + N * 0.09, 1.0);
+  vec2 uv = q.xy;
+  if (uv.x < 0.003 || uv.x > 0.997 || uv.y < 0.003 || uv.y > 0.997) return vec3(0.0);
+  float z = q.z - 0.02 / uSunMapP.y;
+  float texel = uSunMapP.x / uSunMapP.z;
+  // How far off, on the whole, is what blocks it?
+  vec4 w = textureLod(uSunMap, uv, 4.5);
+  float m = w.x + w.z * (1.0 / 256.0);
+  float pw = sunCheb(w, z);
+  float zo = pw > 0.97 ? z : clamp((m - pw * z) / max(1.0 - pw, 0.03), 0.0, z);
+  float wide = clamp((z - zo) * uSunMapP.y * uSunSoft.y, texel, texel * 40.0);
+  float lod = max(log2(wide / texel) - 0.5, 0.0);
+  float o = 0.5 * exp2(lod) / uSunMapP.z;
+  float vis = (sunCheb(textureLod(uSunMap, uv + vec2(o, o * 0.4), lod), z)
+             + sunCheb(textureLod(uSunMap, uv + vec2(-o * 0.4, o), lod), z)
+             + sunCheb(textureLod(uSunMap, uv + vec2(-o, -o * 0.4), lod), z)
+             + sunCheb(textureLod(uSunMap, uv + vec2(o * 0.4, -o), lod), z)) * 0.25;
+  return vis * textureLod(uSunTint, uv, max(lod - 1.0, 0.0)).rgb;
+}
+`;
+
+// A still picture of the world upside down (see mirror.js), read where a surface
+// reflects. Fragment shaders only.
+export const mirrorGLSL = /* glsl */ `
+uniform sampler2D uMirror;
+uniform mat4 uMirrorMat;
+uniform vec4 uMirrorP; // x: height of the mirror, y: enabled, z: levels of blur
+// lean: how the surface tilts from level (N.xz); far: metres to the camera;
+// blur: 0 a still pool .. 1 damp rough stone.
+vec3 mirrorAt(vec3 p, vec2 lean, float far, float blur) {
+  vec2 q = p.xz + lean * (0.6 + far * 0.55);
+  vec4 c = uMirrorMat * vec4(q.x, uMirrorP.x, q.y, 1.0);
+  vec2 uv = clamp(c.xy / max(c.w, 1e-3), 0.003, 0.997);
+  return textureLod(uMirror, uv, blur * uMirrorP.z).rgb;
+}
+`;
+
+// How light behaves at a surface, shared by the halls and everyone in them.
+// Fragment shaders only (needs common).
+export const lightingGLSL = /* glsl */ `
+// Light that enters skin, wax or flesh wanders before it leaves: red furthest, blue
+// hardly at all, so the edge of shadow glows. s: how far each colour carries.
+vec3 scatterDiffuse(float ndl, vec3 s) {
+  vec3 w = sat(s);
+  vec3 x = sat((vec3(ndl) + w) / ((1.0 + w) * (1.0 + w)));
+  return x * mix(vec3(1.0), x * (3.0 - 2.0 * x) * 1.15, w * 0.35);
+}
+// ...and some comes right through where it is thin. L: toward the light.
+float throughLight(vec3 N, vec3 V, vec3 L, float spread) {
+  vec3 h = normalize(L + N * 0.35);
+  float v = sat(dot(V, -h));
+  return pow(v, spread) * (0.4 + 0.6 * sat(0.45 - dot(N, L)));
+}
+// Fresnel, softened on rough things.
+float schlick(float f0, float c, float rough) {
+  float x = 1.0 - c;
+  float x2 = x * x;
+  return f0 + (max(1.0 - rough, f0) - f0) * x2 * x2 * x;
+}
+// Reflections cannot reach down into what the diffuse light barely reaches.
+float specOcclusion(float ndv, float ao, float rough) {
+  return sat(pow(ndv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
 }
 `;

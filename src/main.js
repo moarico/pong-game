@@ -24,6 +24,10 @@ import { StageManager } from './stage.js';
 import { STAGES } from './stages/index.js';
 import { bakeLand, makeGustTexture } from './landmaps.js';
 import { Governor, GpuClock } from './governor.js';
+import { makeSurfaces, makeMistNoise } from './surface.js';
+import { SunMap } from './sunmap.js';
+import { Mirror } from './mirror.js';
+import { Mist } from './mist.js';
 
 const canvas = document.getElementById('game');
 const veil = document.getElementById('veil');
@@ -90,6 +94,22 @@ const shared = {
   uShadowMap: { value: null },
   uShadowMatrix: { value: new THREE.Matrix4() },
   uShadowParams: { value: new THREE.Vector4(2.8, 40, 0.2, 0) },
+  // The hall's own shadows and the colour of its windows (see sunmap.js).
+  uSunMap: { value: null },
+  uSunTint: { value: null },
+  uSunMat: { value: new THREE.Matrix4() },
+  uSunMapP: { value: new THREE.Vector4(1, 1, 1, 0) },
+  uSunSoft: { value: new THREE.Vector2(0.03, 0.03) },
+  // The world upside down, for whatever is wet (see mirror.js).
+  uMirror: { value: null },
+  uMirrorMat: { value: new THREE.Matrix4() },
+  uMirrorP: { value: new THREE.Vector4() },
+  uInMirror: { value: 0 }, // while it is being drawn: its size as a share of the frame
+  uHero: { value: new THREE.Vector3() }, // indoors: soft light from the camera's side on whoever is alive
+  uWade: { value: new THREE.Vector4() }, // caustic light on whoever stands by water: colour, its level
+  // What every surface is made of (see surface.js), and the noise in the mist.
+  uSurf: { value: null },
+  uMistNoise: { value: makeMistNoise() },
   uArena: { value: 0 },
   uPtPos: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   uPtCol: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
@@ -114,6 +134,7 @@ const shared = {
 };
 // Everything the shaders need to know about the land, worked out once.
 if (hdr) bakeLand(renderer, shared);
+makeSurfaces(renderer, shared, hdr);
 
 let qName = initialQuality();
 let quality = QUALITY[qName];
@@ -156,6 +177,12 @@ const rig = new CameraRig(camera, 0.0, -0.06);
 const trail = new Trail(shared);
 const shadow = new CharacterShadow(shared, quality.shadowSize);
 const post = new Post(renderer);
+post.ao = LIGHT.ao;
+const sunMap = new SunMap(renderer, shared);
+const mirror = new Mirror(renderer, shared);
+const mist = new Mist(shared);
+post.mist = mist;
+mist.use(LIGHT.air);
 const hud = new Hud();
 const sound = new Sound();
 
@@ -210,6 +237,7 @@ const fx = {
 };
 
 const game = {
+  sunMap, mirror, mist,
   shared, wind, player, char: samurai, input, fx, world, rig, audio: sound, hud,
   combat: null,
   playerTargets: [],
@@ -243,6 +271,15 @@ for (const [id, S] of STAGES) stages.register(id, S);
 game.stages = stages;
 stages.onVictory = (st) => onVictory(st);
 const encounter = () => (stages.current ? stages.current.encounter : director);
+const casterPool = [];
+const HILLTOP_WATER = 0;
+// In the bay only the sky, the land and the far hills are far enough off to show.
+const unmirroredList = [];
+function hilltopUnmirrored() {
+  unmirroredList.length = 0;
+  for (const o of scene.children) if (o !== sky.mesh && o !== ground.mesh && o !== hills.group) unmirroredList.push(o);
+  return unmirroredList;
+}
 const trailOthers = [];
 const trailSlots = Array.from({ length: 8 }, () => ({ x: 0, z: 0, s: 0, r: 1 }));
 
@@ -570,6 +607,7 @@ function resetScale() {
   gpuClock.clear();
 }
 
+let mirrorScale = 0;
 let appliedKey = '';
 const bufSize = new THREE.Vector2();
 function applyQuality() {
@@ -584,6 +622,13 @@ function applyQuality() {
   const h = Math.max(1, Math.round(window.innerHeight * scale));
   let msaa = Math.min(quality.msaa, msaaMax);
   // Reallocating render targets is costly; skip it when nothing actually changed.
+  post.mistDiv = quality.mistDiv;
+  mist.setSteps(Math.max(quality.mist, 4));
+  sunMap.want = quality.sunMap;
+  // Short of time even at the lowest resolution (the governor's last resort): the mist
+  // goes first, then the reflections shrink.
+  mist.on = quality.mist > 0 && drs.grass > 0.7;
+  mirrorScale = quality.mirror * (drs.grass > 0.6 ? 1 : 0.6);
   const key = `${w}x${h}/${bufSize.x}x${bufSize.y}/${msaa}/${quality.bloomLevels}`;
   if (key !== appliedKey) {
     post.setSize(w, h, msaa, quality.bloomLevels, bufSize.x, bufSize.y);
@@ -845,8 +890,24 @@ function tick(realDt, live, draw = true) {
 
   center.copy(pos).y += 0.95;
   casters.length = 0;
-  for (const e of enemies) if (e.active && e.sink < 0.5) casters.push(e.body.renderPos);
-  if (draw) shadow.render(renderer, scene, center, shared.uSunDir.value, casters);
+  for (const e of enemies) {
+    if (!e.active || e.sink >= 0.5) continue;
+    // Bosses say how big they are; men are men.
+    const c = casterPool[casters.length] || (casterPool[casters.length] = { pos: null, r: 0, h: 0 });
+    c.pos = e.isBoss ? e.focus : e.body.renderPos;
+    c.r = e.isBoss ? e.shadowR ?? 4.5 : 1.2;
+    casters.push(c);
+  }
+  if (draw) {
+    shadow.render(renderer, scene, center, shared.uSunDir.value, casters, !!arena);
+    // The world upside down, for the water and whatever is wet.
+    const water = arena ? arena.mirrorY : HILLTOP_WATER;
+    if (mirrorScale > 0 && water !== undefined) {
+      mirror.setSize(post.w * mirrorScale, post.h * mirrorScale);
+      mirror.scale = mirrorScale;
+      mirror.render(scene, camera, water, arena ? arena.unmirrored(puffs.points, blood.points) : hilltopUnmirrored());
+    } else mirror.off();
+  }
   // Keep the samurai's chest in focus; in a fight, soften the blur so foes stay readable.
   center.y += 0.35;
   post.focus = camera.position.distanceTo(center);

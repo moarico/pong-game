@@ -11,6 +11,7 @@ import { W } from './rig.js';
 // ---------------------------------------------------------------------------
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const fractional = (x) => x - Math.floor(x);
 // The eye line on the head's axis, relative to the head bone.
 export const FACE_C = V3(0, 0.105, 0.015);
 // Eyes, face coordinates; the shader's lashes follow the same almond.
@@ -66,8 +67,12 @@ function faceClay(M) {
   return c;
 }
 
+// S.head (all optional): hair 0..1 how thick, ears, cords (of a hat), top: how high the
+// skin is modelled, before a helmet covers it.
 export function sculptHead(S) {
   const { B, M, bind, T } = S;
+  const { hair: thick = 1, ears = true, cords = true, top = 0.064, low = -0.17 } = S.head || {};
+  const q = S.q || 1;
   const head = bind.head;
   const O = head.clone().add(FACE_C);
   const place = new THREE.Matrix4().makeTranslation(O.x, O.y, O.z);
@@ -79,7 +84,7 @@ export function sculptHead(S) {
     return W(['chest', 1 - a], ['neck', a * (1 - b)], ['head', b]);
   };
   // Only what shows between hat, hair and scarf.
-  face.skin(B, [-0.0805, -0.17, -0.034], [0.0805, 0.064, 0.1215], 0.0033, {
+  face.skin(B, [-0.0805, low, -0.034], [0.0805, top, 0.1215], 0.0033 * Math.sqrt(q), {
     matrix: place,
     weights,
     ao: 0.022,
@@ -111,16 +116,16 @@ export function sculptHead(S) {
     B.add(g, M.eye, 'head', { matrix: new THREE.Matrix4().makeTranslation(O.x + s * EYE.x, O.y + EYE.y, O.z + EYE.z), uvFn: (p) => (p.z > 0 ? [(p.x / EYE.r) * s, p.y / EYE.r] : [2, 2]) });
   }
   // Ears: a cupped shell with a rolled rim, mostly under the hair.
-  for (const s of [1, -1]) {
+  if (ears) for (const s of [1, -1]) {
     const c = new Clay();
     const m = M.ear;
     c.ell(s * 0.0765, -0.002, -0.014, 0.006, 0.0285, 0.0165, { m, k: 0.006, rot: [-0.18, s * 0.42, 0] });
     c.ell(s * 0.0755, -0.0265, -0.007, 0.0045, 0.009, 0.008, { m, k: 0.006 });
     c.ell(s * 0.0835, 0.002, -0.0125, 0.0055, 0.019, 0.0095, { sub: true, k: 0.004, rot: [-0.18, s * 0.42, 0] });
-    c.skin(B, [s * 0.078 - 0.02, -0.042, -0.042], [s * 0.078 + 0.02, 0.036, 0.014], 0.0032, { matrix: place, weights: 'head', ao: 0.012 });
+    c.skin(B, [s * 0.078 - 0.02, -0.042, -0.042], [s * 0.078 + 0.02, 0.036, 0.014], 0.0032 * q, { matrix: place, weights: 'head', ao: 0.012 });
   }
-  hair(S, face, O);
-  chinCords(S, face, O);
+  if (thick > 0) hair(S, face, O, thick);
+  if (cords) chinCords(S, face, O);
 }
 
 // ---------------------------------------------------------------------------
@@ -130,7 +135,7 @@ export function sculptHead(S) {
 // is three flat strands that part toward their pointed ends.
 // ---------------------------------------------------------------------------
 
-function hair(S, face, O) {
+function hair(S, face, O, thick) {
   const { B, M } = S;
   const L = face.prims;
   const m = M.hair;
@@ -179,8 +184,12 @@ function hair(S, face, O) {
   // th: bearing of the root (0 his left, pi/2 front); y0 its height; sweep: which way
   // it sets off (radians from straight down, + toward higher th); len; w: width; lift:
   // how far it rides above the scalp; stiff: how slowly it bends to gravity.
-  const lock = (th, y0, sweep, len, w, lift, { stiff = 0.8, curl = 0, strands = 3 } = {}) => {
-    const n = 10;
+  let nth = 0;
+  const lock = (th, y0, sweep, len, w, lift, { stiff = 0.8, curl = 0, strands = thick < 1 ? 2 : 3 } = {}) => {
+    // Thinner hair: some locks are left out and the rest are broader.
+    if (thick < 1 && fractional(nth++ * 0.618) > thick) return;
+    if (thick < 1) w *= 1.25;
+    const n = thick < 1 ? 7 : 10;
     const root = V3(Math.cos(th) * 0.13, y0, Math.sin(th) * 0.13 - 0.01);
     for (let k = 0; k < 20; k++) {
       const d = field(root) - lift * 0.5;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { extrude } from '../meshbuilder.js';
 import { Stage } from '../stage.js';
 import { ArenaBuilder, amat, APAT, makeArenaMaterial, place, pointedArch } from '../arenamat.js';
 import { common } from '../glsl.js';
@@ -118,17 +119,22 @@ export class BastionStage extends Stage {
     this.camClose = 1.2;
     this.tiltClose = 0.06;
     this.lighting = {
-      sunDir: [-0.42, 0.68, 0.36],
+      // Storm light through the clouds, from the side, so the walls and towers lay long
+      // soft shadows over the yard.
+      sunDir: [-0.62, 0.62, 0.1],
       lightDir: MOON.toArray(),
-      sun: [0.72, 0.78, 0.86],
+      sun: [2.7, 2.85, 3.05],
+      soft: [0.05, 0.05],
+      hero: [0.3, 0.32, 0.36],
       back: [0.5, 0.56, 0.66],
-      ambSky: [0.3, 0.335, 0.39],
+      ambSky: [0.23, 0.26, 0.315],
       ambGround: [0.13, 0.125, 0.115],
       fog: [0.185, 0.21, 0.245],
       fogSun: [0.3, 0.33, 0.37],
       fogDensity: 0.0085,
       fogFalloff: 0.02,
       mist: [0.014, 0.8],
+      air: { all: 0.006, low: 0.034, foot: 0, fall: 0.8, tile: 11, torn: 1.7, drift: 0.9, far: 55, sun: 0.9, lamps: 0.7, sky: 0.8, fwd: 0.4 },
       envSky: [0.42, 0.47, 0.54],
       envGround: [0.1, 0.095, 0.085],
       rays: 0.1,
@@ -160,6 +166,8 @@ export class BastionStage extends Stage {
         { t: 9.8, pos: [1.2, 3.2, 18], look: [0, 3, 6], fov: 48 },
       ],
     };
+    this.sunBox = { min: [-WALL_R - 3, -0.5, -WALL_R - 10], max: [WALL_R + 3, 18, WALL_R + 3] };
+    this.mirrorY = 0;
     this.preview = { pos: [2.6, 1.7, 0.2], look: [-0.6, 2.9, -6.5], fov: 52 };
     this.rand = mulberry32(99);
     this.flash = new THREE.Vector4(0, 1, 0, 0);
@@ -368,7 +376,7 @@ export class BastionStage extends Stage {
       hole.lineTo(1.7, 0.01);
       hole.closePath();
       shape.holes.push(hole);
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 3.2, bevelEnabled: false, curveSegments: 8 });
+      const g = extrude(shape, { depth: 3.2, bevelEnabled: false, curveSegments: 8 });
       g.translate(0, 0, -1.6);
       B.add(g, stone, null, { matrix: place(gx, 0, gz, 0, ga + Math.PI / 2, 0) });
       g.dispose();

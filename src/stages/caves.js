@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Stage } from '../stage.js';
 import { ArenaBuilder, amat, APAT, makeArenaMaterial, place } from '../arenamat.js';
-import { common, sharedUniforms, atmosphere } from '../glsl.js';
+import { common } from '../glsl.js';
+import { makeWaterMaterial } from '../water.js';
 import { clampCircle, pushOutCircle, cameraInCircle } from '../ground.js';
 import { PK } from '../vfx.js';
 import { mulberry32 } from '../noise.js';
@@ -29,25 +30,6 @@ export function pillarR(y) {
   return PILLAR_R - 0.8 * Math.sin(Math.min(y, 20) / 20 * Math.PI) + 2.5 * Math.max(0, (y - 18) / 6) ** 2;
 }
 
-const poolFrag = /* glsl */ `
-${common}
-${sharedUniforms}
-${atmosphere}
-varying vec3 vWorld;
-void main() {
-  vec3 V = normalize(cameraPosition - vWorld);
-  vec2 p = vWorld.xz;
-  float n = vnoise(p * 1.3 + uTime * 0.25) * 0.6 + vnoise(p * 3.1 - uTime * 0.4) * 0.4;
-  float veins = pow(1.0 - abs(sin(p.x * 1.7 + sin(p.y * 1.3 + uTime * 0.7) * 1.4 + uTime * 0.5) * 0.5 + sin(p.y * 1.9 - uTime * 0.6) * 0.5), 5.0);
-  float fres = pow(1.0 - max(V.y, 0.0), 4.0);
-  vec3 deep = vec3(0.006, 0.035, 0.09);
-  vec3 glow = vec3(0.05, 0.3, 0.55);
-  vec3 col = deep + glow * (0.06 * n + 0.2 * veins) + uEnvSky * fres * 0.22;
-  col = applyFog(col, vWorld);
-  gl_FragColor = vec4(col, 0.92);
-}
-`;
-
 const fallFrag = /* glsl */ `
 ${common}
 uniform float uTime;
@@ -73,17 +55,22 @@ export class CavesStage extends Stage {
     this.camClose = 1.6;
     this.tiltClose = 0.08;
     this.lighting = {
-      sunDir: [-0.2, 0.9, -0.15],
+      // One cold shaft of day from the crack in the roof.
+      sunDir: [0.2, 0.95, 0.1],
       lightDir: [0.2, 0.95, 0.1],
-      sun: [0.16, 0.22, 0.42],
+      sun: [2.0, 2.7, 4.2],
+      soft: [0.03, 0.035],
+      hero: [0.42, 0.5, 0.78],
       back: [0.2, 0.35, 0.8],
-      ambSky: [0.03, 0.04, 0.095],
-      ambGround: [0.025, 0.015, 0.045],
+      ambSky: [0.06, 0.08, 0.17],
+      ambGround: [0.05, 0.03, 0.09],
       fog: [0.008, 0.012, 0.032],
       fogSun: [0.22, 0.36, 0.7],
       fogDensity: 0.016,
       fogFalloff: 0.04,
       mist: [0.022, 0.9],
+      air: { all: 0.008, low: 0.045, foot: 0, fall: 0.75, tile: 8, torn: 1.4, drift: 0.12, far: 44, sun: 1.1, lamps: 0.6, sky: 0.4, fwd: 0.35 },
+      wade: [0.7, 1.0, 1.2, 0.1],
       envSky: [0.25, 0.3, 0.6],
       envGround: [0.08, 0.06, 0.16],
       rays: 0.22,
@@ -117,6 +104,8 @@ export class CavesStage extends Stage {
         { t: 10.5, pos: [2.8, 3.6, 17], look: [0.5, 3.5, 4], fov: 48 },
       ],
     };
+    this.sunBox = { min: [-CAVE_R, -0.5, -CAVE_R], max: [CAVE_R, CAVE_H, CAVE_R], top: CAVE_H - 3.5, hole: { at: [HOLE.x, HOLE.y, HOLE.z], r: 4.6, soft: 0.5, ragged: 0.7, rest: 0.03 } };
+    this.mirrorY = 0.1;
     this.preview = { pos: [8.5, 4.2, 15], look: [0, 7, -4], fov: 50 };
     this.rand = mulberry32(55);
     this.sporeT = 0;
@@ -412,22 +401,16 @@ export class CavesStage extends Stage {
     this.arenaMat = this.makeMaterial();
     this.group.add(B.mesh(this.arenaMat));
 
-    const pm = new THREE.ShaderMaterial({
-      uniforms: { ...this.shared },
-      vertexShader: 'varying vec3 vWorld; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: poolFrag,
-      transparent: true,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.SrcAlphaFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.ZeroFactor,
-      blendDstAlpha: THREE.OneFactor,
+    const pm = makeWaterMaterial(this.shared, {
+      depth: `float waterDepth(vec3 p) { float r = length(p.xz - vec2(${POOL.x.toFixed(1)}, ${POOL.z.toFixed(1)})) / 4.1; return 0.55 * (1.0 - r * r); }`,
+      shallow: [0.05, 0.16, 0.2], deep: [0.02, 0.07, 0.12], glow: [0.012, 0.085, 0.15], clear: 2.2, rough: 1.5,
     });
     const pg = new THREE.CircleGeometry(4.1, 40);
     pg.rotateX(-Math.PI / 2);
     const pool = new THREE.Mesh(pg, pm);
     pool.position.set(POOL.x, 0.1, POOL.z);
     this.group.add(pool);
+    this.water = pool;
     const fm = new THREE.ShaderMaterial({
       uniforms: { uTime: this.shared.uTime },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',

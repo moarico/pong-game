@@ -173,6 +173,18 @@ export class Stage {
     P.grounded = true;
   }
 
+  // What must not show in the water: the water itself, and things that only make sense
+  // seen the right way up.
+  unmirrored(...more) {
+    const list = this.mirrorHides || (this.mirrorHides = []);
+    list.length = 0;
+    if (this.water) list.push(this.water);
+    if (this.rain) list.push(this.rain);
+    list.push(this.fx.smoke.points, this.telegraphs.mesh, this.waves.mesh);
+    for (const o of more) if (o && o.isObject3D) list.push(o);
+    return list;
+  }
+
   enter() {}
   exit() {}
   update() {}
@@ -240,6 +252,9 @@ export class StageManager {
     for (const o of this.hilltop) o.visible = false;
     this.applyLighting(st.lighting);
     LightVolume.use(this.shared, st.volume);
+    // The hall's own shadows, drawn once from here on.
+    if (st.sunBox) this.g.sunMap.draw(this.scene, st, st.sunBox, this.g.sunMap.want || 1024);
+    else this.g.sunMap.off();
     setFloor(st.floor);
     this.clearEffects();
     st.place();
@@ -264,6 +279,7 @@ export class StageManager {
     this.clearEffects();
     setFloor(null);
     LightVolume.use(this.shared, null);
+    this.g.sunMap.off();
     this.restoreHilltop();
   }
 
@@ -301,7 +317,12 @@ export class StageManager {
     s.uFogSunColor.value.fromArray(L.fogSun || L.fog);
     s.uFogDensity.value = L.fogDensity;
     s.uFogFalloff.value = L.fogFalloff;
-    s.uMist.value.fromArray(L.mist || [0, 1]);
+    // The mist you can see through; without it (weak devices), a flat layer of fog.
+    this.g.mist.use(L.air);
+    s.uMist.value.fromArray(L.air && this.g.mist.on ? [0, 1] : L.mist || [0, 1]);
+    s.uSunSoft.value.fromArray(L.soft || [0.03, 0.03]);
+    s.uWade.value.fromArray(L.wade || [0, 0, 0, 0]);
+    s.uHero.value.fromArray(L.hero || [0.4, 0.42, 0.46]);
     s.uEnvSky.value.fromArray(L.envSky);
     s.uEnvGround.value.fromArray(L.envGround);
     s.uBackLight.value.fromArray(L.back || [0, 0, 0]);
@@ -329,11 +350,14 @@ export class StageManager {
     s.uFogDensity.value = LIGHT.fogDensity;
     s.uFogFalloff.value = LIGHT.fogFalloff;
     s.uMist.value.set(LIGHT.mist, LIGHT.mistFalloff);
+    this.g.mist.use(LIGHT.air);
+    s.uSunSoft.value.set(0.03, 0.03);
+    s.uWade.value.set(0, 0, 0, 0);
     s.uArena.value = 0;
     s.uFlashLight.value = 0;
     const c = this.post.m.composite.uniforms;
     const d = this.postDefaults;
-    this.post.ao = 0;
+    this.post.ao = LIGHT.ao;
     c.uRays.value = d.rays;
     c.uFlare.value = d.flare;
     c.uBloom.value = d.bloom;
