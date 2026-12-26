@@ -147,7 +147,7 @@ export class GameRenderer {
       const hfov = THREE.MathUtils.degToRad(v.hfov || 100);
       let vfov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / aspect));
       vfov = THREE.MathUtils.clamp(vfov, v.minVfov || 36, v.maxVfov || 78);
-      v.camera.fov = vfov;
+      v.camera.fov = v.camera.userData.fov = vfov; // the chase camera may widen it from here
       v.camera.aspect = aspect;
       v.camera.updateProjectionMatrix();
     }

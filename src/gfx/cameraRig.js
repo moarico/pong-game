@@ -35,6 +35,7 @@ export class CameraRig {
     this.distance = CAMERAS.normal.dist;
     this.height = CAMERAS.normal.height;
     this.lookYaw = 0;
+    this.lift = 0; // how far the camera has swung down behind the car to look up at a high ball (radians)
   }
 
   snap() { this.first = true; }
@@ -84,7 +85,22 @@ export class CameraRig {
 
     const speed = car.vel.length();
     const dist = this.distance + Math.min(40, speed * 0.015);
-    const desired = _t.copy(carPos).addScaledVector(viewDir, -dist).addScaledVector(up, this.height + lookY * -60);
+    // ball cam: the higher the ball, the lower the camera swings and the further it tilts up
+    let el = 0;
+    if (this.ballCam && ballPos && Math.abs(this.lookYaw) < 0.3) {
+      _t.copy(ballPos).sub(carPos);
+      el = Math.asin(THREE.MathUtils.clamp(_t.dot(up) / Math.max(1, _t.length()), -1, 1));
+    }
+    const lift = Math.min(0.75, Math.max(0, el - 0.05) * 0.8);
+    this.lift = this.first ? lift : this.lift + (lift - this.lift) * (1 - Math.exp(-dt * 7));
+    // a ball almost overhead needs a wider view to share the screen with the car
+    const base = this.camera.userData.fov;
+    if (base) {
+      this.camera.fov = Math.min(Math.max(base, 86), base + 18 * THREE.MathUtils.smoothstep(this.lift, 0.2, 0.7));
+      this.camera.updateProjectionMatrix();
+    }
+    const cl = Math.cos(this.lift), sl = Math.sin(this.lift);
+    const desired = _t.copy(carPos).addScaledVector(viewDir, -(dist * cl + this.height * sl * 0.5)).addScaledVector(up, this.height * cl - dist * sl + lookY * -60);
     if (this.first) this.pos.copy(desired);
     else this.pos.lerp(desired, 1 - Math.exp(-dt * 14));
 
@@ -103,14 +119,16 @@ export class CameraRig {
     if (this.ballCam && ballPos && Math.abs(this.lookYaw) < 0.3) {
       const toBall = _t.copy(ballPos).sub(this.pos).normalize();
       _L.copy(toBall);
+      const high = Math.min(1, this.lift / 0.3);
       // keep the car on screen (lower part of the view)
       const toCar = _n.copy(carPos).addScaledVector(up, 10).sub(this.pos).normalize();
-      const maxA = Math.atan(Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)) * 0.38); // leaves room for the whole car
+      const maxA = Math.atan(Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)) * (0.38 + 0.42 * high)); // leaves room for the whole car
+      slerpDir(_L, toBall, toCar, 0.28 * high); // a high ball sits above the middle, the car below it
       const ang = Math.acos(THREE.MathUtils.clamp(toCar.dot(_L), -1, 1));
       if (ang > maxA) slerpDir(_L, toCar, _L, maxA / ang);
       // never look down steeply
-      const el = _L.dot(up);
-      if (el < -0.35) { _L.addScaledVector(up, -0.35 - el).normalize(); }
+      const down = _L.dot(up);
+      if (down < -0.35) { _L.addScaledVector(up, -0.35 - down).normalize(); }
     }
     if (this.first) this.look.copy(_L);
     else slerpDir(this.look, this.look, _L, 1 - Math.exp(-dt * 12));
