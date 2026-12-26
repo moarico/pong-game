@@ -11,9 +11,6 @@ const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3();
 
 export const lights = {
   buildLights(tc) {
-    const env = this.app.arena.env;
-    this.was = { time: env.time, weather: env.weatherName, clock: env.clock, lamps: U.uLamps.value };
-    this.dark = false;
     const cone = new THREE.CylinderGeometry(0.075, 0.004, 1, 28, 1, true).translate(0, 0.5, 0);
     this.beams = [];
     for (let i = 0; i < 12; i++) {
@@ -23,8 +20,6 @@ export const lights = {
       this.group.add(m);
       this.beams.push({ m, sx, z, i });
     }
-    this.fire = { p: new THREE.Vector3(0, 2.2, 0), col: [0, 0, 0], radius: 26 };
-    this.match.effects.fixed = [this.fire];
   },
 
   // swap the sky for a clear night while the screen is black

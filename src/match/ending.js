@@ -2,7 +2,7 @@
 import { S, TEAM_COLORS } from '../config.js';
 import { restY } from '../physics/ball.js';
 import { SHAPE } from '../gfx/fx.js';
-import { NightShow } from '../gfx/show.js';
+import { ENDINGS, nextEnding } from '../gfx/endings.js';
 import { Trophy } from '../gfx/show/trophy.js';
 
 export const ending = {
@@ -17,14 +17,16 @@ export const ending = {
     this.app.arena.cheer(0.9);
     this.app.arena.celebrate(win);
     this.botTalk('end', 0.9);
-    // win or lose, the winners get their night show before the results
+    // win or lose, the winners get their moment before the results
     const rank = (p) => (p.car.team === win ? 1e6 : 0) + p.car.stats.score;
     const champ = [...this.humans].sort((a, b) => rank(b) - rank(a))[0];
-    if (champ && this.app.settings.victoryFx !== false) {
+    if (champ && this.app.settings.ending !== 'off') {
       this.app.hud.hideBanner();
       this.effects.clear();
       this.state = 'victory';
-      this.cine = new NightShow(this, champ, win);
+      this.endingName = nextEnding(this.app.settings);
+      this.app.saveSettings();
+      this.cine = new ENDINGS[this.endingName].make(this, champ, win);
     } else this.podium();
   },
 

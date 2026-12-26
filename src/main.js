@@ -22,10 +22,12 @@ function loadSettings() {
   const d = {
     quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 74, camera: 'normal', replays: true, showFps: false,
     timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'rookie',
-    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, steerSens: 1, airSens: 1, deadzone: 0.16, aimHelp: false, gameMode: 'soccar', map: 'stadium', items: 'all', victoryFx: true, mutators: {}, looks: [],
+    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, steerSens: 1, airSens: 1, deadzone: 0.16, aimHelp: false, gameMode: 'soccar', map: 'stadium', items: 'all', ending: 'random', mutators: {}, looks: [],
   };
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    if (s.victoryFx === false) s.ending = 'off'; // the switch this replaced
+    delete s.victoryFx;
     // older saves open once on the new look: a clear sunset
     if (s.worldVersion !== 4) {
       delete s.world;

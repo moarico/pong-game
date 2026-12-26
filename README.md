@@ -36,7 +36,11 @@ A Rocket League–style car soccer game that runs in the browser. It has 3D grap
 - **HUD in Rocket League style.** Score and clock bar, circular boost meter, name plates, a minimap of the pitch with your coordinates, and a ball cam / car cam indicator.
 - **Sound effects** for the engine, boost, hits, goals and the crowd. All of them are generated in code, so no audio files are needed.
 - **Controller rumble** on hits, bumps, demolitions and goals.
-- **A night show to end on.** The stadium goes dark and the crowd holds up its phones. The winners drift a ring of fire around the trophy and rocket into the sky, where thousands of drones draw the winning car and the score. They collapse into one firework, and out of it drops the car, which dives back into the stadium and spins to a stop beside the trophy. Press **A**, **Space** or **Start** to skip it, or turn it off in **Settings**.
+- **Four different endings.** They come up in random order, and none repeats until you have seen them all. Pick a favourite, or turn them off, under **Ending** in **Settings**. **A**, **Space** or **Start** skips.
+  - *Night show:* the lights go out, the winners drift a ring of fire around the trophy, and thousands of drones draw the winning car over the city before it dives back in.
+  - *Big jump:* ramps rise out of the pitch and the winners fly through hoops of fire over the losing team's parked cars.
+  - *Last hit:* the ball leaves at sunset and comes back at night as a burning giant. One car goes up to meet it.
+  - *Twister:* a storm carries the losing team off. The winner rides the wall of it to the top.
 
 ## Playing
 
@@ -110,7 +114,7 @@ Moves to try:
 
 ## Settings
 
-**Map** (City Stadium, Basketball Court, Neon City, Red Planet, Frozen Rink or Random) is picked on the match setup screen. **Time of day** (Sunset, Day, Night or Day–night cycle) and **Weather** (Clear, Cloudy, Rain, Thunderstorm or Fog) can be picked on the match setup screen or in **Settings**. **Handling** (Easy or Realistic), graphics quality, default camera, field of view, goal replays, the night show ending, rumble, volume and an FPS counter can be changed in **Settings**. *Easy* handling, the default, grips harder, turns tighter at speed, and eases keyboard steering in smoothly. *Realistic* uses Rocket League's exact turning and grip. The defaults are **High** on desktop and **Medium** on Xbox. Choose **Low** on slower machines. You can also force a quality level with the URL, e.g. `index.html?quality=low`.
+**Map** (City Stadium, Basketball Court, Neon City, Red Planet, Frozen Rink or Random) is picked on the match setup screen. **Time of day** (Sunset, Day, Night or Day–night cycle) and **Weather** (Clear, Cloudy, Rain, Thunderstorm or Fog) can be picked on the match setup screen or in **Settings**. **Handling** (Easy or Realistic), graphics quality, default camera, field of view, goal replays, the ending, rumble, volume and an FPS counter can be changed in **Settings**. *Easy* handling, the default, grips harder, turns tighter at speed, and eases keyboard steering in smoothly. *Realistic* uses Rocket League's exact turning and grip. The defaults are **High** on desktop and **Medium** on Xbox. Choose **Low** on slower machines. You can also force a quality level with the URL, e.g. `index.html?quality=low`.
 
 ## Development
 
@@ -142,7 +146,7 @@ src/
   menu.js, menu/           menus: garage, two-player join, settings
   audio.js, audio/         WebAudio sound effects, and the finale's own sounds
   gfx/                     everything drawn. A big part `name.js` has a folder `name/`
-                           with its pieces: stadium, pitch, city, fx, maps, show (the ending)
+                           with its pieces: stadium, pitch, city, fx, maps, show (the endings)
   gfx/car/                 cars: shader, looks, wheels; real/ holds one data file per car
 scripts/                   import cars, bake models and fonts
 tests/                     node + Playwright tests

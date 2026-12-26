@@ -108,6 +108,25 @@ const cues = {
     this.crowd(4.6, 0.75, 750, 950);
     for (const [d, c, len] of [[0.5, 1, 0.5], [1.1, 3, 0.5], [1.7, 2, 2.6]]) for (const f of CHORDS[c]) this.tone({ freq: f * 2, dur: len, gain: 0.07, type: 'sawtooth', delay: d, attack: 0.02 });
   },
+  ignite() { this.burst({ dur: 0.7, gain: 0.55, freq: 300, endFreq: 2400, type: 'bandpass' }); this.tone({ freq: 70, endFreq: 40, dur: 0.4, gain: 0.4 }); },
+  whoosh() { this.burst({ dur: 0.55, gain: 0.5, freq: 700, endFreq: 3600, type: 'bandpass', q: 1.2 }); },
+  thud() { this.tone({ freq: 110, endFreq: 32, dur: 0.5, gain: 0.75 }); this.burst({ dur: 0.3, gain: 0.5, freq: 1400, endFreq: 90 }); },
+  zap() { this.burst({ dur: 0.18, gain: 0.3, freq: 4200, type: 'highpass' }); this.burst({ dur: 0.9, gain: 0.35, freq: 500, endFreq: 60, delay: 0.05 }); },
+  hum() { for (const f of [55, 82.5, 110.6]) this.tone({ freq: f, endFreq: f * 2, dur: 1.65, gain: 0.14, type: 'sawtooth', attack: 1.2 }); },
+  meteor() { // a roar that never stops getting closer
+    this.burst({ dur: 5.3, gain: 0.35, freq: 90, endFreq: 1500 }); this.burst({ dur: 2.6, gain: 0.5, freq: 160, endFreq: 2600, delay: 2.7 });
+    this.tone({ freq: 34, endFreq: 72, dur: 5.3, gain: 0.5, type: 'sawtooth', attack: 3 });
+    for (let i = 0; i < 9; i++) this.kick(i * 0.58, 0.3 + i * 0.05);
+  },
+  wind() { // eight and a half seconds of storm
+    for (const [f, q, g] of [[260, 1.6, 0.4], [620, 3, 0.22], [1300, 4, 0.12]]) { this.burst({ dur: 4.4, gain: g * 0.6, freq: f * 0.6, endFreq: f * 1.3, type: 'bandpass', q }); this.burst({ dur: 5.2, gain: g, freq: f, endFreq: f * 1.9, type: 'bandpass', q, delay: 3.4 }); }
+    this.tone({ freq: 41, endFreq: 58, dur: 8.5, gain: 0.3, type: 'sawtooth', attack: 3 });
+  },
+  blast() {
+    this.burst({ dur: 2.8, gain: 1.0, freq: 4200, endFreq: 40 }); this.tone({ freq: 66, endFreq: 20, dur: 2.2, gain: 0.95 });
+    this.crowd(4, 0.75, 750, 950);
+    for (const [d, c, len] of [[0.4, 0, 0.5], [0.95, 3, 0.5], [1.5, 2, 2.4]]) for (const f of CHORDS[c]) this.tone({ freq: f * 2, dur: len, gain: 0.06, type: 'sawtooth', delay: d, attack: 0.02 });
+  },
   // wind past the falling car, rising until it hits
   dive() {
     this.burst({ dur: 3.1, gain: 0.45, freq: 300, endFreq: 3800, type: 'bandpass' });

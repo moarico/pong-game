@@ -26,9 +26,6 @@ export const stunt = {
       r.scale.setScalar(S); r.visible = true; p.model.jet.visible = false;
       this.app.arena.ground(m.players.indexOf(p), _p, -Math.cos(a), -Math.sin(a), 0.44, 0.98, 17);
     });
-    m.ballModel.marker.visible = false;
-    this.ballWas = m.ball.visible;
-    m.ball.visible = false;
     this.lead = new THREE.Vector3();
   },
 

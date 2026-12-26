@@ -66,6 +66,7 @@ const only = process.env.MAP;
     // a goal the way this map scores them
     await ev((h) => { const w = window.__app.match.world, b = w.ball; b.lastTouch = window.__app.match.humans[0].car; if (h) { b.pos.set(20, 900, 4620); b.vel.set(0, -300, 0); } else { b.pos.set(0, 200, 4800); b.vel.set(0, 0, 2500); } }, map === 'hoops');
     check(`${map}: a goal counts`, await wait(() => window.__app.match.scores[0] === 1));
+    await ev(() => { window.__app.settings.ending = 'night'; });
     // the end, played right through (without drawing every frame) for one map, skipped on the others
     const cues = await ev(() => { const a = window.__app, g = a.match; window.__cues = []; const o = a.audio.cine.bind(a.audio); a.audio.cine = (n) => { window.__cues.push(n); o(n); }; a.audio.resume(); g.finish(); return g.state; });
     check(`${map}: the night show starts`, cues === 'victory');
