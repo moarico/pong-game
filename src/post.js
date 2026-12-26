@@ -346,11 +346,12 @@ vec4 mistAt(vec2 uv) {
     vec2 q = (b + o + 0.5) * uMistTexel;
     vec2 k = mix(1.0 - f, f, o);
     float dz = abs(viewZ(textureLod(tDepth, q, 0.0).r) - z) / (0.12 + z * 0.06);
-    float w = (k.x * k.y + 0.004) / (1.0 + dz * dz * 24.0);
+    // (Bounded: a blade of grass with nothing but sky around it must still find some.)
+    float w = (k.x * k.y + 0.004) / (1.0 + min(dz * dz * 24.0, 4000.0));
     sum += textureLod(tMist, q, 0.0) * w;
     ws += w;
   }
-  return sum / max(ws, 1e-5);
+  return sum / ws;
 }
 
 // ACES fitted (Stephen Hill).

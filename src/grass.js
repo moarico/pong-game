@@ -402,7 +402,7 @@ void main() {
   float s = sat((t - PLUME_START) / (1.0 - PLUME_START));
   // A slender, feathery head: narrow where it leaves the stem, fullest two thirds up,
   // tapering to a soft point.
-  float wPlume = uWidth * mix(0.7, 1.3, r2) * pow(sin(PI * pow(s, 0.62)), 0.85) * (1.0 - s * 0.2);
+  float wPlume = uWidth * mix(0.7, 1.3, r2) * pow(max(sin(PI * pow(s, 0.62)), 0.0), 0.85) * (1.0 - s * 0.2);
   float w = mix(0.006, wPlume, smoothstep(0.0, 0.08, s)) * (1.0 + dist * uLodWidth) * keep;
   vec3 pos = spine + S * (side * 0.5 * w);
 
