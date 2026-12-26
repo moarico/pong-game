@@ -79,7 +79,7 @@ export function sculptHead(S) {
     return W(['chest', 1 - a], ['neck', a * (1 - b)], ['head', b]);
   };
   // Only what shows between hat, hair and scarf.
-  face.skin(B, [-0.0805, -0.17, -0.034], [0.0805, 0.064, 0.1215], 0.003, {
+  face.skin(B, [-0.0805, -0.17, -0.034], [0.0805, 0.064, 0.1215], 0.0033, {
     matrix: place,
     weights,
     ao: 0.022,

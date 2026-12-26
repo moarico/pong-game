@@ -45,7 +45,7 @@ export class ForgeStage extends Stage {
       mist: [0.0, 1],
       envSky: [0.4, 0.42, 0.48],
       envGround: [0.55, 0.24, 0.08],
-      rays: 0.07,
+      rays: 0.022, // the furnace door is blinding: more than this and it veils whoever stands before it
       flare: 0.1,
       bloom: 0.1,
       key: 0.17,

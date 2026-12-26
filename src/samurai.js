@@ -277,7 +277,7 @@ function torso(S) {
   const trim = toward(m, lin(S.o.trim));
   const under = toward(m, lin(S.o.collar));
   const shirt = toward(m, lin('#2a2523'));
-  c.skin(B, [-0.25, 0.955, -0.19], [0.25, 1.52, 0.19], 0.0095, {
+  c.skin(B, [-0.25, 0.955, -0.19], [0.25, 1.52, 0.19], 0.0104, {
     weights: torsoWeights,
     ao: 0.05,
     uv: (x, y, z) => [Math.atan2(-x, z) * 0.15, y],
@@ -467,7 +467,7 @@ function scarf(S) {
     const b = noise3(cs * 2 + 1, sn * 2, y * 130 + r * 60);
     return 0.0095 * (Math.abs(a - 0.5) * 2 - 0.4) + 0.003 * (b - 0.5);
   };
-  c.skin(B, [-0.17, 1.375, -0.165], [0.17, 1.605, 0.15], 0.0074, {
+  c.skin(B, [-0.17, 1.375, -0.165], [0.17, 1.605, 0.15], 0.0084, {
     weights: neckWeights,
     ao: 0.03,
     aoK: 0.8,
@@ -607,7 +607,7 @@ function sleeve(S, side) {
     return W([`clav${sd}`, cl], [`arm${sd}`, 1 - cl - f], [`fore${sd}`, f]);
   };
   const lo = side > 0 ? 0.085 : -0.29;
-  c.skin(B, [lo, 1.045, z - 0.1], [lo + 0.205, 1.49, z + 0.1], 0.0084, {
+  c.skin(B, [lo, 1.045, z - 0.1], [lo + 0.205, 1.49, z + 0.1], 0.0092, {
     weights,
     ao: 0.045,
     uv: (x, y, zz) => [Math.atan2(zz - z, side * (x - X)) * 0.075, y],
@@ -723,7 +723,7 @@ function hand(S, side) {
   c.cap([-o * 0.013, -0.041, 0.041], [-o * 0.0265, -0.062, 0.043], 0.012, 0.0108, { m: skin, k: 0.004 });
   c.cap([-o * 0.0265, -0.062, 0.043], [-o * 0.0245, -0.085, 0.036], 0.0108, 0.0088, { m: skin, k: 0.004 });
   const fore = T(`fore${sd}`).elements[13];
-  c.skin(B, [-0.05, -0.118, -0.05], [0.05, 0.03, 0.066], 0.0041, {
+  c.skin(B, [-0.05, -0.118, -0.05], [0.05, 0.03, 0.066], 0.0047, {
     matrix: T(`hand${sd}`),
     weights: (p) => {
       const k = smoothstep(fore - DIM.FOREARM + 0.03, fore - DIM.FOREARM - 0.01, p.y);
@@ -754,7 +754,7 @@ function hakama(S) {
     [0.17, 0.332, 0.248, 0.265, 2.05],
   ]);
   const hem = 0.175;
-  const rows = 36;
+  const rows = 26;
   // The mesh follows the pleats, so every pressed edge runs down one column: each
   // column knows its bearing, its place within its pleat (0 = the pressed edge) and
   // which pleat that is, counted from the middle, front and back.
@@ -850,10 +850,10 @@ function leg(S, side) {
   };
   const rings = [];
   const shade = [];
-  for (let j = 0; j <= 46; j++) {
+  for (let j = 0; j <= 32; j++) {
     const ring = [];
-    for (let i = 0; i < 28; i++) {
-      const [p, f] = P((i / 28) * TAU, lerp(0.045, 0.425, j / 46));
+    for (let i = 0; i < 22; i++) {
+      const [p, f] = P((i / 22) * TAU, lerp(0.045, 0.425, j / 32));
       ring.push(p);
       shade.push(lerp(0.45, 1.08, smoothstep(0, 0.25, f)));
     }
@@ -861,7 +861,7 @@ function leg(S, side) {
   }
   const base = B.count;
   B.grid(rings, M.gaiter, bone, { outward: (p) => V3(p.x - shin.x, 0, p.z - shin.z) });
-  for (let j = 0; j <= 46; j++) for (let i = 0; i <= 28; i++) for (let k = 0; k < 3; k++) B.col[(base + j * 29 + i) * 3 + k] *= shade[j * 28 + (i % 28)];
+  for (let j = 0; j <= 32; j++) for (let i = 0; i <= 22; i++) for (let k = 0; k < 3; k++) B.col[(base + j * 23 + i) * 3 + k] *= shade[j * 22 + (i % 22)];
   for (const d of [0.352]) {
     const pts = Array.from({ length: 25 }, (_, k) => P((k / 24) * TAU, d, 0.0065)[0]);
     B.grid(tubeRings(pts, 0.0032, 6), M.cord, bone, { tint: (p) => 0.7 + 0.5 * Math.abs(Math.sin((p.x + p.z * 1.3) * 420)) });
@@ -936,7 +936,7 @@ function kasa(S) {
     const k = (r / R) ** 2;
     return k * (0.006 * Math.sin(a * 2 + 0.7) + 0.0035 * Math.sin(a * 3 + 2.1) + 0.005 * (noise3(Math.cos(a) * 3 + 8, Math.sin(a) * 3, 1) - 0.5));
   };
-  const cols = 120;
+  const cols = 88;
   const skin = (y, under) => {
     const rings = [];
     const rs = [0.002, 0.012, 0.024, 0.04, 0.065, 0.09, 0.12, 0.15, 0.18, 0.21, 0.24, 0.27, 0.295, 0.315, 0.33, R];
