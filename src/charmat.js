@@ -32,6 +32,10 @@ export const PAT = {
   flesh: 16, // wet skin, mottled; suckers along the underside (uv.x = around, 0..1)
   armor: 17, // dark hammered steel, scratched, bright on the worn edges
   hide: 18, // short black hair, split by glowing cracks (rim value = glow)
+  hair: 20, // uv.x = across a lock (whole numbers apart), uv.y = root 0 .. tip 1
+  eye: 21, // uv = position on the eyeball in radii
+  strap: 22, // harness leather: uv.x = across 0..1, uv.y in metres along
+  weave: 23, // rough plain-woven cloth, uv in metres
   leather: 19, // craggy living skin, wrinkled and pored in the model's own space (bump = how fine)
 };
 
@@ -123,14 +127,15 @@ vec3 bumpNormal(vec3 N, float h) {
 // Soft folds and a coarse weave, laid out in metres of cloth.
 float fabricHeight(vec2 p) {
   float folds = vnoise(vec2(p.x * 16.0, p.y * 3.5)) * 0.7 + vnoise(vec2(p.x * 41.0, p.y * 9.0)) * 0.3;
-  float weave = vnoise(p * vec2(230.0, 210.0));
+  // The weave fades out before it is finer than a pixel, or it would crawl.
+  float weave = vnoise(p * vec2(230.0, 210.0)) * (1.0 - smoothstep(0.25, 0.7, length(fwidth(p)) * 230.0));
   return folds * 0.006 + weave * 0.0007;
 }
 
 // Damask: medallions in a half-drop repeat, linked by a diamond trellis of vines,
 // woven in a slightly paler, sheenier thread. Fades to its average when too fine to see.
 float damask(vec2 uv) {
-  vec2 g = uv * 16.0;
+  vec2 g = uv * 25.0;
   vec2 cell = floor(g);
   vec2 f = fract(g + vec2(0.5 * mod(cell.y, 2.0), 0.0)) - 0.5;
   float r = length(f);
@@ -143,20 +148,30 @@ float damask(vec2 uv) {
   return mix(m, 0.22, smoothstep(0.25, 0.7, fw));
 }
 
-// The kasa's brim shades whatever sits beneath it from the sun.
-float hatShadow(vec3 p) {
+// How far p lies up inside the cone of the hat: 1 beneath it, 0 on or above it.
+float inHat(vec3 p, vec3 n, bool isHat) {
+  float up = (p.y - uHat.y) / uHat.w;
+  float r = length(p.xz - uHat.xz) / uHat.w;
+  if (isHat) return n.y < 0.0 ? 1.0 : 0.0;
+  return (1.0 - smoothstep(0.0, 0.02, up - 0.25 + 0.27 * r)) * step(r, 0.95);
+}
+
+// The brim shades whatever sits beneath it from the sun.
+float hatShadow(vec3 p, vec3 n, bool isHat) {
+  if (uHat.w <= 0.0) return 1.0;
   float dy = uHat.y - p.y;
-  if (dy <= 0.0 || uHat.w <= 0.0) return 1.0;
+  if (dy <= 0.0 || isHat) return 1.0 - inHat(p, n, isHat);
   vec3 q = p + uSunDir * (dy / max(uSunDir.y, 0.05));
   return smoothstep(uHat.w * 0.8, uHat.w * 1.02, length(q.xz - uHat.xz));
 }
 
 // ...and hides most of the sky from the face and neck beneath it.
-float hatOcclusion(vec3 p) {
+float hatOcclusion(vec3 p, vec3 n, bool isHat) {
+  if (uHat.w <= 0.0) return 1.0;
   float dy = uHat.y - p.y;
-  if (dy <= 0.0 || uHat.w <= 0.0) return 1.0;
+  if (dy <= 0.0 || isHat) return 1.0 - 0.7 * inHat(p, n, isHat);
   float inside = 1.0 - smoothstep(uHat.w * 0.55, uHat.w * 1.1, length(p.xz - uHat.xz));
-  return 1.0 - 0.7 * inside * (1.0 - smoothstep(0.2, 0.55, dy));
+  return 1.0 - 0.58 * inside * (1.0 - smoothstep(0.2, 0.55, dy));
 }
 
 void main() {
@@ -175,25 +190,29 @@ void main() {
   float sheen = 0.0;
 
   if (pat == 1) {
-    // Woven cane: strips running round the cone, over one spoke and under the next,
-    // dark gaps between them, every piece of cane its own shade.
-    float su = vUv.x * 72.0;
+    // Split cane in a twill: each strip floats over two and dives under two, stepping
+    // one along from row to row; twice as many ways round toward the rim.
     float rr = vUv.y;
-    float band = rr * 62.0;
-    float over = mod(floor(band) + floor(su), 2.0);
-    float bf = fract(band);
-    float sf = fract(su);
-    float strip = smoothstep(0.0, 0.16, bf) * (1.0 - smoothstep(0.84, 1.0, bf));
-    float spoke = 1.0 - smoothstep(0.12, 0.22, abs(sf - 0.5));
-    float shade = mix(0.28, 1.0, strip);
-    shade *= mix(1.0, 0.7, spoke * (1.0 - over));
-    shade *= 0.86 + 0.28 * hash12(floor(vec2(su, band)));
-    float fw = max(fwidth(band), fwidth(su));
-    alb *= mix(shade, 0.74, smoothstep(0.35, 0.9, fw));
-    N = bumpNormal(N, strip * 0.0015 * (1.0 - smoothstep(0.35, 0.9, fw)));
+    float su = vUv.x * (rr < 0.085 ? 48.0 : rr < 0.17 ? 96.0 : 192.0);
+    float band = rr * 96.0;
+    vec2 ci = floor(vec2(su, band));
+    vec2 cf = vec2(su, band) - ci;
+    float m = mod(ci.x + ci.y, 4.0);
+    bool over = m < 2.0;
+    float prof = over ? cf.y : cf.x;
+    float along = over ? (m + cf.x) * 0.5 : (m - 2.0 + cf.y) * 0.5;
+    float strip = smoothstep(0.0, 0.2, prof) * (1.0 - smoothstep(0.8, 1.0, prof));
+    float dive = smoothstep(0.0, 0.16, along) * (1.0 - smoothstep(0.84, 1.0, along));
+    float fibre = vnoise(over ? vec2(su * 1.3, band * 11.0) : vec2(su * 11.0, band * 1.3));
+    float own = hash12(over ? vec2(ci.y, floor((ci.x + ci.y) * 0.25)) : vec2(ci.x + 57.0, floor((ci.x + ci.y) * 0.25)));
+    float shade = mix(0.25, 1.0, strip) * mix(0.5, 1.0, dive) * (0.8 + 0.4 * own) * (0.82 + 0.36 * fibre);
+    float fw = max(fwidth(band), 0.35 * length(fwidth(vWorld)) * 96.0);
+    float far = smoothstep(0.3, 0.85, fw);
+    alb *= mix(shade * 1.25, 0.8, far);
+    N = bumpNormal(N, strip * dive * 0.0012 * (1.0 - far));
   } else if (pat == 9) {
     float m = damask(vUv);
-    alb = mix(alb, alb * 1.45 + vec3(0.01, 0.01, 0.011), m * 0.4);
+    alb = mix(alb, alb * 1.4 + vec3(0.008, 0.008, 0.009), m * 0.32);
     rough = mix(rough, 0.6, m * 0.5);
   } else if (pat == 10) {
     // A traveller's cloak: damask worn thin, the hem torn into tatters, a few holes.
@@ -203,14 +222,14 @@ void main() {
     if (hem < tear) discard;
     if (hem < 0.45 && vnoise(vUv * vec2(15.0, 11.0) + 5.0) > 0.87) discard;
     float m = damask(vUv);
-    alb = mix(alb, alb * 1.6 + vec3(0.01), m * 0.45);
+    alb = mix(alb, alb * 1.4 + vec3(0.006), m * 0.3);
     alb *= mix(0.72, 1.0, smoothstep(0.0, 0.06, hem - tear));
   } else if (pat == 2) {
     alb *= 0.88 + 0.12 * step(0.66, fract(vUv.x * 28.0));
   } else if (pat == 3) {
     float z = vUv.y * 34.0;
     float d = abs(fract(z + vUv.x * 2.0) - 0.5) + abs(fract(z - vUv.x * 2.0) - 0.5);
-    alb = mix(alb, vec3(0.2, 0.16, 0.13), (1.0 - smoothstep(0.5, 0.62, d)) * 0.85);
+    alb = mix(alb, vec3(0.13, 0.105, 0.085), (1.0 - smoothstep(0.24, 0.32, d)) * 0.9);
   } else if (pat == 4) {
     // Horizontal lacquered splints over dark mail.
     float f = fract(vUv.y * 13.0);
@@ -234,54 +253,36 @@ void main() {
     alb *= 1.0 - 0.55 * groove;
     N = bumpNormal(N, f * 0.002);
   } else if (pat == 8) {
-    // Face detail. Eyes: almond openings, dark irises, a lash line along the upper lid.
+    // Skin (hands too, their coordinates far from these features). Lashes along the
+    // upper lid, brows hair by hair, a shadow of stubble, pores.
     vec2 p = vUv;
     float ax = abs(p.x);
-    vec2 e = vec2(ax - 0.031, p.y - 0.0005);
-    float t = e.x / 0.0142;
+    float fw = length(fwidth(p));
+    vec2 e = vec2(ax - 0.0315, p.y);
+    float t = e.x / 0.0148;
     float w = max(1.0 - t * t, 0.0);
-    float lidU = 0.0041 * pow(w, 0.75) + 0.0009 * t;
-    float lidL = -0.0029 * pow(w, 0.85) + 0.0004 * t;
-    float aa = 0.00035;
-    float open = step(abs(t), 1.0) * smoothstep(lidL - aa, lidL + aa, e.y) * smoothstep(lidU + aa, lidU - aa, e.y);
-    float ir = length(vec2(ax - 0.0302, p.y - 0.0002));
-    float iris = 1.0 - smoothstep(0.0042, 0.005, ir);
-    float pupil = 1.0 - smoothstep(0.0017, 0.0023, ir);
-    vec3 eyeC = mix(vec3(0.5, 0.43, 0.38), mix(vec3(0.075, 0.045, 0.03), vec3(0.012, 0.01, 0.01), pupil), iris);
-    // The upper lid shades the top of the eye.
-    eyeC *= mix(0.55, 1.0, smoothstep(lidU - 0.0006, lidU - 0.0028, e.y));
-    alb = mix(alb, eyeC, open);
-    rough = mix(rough, 0.12, open);
-    float lash = smoothstep(0.0011, 0.0002, abs(e.y - lidU - 0.0002)) * step(abs(t), 1.1);
-    alb = mix(alb, vec3(0.025, 0.02, 0.018), lash * 0.95);
-    float crease = smoothstep(0.0008, 0.0, abs(e.y - lidU - 0.0042 * (1.0 - 0.5 * t * t))) * step(abs(t), 0.95);
-    alb *= 1.0 - 0.22 * crease;
-    // Brows: straight, thick, dark, tapering at the outer end.
-    float bx = (ax - 0.013) / 0.04;
+    float lidU = 0.0034 * pow(w, 0.7) + 0.001 * t;
+    float lidL = -0.0029 * pow(w, 0.85) + 0.0008 * t;
+    float in1 = step(abs(t), 1.08);
+    float lash = smoothstep(0.0017 + fw, 0.0003, abs(e.y - lidU - 0.0006)) * in1;
+    alb = mix(alb, vec3(0.022, 0.017, 0.015), lash * 0.9);
+    alb *= 1.0 - 0.35 * smoothstep(0.0012 + fw, 0.0, abs(e.y - lidL + 0.0004)) * in1;
+    alb *= 1.0 - 0.3 * smoothstep(0.0009 + fw, 0.0, abs(e.y - lidU - 0.0038 * (1.0 - 0.4 * t * t))) * in1;
+    float bx = (ax - 0.0125) / 0.0425;
     float bxc = clamp(bx, 0.0, 1.0);
-    float bc = 0.0205 + 0.0012 * bxc - 0.003 * bxc * bxc;
-    float bh = 0.0034 * (1.0 - 0.45 * bxc);
-    float brow = (1.0 - smoothstep(bh * 0.5, bh, abs(p.y - bc))) * smoothstep(0.0, 0.08, bx) * (1.0 - smoothstep(0.92, 1.0, bx));
-    brow *= 0.75 + 0.25 * vnoise(vec2(p.x * 2200.0, p.y * 600.0));
-    alb = mix(alb, vec3(0.03, 0.024, 0.02), brow * 0.92);
-    // Lips: a little darker and rosier than the skin, a fine line between.
-    float my = -0.0725;
-    float lx = ax / 0.0215;
-    float lw = sqrt(max(1.0 - lx * lx, 0.0));
-    float upTop = my + 0.0065 * lw - 0.0012 * exp(-pow(p.x / 0.0035, 2.0)) + 0.0008 * exp(-pow((ax - 0.0055) / 0.004, 2.0));
-    float loBot = my - 0.0085 * pow(max(1.0 - pow(ax / 0.0195, 2.0), 0.0), 0.6);
-    float lip = smoothstep(upTop + 0.0007, upTop - 0.0007, p.y) * smoothstep(loBot - 0.0009, loBot + 0.0009, p.y) * step(lx, 1.0);
-    alb *= mix(vec3(1.0), vec3(0.82, 0.62, 0.58), lip);
-    rough = mix(rough, 0.38, lip);
-    float mline = smoothstep(0.0009, 0.0, abs(p.y - my - 0.0006 * cos(p.x * 140.0))) * smoothstep(0.025, 0.019, ax);
-    alb *= 1.0 - 0.6 * mline;
-    // Nostrils.
-    float nost = 1.0 - smoothstep(0.0012, 0.0024, length(vec2((ax - 0.0072) * 0.55, p.y + 0.0548)));
-    alb *= 1.0 - 0.5 * nost;
-    // A shadow of stubble along the jaw and lip; the socket skin a touch darker.
-    float jaw = smoothstep(-0.06, -0.1, p.y) * smoothstep(0.012, 0.03, ax) + smoothstep(0.012, 0.004, abs(p.y + 0.062)) * smoothstep(0.02, 0.01, ax);
-    alb *= 1.0 - 0.08 * jaw;
-    alb *= 1.0 - 0.1 * exp(-pow((ax - 0.031) / 0.02, 2.0) - pow((p.y - 0.004) / 0.013, 2.0));
+    // Set low and drawn down toward the nose.
+    float bc = 0.0148 + 0.0085 * bxc - 0.0062 * bxc * bxc;
+    float bh = 0.0048 * (1.0 - 0.6 * bxc * bxc);
+    float hairs = vnoise(vec2((p.x * sign(p.x) - p.y * 1.4) * 1500.0, p.y * 260.0));
+    float brow = (1.0 - smoothstep(bh * 0.35, bh * (0.8 + 0.5 * hairs), abs(p.y - bc))) * smoothstep(-0.03, 0.1, bx) * (1.0 - smoothstep(0.85, 1.02, bx));
+    alb = mix(alb, vec3(0.02, 0.016, 0.014), brow * (0.7 + 0.3 * hairs));
+    alb *= 1.0 - 0.6 * smoothstep(0.0011 + fw, 0.0, abs(p.y + 0.0726 + 0.0009 * smoothstep(0.004, 0.018, ax))) * smoothstep(0.0215, 0.016, ax);
+    float beard = smoothstep(-0.055, -0.09, p.y) * smoothstep(-0.16, -0.12, p.y)
+                + smoothstep(0.0055, 0.002, abs(p.y + 0.0585)) * smoothstep(0.024, 0.014, ax);
+    float dots = vnoise(p * 2100.0);
+    alb *= 1.0 - sat(beard) * mix(0.16, 0.42 * smoothstep(0.45, 0.8, dots), 1.0 - smoothstep(0.0001, 0.0005, fw)) * step(ax, 1.0);
+    float pores = vnoise(p * 1500.0) * (1.0 - smoothstep(0.0001, 0.0006, fw));
+    rough = clamp(rough + 0.12 * (pores - 0.5), 0.2, 1.0);
   } else if (pat == 11) {
     emit = alb * rimAmt * uGlow.rgb * uGlow.a;
     rimAmt = 0.0;
@@ -385,6 +386,59 @@ void main() {
     rough = mix(rough, 0.3, edgeM);
     alb = mix(alb, vec3(0.93, 0.94, 0.96), edgeM);
   }
+  // Hair catches the light in a band across the strands: find which way they run.
+  float strandSpec = 0.0;
+  if (pat == 20) {
+    float s1 = vnoise(vec2(vUv.x * 9.0, vUv.y * 2.2));
+    float s2 = vnoise(vec2(vUv.x * 31.0, vUv.y * 4.0 + 7.0));
+    float fw = fwidth(vUv.x);
+    float str = mix(s1 * 0.6 + s2 * 0.4, 0.5, smoothstep(0.03, 0.14, fw));
+    alb *= 0.45 + 1.1 * str;
+    // They hang, so along the surface and downward (smoother than anything per facet).
+    vec3 T = normalize(vec3(0.0, -1.0, 0.0) + N * N.y + vec3(1e-4));
+    vec3 H = normalize(L + V);
+    float th = dot(T, H) + (str - 0.5) * 0.35;
+    strandSpec = pow(max(1.0 - th * th, 0.0), 40.0) * (0.3 + str) * smoothstep(-0.2, 0.4, dot(N, L));
+    float tv = dot(T, V) + (str - 0.5) * 0.3 - 0.35;
+    sheen = 0.5 * pow(max(1.0 - tv * tv, 0.0), 12.0) * str;
+  } else if (pat == 21) {
+    // The eye: dark iris with a darker rim, pupil, veins toward the corners; the lids
+    // shade it and a point of sky lies on it.
+    vec2 q = vUv - vec2(-0.03, 0.0);
+    float rI = length(q);
+    float iris = 1.0 - smoothstep(0.45, 0.5, rI);
+    float fib = vnoise(vec2(atan(q.y, q.x) * 9.0, rI * 5.0));
+    vec3 ic = mix(vec3(0.03, 0.015, 0.008), vec3(0.085, 0.042, 0.02), fib * smoothstep(0.42, 0.25, rI));
+    ic *= 1.0 - smoothstep(0.36, 0.49, rI) * 0.75;
+    ic = mix(ic, vec3(0.006), 1.0 - smoothstep(0.17, 0.21, rI));
+    vec3 white = alb * 0.62 * mix(vec3(1.0), vec3(0.85, 0.52, 0.45), smoothstep(0.55, 1.05, abs(vUv.x)));
+    alb = mix(white, ic, iris);
+    alb *= mix(0.35, 1.0, smoothstep(0.36, 0.02, vUv.y)) * mix(0.6, 1.0, smoothstep(1.1, 0.7, abs(vUv.x)));
+    emit = (uAmbSky * 0.9 + uSunColor * 0.05) * (1.0 - smoothstep(0.045, 0.085, length(vUv - vec2(0.13, 0.15))));
+  } else if (pat == 22) {
+    // Harness leather: grain, stitching down either edge, scuffed pale where it bends.
+    float ed = min(vUv.x, 1.0 - vUv.x);
+    float fw = fwidth(vUv.y);
+    float grain = vnoise(vUv * vec2(26.0, 700.0)) * 0.6 + vnoise(vUv * vec2(9.0, 240.0)) * 0.4;
+    float scuff = smoothstep(0.55, 0.85, vnoise(vUv * vec2(3.0, 38.0)) * 0.7 + grain * 0.3);
+    float st = smoothstep(0.035, 0.02, abs(ed - 0.13)) * smoothstep(0.42, 0.3, abs(fract(vUv.y * 145.0) - 0.5)) * (1.0 - smoothstep(0.002, 0.005, fw));
+    float groove = smoothstep(0.05, 0.02, abs(ed - 0.13));
+    alb *= (0.72 + 0.5 * grain) * (1.0 - 0.45 * groove) * mix(1.0, 1.5, scuff * 0.6);
+    alb = mix(alb, vec3(0.32, 0.24, 0.15), st);
+    rough = clamp(rough + 0.25 * scuff + 0.12 * grain, 0.0, 1.0);
+    N = bumpNormal(N, grain * 0.0004 - groove * 0.0006 + st * 0.0009);
+  } else if (pat == 23) {
+    // Plain weave: threads over and under, thick and thin, fading out with distance.
+    vec2 g = vUv * 560.0;
+    float fw = length(fwidth(g));
+    float vis = 1.0 - smoothstep(0.35, 1.1, fw);
+    float ov = mod(floor(g.x) + floor(g.y), 2.0);
+    vec2 f = fract(g) - 0.5;
+    float th = mix(1.0 - 2.0 * abs(f.x), 1.0 - 2.0 * abs(f.y), ov);
+    float slub = vnoise(vec2(vUv.x * 60.0, vUv.y * 900.0)) * 0.5 + vnoise(vec2(vUv.x * 900.0, vUv.y * 60.0)) * 0.5;
+    alb *= mix(1.0, 0.62 + 0.62 * th, vis * 0.8) * (0.78 + 0.44 * slub);
+    N = bumpNormal(N, th * 0.0009 * vis);
+  }
   if (bump > 0.0) N = bumpNormal(N, fabricHeight(vUv) * bump);
 
   float NdL = dot(N, L);
@@ -420,9 +474,12 @@ void main() {
 
   // Tall grass swallows the light around the legs; the brim shades the face.
   float grassOcc = mix(smoothstep(0.1, 1.1, vWorld.y - uGroundY), 1.0, uArena);
-  float sunVis = grassOcc * hatShadow(vWorld);
+  float sunVis = grassOcc * hatShadow(vWorld, normalize(vNormal), pat == 1);
   vec3 sun = uSunColor * sunVis;
-  vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y) * mix(0.5, 1.0, grassOcc) * hatOcclusion(vWorld);
+  vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y) * mix(0.5, 1.0, grassOcc) * hatOcclusion(vWorld, normalize(vNormal), pat == 1);
+
+  // Skin: light bleeds red across the edge of shadow.
+  if (pat == 8) sun *= vec3(1.0) + vec3(0.32, 0.02, -0.06) * smoothstep(-0.3, 0.05, NdL) * smoothstep(0.55, 0.1, NdL);
 
   vec3 R = reflect(-V, N);
   vec3 env = envColor(R) * mix(F0, 1.0, pow(1.0 - NdV, 5.0) * edgeAA) * (1.0 - rough) * (1.0 - rough);
@@ -443,6 +500,7 @@ void main() {
   }
   col += alb * uFlashLight * vec3(0.55, 0.65, 1.0) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.5));
   col += sheen * (vec3(0.03, 0.05, 0.06) * uAmbSky * 6.0) * pow(1.0 - NdV, 2.0) * edgeAA;
+  col += (uSunColor * 0.035 * sunVis + uAmbSky * 0.02) * strandSpec;
   col += emit;
   // Whatever glows at the far end of the hall draws a line of light round the silhouette.
   if (uArena > 0.5) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DIM, SAYA_DIR } from './figure.js';
+import { DIM, SAYA_DIR } from './rig.js';
 import { groundHeight } from './ground.js';
 
 // A damped spring toward target, taken in steps of at most 1/120 s so it stays
@@ -699,24 +699,55 @@ export class Animator {
     this.chestWorld.setFromMatrixPosition(b.chest.matrixWorld);
   }
 
+  // Each side of the hakama swings after its thigh like cloth, but the leg inside it
+  // has the last word: it leans, and if need be widens, until knee and calf are covered.
   hakama(dt, b) {
-    if (!this.hak) this.hak = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
+    if (!this.hak) this.hak = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0, wide: 1 }));
     for (let i = 0; i < 2; i++) {
       const thigh = i === 0 ? b.thighL : b.thighR;
+      const shin = i === 0 ? b.shinL : b.shinR;
       const bone = i === 0 ? b.hakL : b.hakR;
       const h = this.hak[i];
       _v.set(0, -1, 0).applyQuaternion(thigh.quaternion);
       const fwd = Math.atan2(_v.z, -_v.y);
       const out = Math.atan2(_v.x, -_v.y) * (i === 0 ? 1 : -1);
-      const tx = clamp(fwd * 0.55, -0.32, 0.62);
-      const tz = clamp(out * 0.6, -0.05, 0.3);
+      // The slopes between which the cloth clears the leg, front and back.
+      let lo = -9;
+      let hi = 9;
+      let side = -9;
+      const outer = i === 0 ? 1 : -1;
+      _q.copy(thigh.quaternion).multiply(shin.quaternion);
+      _w.set(0, -1, 0).applyQuaternion(_q);
+      for (let k = 0; k < 3; k++) {
+        // The knee, then two points down the calf.
+        const down = k * 0.14;
+        const z = _v.z * DIM.THIGH + _w.z * down;
+        const d = Math.max(-_v.y * DIM.THIGH - _w.y * down, 0.12);
+        const r = 0.066 - k * 0.006;
+        // What the cloth gives before it is touched: less behind, where the pleats run deep.
+        lo = Math.max(lo, (z + r - 0.105 - 0.19 * Math.min(d, 0.6)) / d);
+        hi = Math.min(hi, (z - r + 0.1 + 0.19 * Math.min(d, 0.6)) / d);
+        side = Math.max(side, ((_v.x * DIM.THIGH + _w.x * down) * outer + r - 0.085 - 0.17 * Math.min(d, 0.6)) / d);
+      }
+      const need = clamp(1 + (lo - hi) * 1.15, 1, 1.7);
+      if (lo > hi) lo = hi = (lo + hi) / 2;
+      const a0 = clamp(Math.atan(lo), -0.8, 1.2);
+      const a1 = clamp(Math.atan(hi), -0.8, 1.2);
+      const tx = clamp(clamp(fwd * 0.55, -0.32, 0.62), a0, a1);
+      const tz = clamp(Math.max(out * 0.6, Math.atan(side)), -0.05, 0.45);
       // Under-damped spring: the cloth overshoots a touch and settles.
       const k = 260;
       const cdamp = 18;
       [h.x, h.vx] = springTo(h.x, h.vx, tx, k, cdamp, dt);
       [h.z, h.vz] = springTo(h.z, h.vz, tz, k, cdamp, dt);
       if (Math.abs(h.x - tx) > 0.8) h.x = tx;
+      if (h.x < a0 || h.x > a1) {
+        h.x = clamp(h.x, a0, a1);
+        h.vx *= 0.6;
+      }
+      h.wide = Math.max(need, damp(h.wide, need, 9, dt));
       bone.rotation.set(-h.x, 0, h.z * (i === 0 ? 1 : -1), 'XZY');
+      bone.scale.z = h.wide;
     }
   }
 

@@ -93,8 +93,10 @@ src/terrain.js     the hilltop, coast, headlands and islands, far mountain range
 src/landmaps.js    the land baked once at startup (height, slope, hill shade, grass masks) and the shared gust texture
 src/wind.js        wind field shared by the grass, dust and cloth
 src/particles.js   drifting dust and seed fluff, landing puffs
-src/figure.js      skeletons and sculpted, skinned bodies for the samurai and each kind of enemy
-src/face.js        the samurai's face and hair, and the kasa's chin cords
+src/rig.js         the skeleton every figure shares: joint positions, proportions, skin weights
+src/figure.js      builds a character on that skeleton; the bodies and dress of the enemies
+src/samurai.js     the samurai: robe, harness, scarf, armguards, hands, hakama, sandals, kasa, swords
+src/head.js        the samurai's face, hair and chin cords
 src/meshbuilder.js builds one skinned mesh from many parts, with a material per vertex
 src/charmat.js     character shading: cloth, skin, straw, lacquer, steel, hit flash
 src/animator.js    procedural animation: foot planting, gait, hips, arms and sword by IK, secondary motion

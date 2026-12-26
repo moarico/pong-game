@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { MeshBuilder, mat, profile, superPoint, ribbonRings, tubeRings, capRings, smoothstep, lerp, clamp } from './meshbuilder.js';
+import { MeshBuilder, mat, profile, superPoint, ribbonRings, tubeRings, capRings, smoothstep, lerp } from './meshbuilder.js';
 import { makeCharacterMaterial, PAT } from './charmat.js';
-import { buildYoungHead, buildChinCords } from './face.js';
+import { DIM, REST, W, SAYA_EULER, torsoWeights, hakamaWeights, roundedBox } from './rig.js';
+import { sculptSamurai } from './samurai.js';
 
 // ---------------------------------------------------------------------------
 // Figures: a skeleton and one skinned, sculpted mesh per character. The body is
@@ -10,59 +11,16 @@ import { buildYoungHead, buildChinCords } from './face.js';
 // swords). Bind pose: standing at the origin, facing +Z, +X on his left.
 // ---------------------------------------------------------------------------
 
-export const DIM = {
-  HIP_Y: 0.93,
-  HIP_X: 0.1,
-  HIP_DROP: 0.02,
-  THIGH: 0.43,
-  SHIN: 0.43,
-  ANKLE_H: 0.075,
-  HEEL: 0.055,
-  BALL: 0.115,
-  UPPER_ARM: 0.28,
-  FOREARM: 0.25,
-  GRIP: 0.072, // wrist to the centre of the fist
-  HANDLE: 0.135, // right hand to left hand along a two-handed grip
-};
-
-const REST = [
-  ['hips', null, 0, DIM.HIP_Y, 0],
-  ['spine', 'hips', 0, 0.085, -0.005],
-  ['chest', 'spine', 0, 0.2, 0],
-  ['neck', 'chest', 0, 0.25, -0.015],
-  ['head', 'neck', 0, 0.08, 0.02],
-  ['hat', 'head', 0, 0.16, 0],
-  ['tail', 'head', 0, 0.12, -0.09],
-  ['clavL', 'chest', 0.03, 0.195, -0.012],
-  ['armL', 'clavL', 0.16, -0.01, 0],
-  ['foreL', 'armL', 0, -DIM.UPPER_ARM, 0],
-  ['handL', 'foreL', 0, -DIM.FOREARM, 0],
-  ['clavR', 'chest', -0.03, 0.195, -0.012],
-  ['armR', 'clavR', -0.16, -0.01, 0],
-  ['foreR', 'armR', 0, -DIM.UPPER_ARM, 0],
-  ['handR', 'foreR', 0, -DIM.FOREARM, 0],
-  ['thighL', 'hips', DIM.HIP_X, -DIM.HIP_DROP, 0],
-  ['shinL', 'thighL', 0, -DIM.THIGH, 0],
-  ['footL', 'shinL', 0, -DIM.SHIN, 0],
-  ['thighR', 'hips', -DIM.HIP_X, -DIM.HIP_DROP, 0],
-  ['shinR', 'thighR', 0, -DIM.THIGH, 0],
-  ['footR', 'shinR', 0, -DIM.SHIN, 0],
-  ['hakL', 'hips', DIM.HIP_X, -DIM.HIP_DROP, 0],
-  ['hakR', 'hips', -DIM.HIP_X, -DIM.HIP_DROP, 0],
-  ['saya', 'hips', 0.13, 0.055, 0.105],
-  ['sword', null, 0, 0, 0],
-];
-
 // Outfits. Colours are sRGB hex; everything else is shape.
 export const OUTFITS = {
+  // The player: sculpted separately (samurai.js), over the same skeleton.
   samurai: {
     scale: 1,
-    build: 1,
-    kimono: '#2e2a27', hakama: '#262220', obi: '#2c2219', collar: '#4a423b', trim: '#1b1715',
-    skin: '#b98463', hair: '#0e0c0b', gaiter: '#221e1b', tabi: '#1e1a17', glove: '#1b1613',
-    scarf: '#34302c', strap: '#4b301d', cloak: '#2a2624', hat: '#8a6a3e', cord: '#2e2218',
-    sleeves: 'kote', headwear: 'kasa', face: 'young', hairStyle: null, armor: null,
-    blade: 'katana', koshiita: true,
+    hero: true,
+    kimono: '#36312d', hakama: '#282423', obi: '#33241b', collar: '#a89a84', trim: '#23201f',
+    skin: '#b98665', hair: '#141110', gaiter: '#35302b', tabi: '#2b2624', glove: '#2c2320',
+    scarf: '#403b36', strap: '#3b2216', cloak: '#312d29', hat: '#96744a', straw: '#725938',
+    cord: '#3a2c20', accent: '#4c2019', plate: '#2b2a2b',
   },
   bandit: {
     scale: 1,
@@ -71,7 +29,7 @@ export const OUTFITS = {
     skin: '#9a7458', hair: '#121010', gaiter: '#2a2622', tabi: '#9c9484', glove: '#9a7458',
     band: '#b8b2a6', mask: '#1b1c22',
     sleeves: 'tied', headwear: 'hachimaki', face: 'mask', hairStyle: 'ponytail', armor: null,
-    blade: 'katana', koshiita: false,
+    blade: 'katana',
   },
   ronin: {
     scale: 1.02,
@@ -80,7 +38,7 @@ export const OUTFITS = {
     skin: '#a07a5e', hair: '#161312', gaiter: '#2d2723', tabi: '#aaa292', glove: '#a07a5e',
     mask: '#2a2020',
     sleeves: 'tied', headwear: 'jingasa', face: 'mask', hairStyle: 'ponytail', armor: null,
-    blade: 'katana', koshiita: false,
+    blade: 'katana',
   },
   brute: {
     scale: 1.13,
@@ -89,15 +47,10 @@ export const OUTFITS = {
     skin: '#a07252', hair: '#0e0c0c', gaiter: '#1e1a18', tabi: '#6c645a', glove: '#1a1412',
     armorColor: '#3a0c0a', mask: '#6e1410',
     sleeves: 'kote', headwear: 'kabuto', face: 'menpo', hairStyle: null, armor: 'do',
-    blade: 'nodachi', koshiita: false,
+    blade: 'nodachi',
   },
 };
 
-const W = (...pairs) => pairs;
-
-// How the scabbard hangs from its bone: mouth at the bone, running back and down.
-export const SAYA_EULER = new THREE.Euler(-0.46, -0.38, 0.25, 'YXZ');
-export const SAYA_DIR = new THREE.Vector3(0, 0, -1).applyEuler(SAYA_EULER);
 
 export function buildFigure(shared, outfitName) {
   const o = OUTFITS[outfitName];
@@ -112,24 +65,22 @@ export function buildFigure(shared, outfitName) {
   const at = (name, x = 0, y = 0, z = 0) => bind[name].clone().add(new THREE.Vector3(x, y, z));
   const T = (name, x = 0, y = 0, z = 0) => new THREE.Matrix4().makeTranslation(bind[name].x + x, bind[name].y + y, bind[name].z + z);
 
-  const M = makeMats(o);
   const B = new MeshBuilder(boneIndex);
-  const ctx = { o, M, B, bind, at, T, dims: {} };
+  const ctx = { o, M: o.hero ? null : makeMats(o), B, bind, at, T, dims: {} };
 
-  torso(ctx);
-  collar(ctx);
-  obi(ctx);
-  if (o.scarf) {
-    straps(ctx);
-    scarf(ctx);
+  if (o.hero) sculptSamurai(ctx);
+  else {
+    torso(ctx);
+    collar(ctx);
+    obi(ctx);
+    hakama(ctx);
+    legs(ctx);
+    arms(ctx);
+    neckAndHead(ctx);
+    headwear(ctx);
+    if (o.armor) armor(ctx);
+    swords(ctx);
   }
-  hakama(ctx);
-  legs(ctx);
-  arms(ctx);
-  neckAndHead(ctx);
-  headwear(ctx);
-  if (o.armor) armor(ctx);
-  swords(ctx);
 
   // Bones.
   const bones = {};
@@ -159,21 +110,16 @@ export function buildFigure(shared, outfitName) {
 
 function makeMats(o) {
   return {
-    kimono: mat(o.kimono, { rough: 0.9, trans: 0.12, bump: 1, pat: o.scarf ? PAT.brocade : 0 }),
+    kimono: mat(o.kimono, { rough: 0.9, trans: 0.12, bump: 1 }),
     trim: mat(o.trim, { rough: 0.85, bump: 1 }),
     collar: mat(o.collar, { rough: 0.8, bump: 0.6 }),
     hakama: mat(o.hakama, { rough: 0.92, pat: PAT.stripe, bump: 1.2, trans: 0.08 }),
-    hakamaIn: mat(o.hakama, { rough: 0.95, bump: 1 }),
     obi: mat(o.obi, { rough: 0.75, bump: 0.8 }),
     skin: mat(o.skin, { rough: 0.58, rim: 0.8, trans: 0.06 }),
-    face: mat(o.skin, { rough: 0.52, rim: 0.8, trans: 0.08, pat: PAT.face }),
     ear: mat(o.skin, { rough: 0.6, rim: 0.8, trans: 0.5 }),
-    lip: mat(o.skin, { rough: 0.45 }),
     hair: mat(o.hair, { rough: 0.5, rim: 1.2 }),
     eye: mat('#0c0a0a', { rough: 0.15 }),
-    white: mat('#d8d0c0', { rough: 0.4 }),
-    hat: mat(o.hat || '#b8955a', { rough: 0.8, pat: PAT.straw, rim: o.hat ? 0.55 : 1.2, trans: 0.1 }),
-    straw: mat(o.hat ? '#6e5432' : '#9e814c', { rough: 0.9, trans: 0.12 }),
+    straw: mat('#9e814c', { rough: 0.9, trans: 0.12 }),
     lacquer: mat('#0f0e0f', { rough: 0.22, rim: 0.6 }),
     kote: mat('#141213', { rough: 0.3, pat: PAT.plates, rim: 0.7 }),
     glove: mat(o.glove, { rough: 0.7, rim: 0.8 }),
@@ -183,9 +129,7 @@ function makeMats(o) {
     steel: mat('#c9cdd3', { rough: 0.12, metal: 1, rim: 0.3, pat: PAT.hamon }),
     gaiter: mat(o.gaiter, { rough: 0.9, pat: PAT.gaiter }),
     tabi: mat(o.tabi, { rough: 0.85, bump: 0.5 }),
-    cord: mat(o.cord || '#2b2521', { rough: 0.8 }),
-    scarf: mat(o.scarf || '#34302c', { rough: 0.95, bump: 1.6, pat: PAT.brocade, trans: 0.05 }),
-    strap: mat(o.strap || '#4b301d', { rough: 0.42, bump: 0.5, rim: 0.9 }),
+    cord: mat('#2b2521', { rough: 0.8 }),
     band: mat(o.band || '#b8b2a6', { rough: 0.85, bump: 0.6, trans: 0.25 }),
     mask: mat(o.mask || '#1b1c22', { rough: 0.9, bump: 1 }),
     armor: mat(o.armorColor || '#5a0f0c', { rough: 0.3, pat: PAT.lames, rim: 0.8 }),
@@ -244,17 +188,6 @@ function torsoSurface(ctx) {
     return out;
   };
   return { prof, point, normal };
-}
-
-function torsoWeights(p) {
-  const y = p.y;
-  const hips = 1 - smoothstep(0.99, 1.1, y);
-  const chest = smoothstep(1.17, 1.31, y);
-  const spine = Math.max(0, 1 - hips - chest);
-  const sh = smoothstep(0.1, 0.2, Math.abs(p.x)) * smoothstep(1.3, 1.41, y);
-  const neck = smoothstep(1.475, 1.52, y) * 0.5;
-  const clav = p.x > 0 ? 'clavL' : 'clavR';
-  return W(['hips', hips], ['spine', spine], ['chest', chest * (1 - sh * 0.55) * (1 - neck)], [clav, chest * sh * 0.55], ['neck', chest * neck]);
 }
 
 function torso(ctx) {
@@ -316,91 +249,6 @@ function collar(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Scarf: a heavy length of cloth wound three times round the neck, sitting low
-// in front under the chin and high at the back, its loose end draped over the
-// chest.
-// ---------------------------------------------------------------------------
-
-function scarf(ctx) {
-  const { M, B, at } = ctx;
-  const n0 = at('neck');
-  const cz = n0.z + 0.006;
-  const wraps = [
-    // y      rx     rz     tube   tilt  twist
-    [1.468, 0.108, 0.1, 0.034, 0.018, 0.0],
-    [1.508, 0.094, 0.087, 0.03, 0.026, 1.7],
-    [1.546, 0.079, 0.074, 0.025, 0.034, 3.1],
-  ];
-  const neckW = (p) => {
-    const a = smoothstep(1.46, 1.56, p.y);
-    return W(['chest', 1 - a], ['neck', a * 0.8], ['head', a * 0.2]);
-  };
-  for (const [y, rx, rz, tube, tilt, twist] of wraps) {
-    const pts = [];
-    const n = 40;
-    for (let k = 0; k <= n; k++) {
-      const th = (k / n) * Math.PI * 2;
-      // Folds: the cloth bunches and slackens as it goes round.
-      const f = 1 + 0.07 * Math.sin(th * 3 + twist) + 0.04 * Math.sin(th * 7 + twist * 2);
-      pts.push(new THREE.Vector3(Math.cos(th) * rx * f, y - tilt * Math.sin(th) + 0.006 * Math.sin(th * 5 + twist), cz + Math.sin(th) * rz * f));
-    }
-    const rad = (t) => tube * (1 + 0.18 * Math.sin(t * Math.PI * 2 * 4 + twist));
-    B.grid(tubeRings(pts, rad, 14, 0.8), M.scarf, neckW, { outward: null });
-  }
-  // The loose end: a soft fold hanging down over the chest from under the wraps.
-  const S = ctx.torso;
-  const rows = [];
-  for (let j = 0; j <= 10; j++) {
-    const t = j / 10;
-    const y = lerp(1.47, 1.33, t);
-    const half = lerp(0.62, 0.3, t) * (1 - 0.3 * t * t);
-    const ring = [];
-    for (let i = 0; i <= 12; i++) {
-      const u = (i / 12) * 2 - 1;
-      const th = Math.PI / 2 + 0.25 + u * half;
-      const bulge = 0.022 + 0.014 * Math.cos(u * Math.PI / 2) * (1 - t) + 0.006 * Math.sin(u * 9 + t * 4);
-      ring.push(S.point(th, y, bulge));
-    }
-    rows.push(ring);
-  }
-  B.grid(rows, M.scarf, torsoWeights, { closed: false, outward: (p) => new THREE.Vector3(p.x, 0, p.z) });
-}
-
-// ---------------------------------------------------------------------------
-// Straps: two leather bands crossing the chest and the back, shoulder to hip,
-// from under the scarf; an iron ring where they cross in front.
-// ---------------------------------------------------------------------------
-
-function straps(ctx) {
-  const { M, B } = ctx;
-  const S = ctx.torso;
-  const band = (th0, th1, y0, y1, off) => {
-    const pts = [];
-    const ups = [];
-    const n = 24;
-    for (let k = 0; k <= n; k++) {
-      const t = k / n;
-      const th = lerp(th0, th1, t);
-      const y = lerp(y0, y1, t);
-      const nrm = S.normal(th, y);
-      pts.push(S.point(th, y, 0.009 + off).addScaledVector(nrm, 0.003));
-      ups.push(nrm);
-    }
-    B.grid(ribbonRings(pts, ups, 0.042, 0.006, 8), M.strap, torsoWeights, { outward: null });
-  };
-  // Front: left shoulder to right hip over right shoulder to left hip.
-  band(0.95, 2.45, 1.4, 1.02, 0.0);
-  band(2.2, 0.72, 1.4, 1.02, 0.006);
-  // Back.
-  band(-0.95, -2.45, 1.4, 1.02, 0.0);
-  band(-2.2, -0.72, 1.4, 1.02, 0.006);
-  // The ring where the front straps cross.
-  const cross = S.point(Math.PI / 2 + 0.08, 1.225, 0.02);
-  const ring = new THREE.TorusGeometry(0.016, 0.0035, 6, 18);
-  B.add(ring, M.iron, W(['chest', 0.5], ['spine', 0.5]), { matrix: new THREE.Matrix4().makeTranslation(cross.x, cross.y, cross.z) });
-}
-
-// ---------------------------------------------------------------------------
 // Obi: a thick sash with rounded edges and a knot at the back.
 // ---------------------------------------------------------------------------
 
@@ -435,16 +283,6 @@ function obi(ctx) {
 // Hakama: wide pleated trousers that hang like a skirt, each side following
 // its thigh and, toward the hem, its shin. Plus the stiff back board.
 // ---------------------------------------------------------------------------
-
-// Each side of the hakama hangs from its own bone, which follows the thigh only
-// part of the way (and lags like cloth); the middle blends the two.
-function hakamaWeights(p) {
-  const t = clamp((1.0 - p.y) / 0.8, 0, 1);
-  const sL = smoothstep(-0.12, 0.12, p.x);
-  const hips = 1 - smoothstep(0.03, 0.45, t);
-  const rest = 1 - hips;
-  return W(['hips', hips], ['hakL', rest * sL], ['hakR', rest * (1 - sL)]);
-}
 
 function hakama(ctx) {
   const { M, B, o } = ctx;
@@ -490,22 +328,6 @@ function hakama(ctx) {
   B.grid(rings, M.hakama, hakamaWeights, { outward: (p, j) => (j <= rows ? new THREE.Vector3(p.x, 0, p.z) : new THREE.Vector3(-p.x, 0, -p.z)) });
   ctx.dims.hakamaHem = hemY;
 
-  if (o.koshiita) {
-    // Koshi-ita: the stiff trapezoid board at the small of the back.
-    const S = ctx.torso;
-    const kr = [];
-    for (let j = 0; j <= 6; j++) {
-      const y = lerp(1.0, 1.135, j / 6);
-      const half = lerp(0.52, 0.4, j / 6);
-      const ring = [];
-      for (let i = 0; i <= 10; i++) {
-        const th = -Math.PI / 2 + lerp(-half, half, i / 10);
-        ring.push(S.point(th, y, 0.022));
-      }
-      kr.push(ring);
-    }
-    B.grid(kr, M.hakama, W(['hips', 0.7], ['spine', 0.3]), { closed: false, outward: (p) => new THREE.Vector3(p.x, 0, p.z) });
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -749,10 +571,6 @@ function neckAndHead(ctx) {
   };
   B.grid(nr, M.skin, neckW, { outward: (p) => new THREE.Vector3(p.x, 0, p.z - n0.z) });
 
-  if (o.face === 'young') {
-    buildYoungHead(ctx, W);
-    return;
-  }
 
   const HM = T('head');
   // Face tint: shadowed sockets, a hint of lip, stubble or beard for the ronin.
@@ -861,56 +679,7 @@ function neckAndHead(ctx) {
 function headwear(ctx) {
   const { M, B, o, T, bind } = ctx;
   const HT = T('hat');
-  if (o.headwear === 'kasa') {
-    // A wide, shallow cone of woven bamboo with a small knob at the peak and a
-    // thick rolled rim.
-    const R = 0.335;
-    const pts = [
-      [0.0, 0.112], [0.012, 0.11], [0.03, 0.1], [0.07, 0.082], [0.12, 0.061], [0.18, 0.04], [0.24, 0.022], [0.29, 0.006],
-      [0.318, -0.003], [0.33, -0.009], [R, -0.014], [0.33, -0.019], [0.318, -0.018], [0.27, -0.004], [0.2, 0.016],
-      [0.13, 0.04], [0.07, 0.062], [0.03, 0.078], [0.0, 0.084],
-    ].map(([r, y]) => new THREE.Vector2(r, y));
-    const kasa = new THREE.LatheGeometry(pts, 96);
-    B.add(kasa, M.hat, 'hat', { matrix: HT, uvFn: (p, u) => [u, Math.hypot(p.x, p.z)] });
-    const peak = new THREE.SphereGeometry(0.014, 12, 8);
-    peak.scale(1, 0.8, 1);
-    B.add(peak, M.straw, 'hat', { matrix: HT.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.114, 0)) });
-    // The ring inside that sits on the head.
-    const ring = new THREE.CylinderGeometry(0.084, 0.088, 0.03, 28, 1, true);
-    B.add(ring, M.straw, 'hat', { matrix: HT.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.058, -0.004)) });
-    // Loose straw ends bristling round the rim.
-    let sd = 3;
-    const rnd = () => {
-      sd = (sd * 16807) % 2147483647;
-      return sd / 2147483647;
-    };
-    for (let k = 0; k < 80; k++) {
-      const a = (k / 80) * Math.PI * 2 + rnd() * 0.05;
-      const len = 0.012 + rnd() * 0.022;
-      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      const side = new THREE.Vector3(-out.z, 0, out.x);
-      const base = out.clone().multiplyScalar(R - 0.004).add(new THREE.Vector3(0, -0.015, 0));
-      const dir = out.clone().multiplyScalar(0.8).addScaledVector(side, (rnd() - 0.5) * 0.9).add(new THREE.Vector3(0, -0.35 - rnd() * 0.3, 0)).normalize();
-      const tip = base.clone().addScaledVector(dir, len);
-      const p0 = base.clone().add(bind.hat);
-      const p1 = tip.clone().add(bind.hat);
-      B.grid(tubeRings([p0, p0.clone().lerp(p1, 0.5), p1], (t) => 0.0014 * (1 - t * 0.8), 3), M.straw, 'hat', { outward: null });
-    }
-    if (o.face === 'young') buildChinCords(ctx, W, M.cord);
-    else {
-      for (const sx of [1, -1]) {
-        const c = [
-          new THREE.Vector3(0.08 * sx, 0.05, 0.015),
-          new THREE.Vector3(0.086 * sx, -0.04, 0.035),
-          new THREE.Vector3(0.07 * sx, -0.11, 0.055),
-          new THREE.Vector3(0.03 * sx, -0.158, 0.07),
-          new THREE.Vector3(0.0, -0.166, 0.072),
-        ].map((p) => p.add(bind.hat));
-        B.grid(tubeRings(c, 0.0032, 6), M.straw, 'hat');
-      }
-    }
-    ctx.dims.hatRadius = R;
-  } else if (o.headwear === 'jingasa') {
+  if (o.headwear === 'jingasa') {
     const pts = [[0, 0.1], [0.03, 0.09], [0.12, 0.05], [0.24, 0.0], [0.27, -0.012], [0.265, -0.02], [0.2, 0.0], [0.1, 0.04], [0.0, 0.055]]
       .map(([r, y]) => new THREE.Vector2(r, y));
     B.add(new THREE.LatheGeometry(pts, 56), M.lacquer, 'hat', { matrix: HT.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.025, 0)) });
@@ -1131,26 +900,4 @@ function swords(ctx) {
   };
   place(sheathed(long ? 0.98 : 0.74, 0, -0.035), saya.clone(), [SAYA_EULER.x, SAYA_EULER.y, SAYA_EULER.z]);
   if (!long) place(sheathed(0.5, 0.18, -0.022), saya.clone().add(new THREE.Vector3(-0.035, 0.012, 0.03)), [-0.38, -0.46, 0.3]);
-}
-
-// Box with rounded edges and analytic normals.
-export function roundedBox(w, h, d, r, segs = 3) {
-  const g = new THREE.BoxGeometry(w, h, d, segs * 2, segs * 2, segs * 2);
-  const p = g.attributes.position;
-  const n = g.attributes.normal;
-  const ix = w / 2 - r;
-  const iy = h / 2 - r;
-  const iz = d / 2 - r;
-  const v = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    c.set(clamp(v.x, -ix, ix), clamp(v.y, -iy, iy), clamp(v.z, -iz, iz));
-    v.sub(c);
-    if (v.lengthSq() < 1e-12) v.set(0, 1, 0);
-    v.normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-    p.setXYZ(i, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r);
-  }
-  return g;
 }

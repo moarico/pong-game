@@ -59,7 +59,10 @@ export class MeshBuilder {
     else this.col.push(m.color[0] * t, m.color[1] * t, m.color[2] * t);
     this.mat.push(m.rough, m.metal, m.trans, m.bump);
     this.pat.push(m.pat, m.rim);
-    if (!this.boneIndex) return;
+    if (this.boneIndex) this.pushWeights(weights, p);
+  }
+
+  pushWeights(weights, p) {
     let w = typeof weights === 'function' ? weights(p) : weights;
     if (typeof w === 'string') w = [[w, 1]];
     const list = w
@@ -216,7 +219,9 @@ export class MeshBuilder {
 }
 
 // Catmull-Rom through a table of rows [key, v1, v2, ...] sampled at `key`.
-export function profile(table) {
+export function profile(rows) {
+  // Tables may be written top-down or bottom-up.
+  const table = [...rows].sort((a, b) => a[0] - b[0]);
   return (x) => {
     const n = table.length;
     if (x <= table[0][0]) return table[0].slice(1);

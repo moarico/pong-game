@@ -41,32 +41,38 @@ export class Cloth {
         if (r + 2 < rows) link(id(c, r), id(c, r + 2), 0.25);
       }
     }
+    // What is drawn is finer than what is simulated: a smooth surface through the
+    // particles, shaded in the hollows of its folds.
+    const S = (this.sub = 2);
+    const rc = (this.rc = (cols - 1) * S + 1);
+    const rr = (this.rr = (rows - 1) * S + 1);
+    const rn = rc * rr;
     const g = new THREE.BufferGeometry();
-    this.posAttr = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('position', this.posAttr);
-    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const dynamic = () => new THREE.BufferAttribute(new Float32Array(rn * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', (this.posAttr = dynamic()));
+    g.setAttribute('normal', (this.norAttr = dynamic()));
+    g.setAttribute('aColor', (this.colAttr = dynamic()));
+    this.color = surface.color;
+    this.across = new Float32Array(rows * rc * 3);
     const uv = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) uv.push((c / (cols - 1)) * size[0], (1 - r / (rows - 1)) * size[1]);
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const col = [];
     const mt = [];
     const pt = [];
-    for (let i = 0; i < n; i++) {
-      col.push(...surface.color);
-      mt.push(surface.rough, surface.metal, surface.trans, surface.bump);
-      pt.push(surface.pat, surface.rim);
+    for (let r = 0; r < rr; r++) {
+      for (let c = 0; c < rc; c++) {
+        uv.push((c / (rc - 1)) * size[0], (1 - r / (rr - 1)) * size[1]);
+        mt.push(surface.rough, surface.metal, surface.trans, surface.bump);
+        pt.push(surface.pat, surface.rim);
+      }
     }
-    g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('aMat', new THREE.Float32BufferAttribute(mt, 4));
     g.setAttribute('aPat', new THREE.Float32BufferAttribute(pt, 2));
     const idx = [];
-    for (let r = 0; r < rows - 1; r++) {
-      for (let c = 0; c < cols - 1; c++) {
-        const a = id(c, r);
-        const b = id(c + 1, r);
-        const d = id(c, r + 1);
-        const e = id(c + 1, r + 1);
-        idx.push(a, d, b, b, d, e);
+    for (let r = 0; r < rr - 1; r++) {
+      for (let c = 0; c < rc - 1; c++) {
+        const a = r * rc + c;
+        const d = a + rc;
+        idx.push(a, d, a + 1, a + 1, d, d + 1);
       }
     }
     g.setIndex(idx);
@@ -190,13 +196,116 @@ export class Cloth {
           const cap = collarY + 0.14 - 0.01 * Math.floor(i / this.cols);
           if (P[i * 3 + 1] > cap) P[i * 3 + 1] = cap;
         }
+        if (colliders.behind?.on) this.keepBehind(colliders.behind);
       }
     }
     for (let k = 0; k < this.cols * 3; k++) this.anchorPrev[k] = this.anchorNext[k];
-    this.posAttr.array.set(P);
+    this.refine();
+  }
+
+  // Catmull-Rom through the particles, across and then down; normals from the finer
+  // grid; the troughs between folds darker than their crests.
+  refine() {
+    const { cols, rows, rc, rr, sub: S, p: P, across: A } = this;
+    const X = this.posAttr.array;
+    const N = this.norAttr.array;
+    const C = this.colAttr.array;
+    const line = (src, dst, n, step, from, to, toStep) => {
+      for (let i = 0; i < n; i++) {
+        const last = i === n - 1;
+        for (let s = 0; s < (last ? 1 : S); s++) {
+          const t = s / S;
+          const t2 = t * t;
+          const t3 = t2 * t;
+          const w0 = -0.5 * t3 + t2 - 0.5 * t;
+          const w1 = 1.5 * t3 - 2.5 * t2 + 1;
+          const w2 = -1.5 * t3 + 2 * t2 + 0.5 * t;
+          const w3 = 0.5 * t3 - 0.5 * t2;
+          const i1 = from + i * step;
+          const i0 = i > 0 ? i1 - step : i1;
+          const i2 = last ? i1 : i1 + step;
+          const i3 = i < n - 2 ? i2 + step : i2;
+          const o = to + (i * S + s) * toStep;
+          for (let k = 0; k < 3; k++) dst[o + k] = src[i0 + k] * w0 + src[i1 + k] * w1 + src[i2 + k] * w2 + src[i3 + k] * w3;
+        }
+      }
+    };
+    for (let r = 0; r < rows; r++) line(P, A, cols, 3, r * cols * 3, r * rc * 3, 3);
+    for (let c = 0; c < rc; c++) line(A, X, rows, rc * 3, c * 3, c * 3, rc * 3);
+    const [cr, cg, cb] = this.color;
+    for (let r = 0; r < rr; r++) {
+      const up = (r > 0 ? r - 1 : r) * rc;
+      const dn = (r < rr - 1 ? r + 1 : r) * rc;
+      for (let c = 0; c < rc; c++) {
+        const o = (r * rc + c) * 3;
+        const l = (r * rc + Math.max(c - 1, 0)) * 3;
+        const h = (r * rc + Math.min(c + 1, rc - 1)) * 3;
+        const u = (up + c) * 3;
+        const d = (dn + c) * 3;
+        const ax = X[d] - X[u];
+        const ay = X[d + 1] - X[u + 1];
+        const az = X[d + 2] - X[u + 2];
+        const bx = X[h] - X[l];
+        const by = X[h + 1] - X[l + 1];
+        const bz = X[h + 2] - X[l + 2];
+        let nx = ay * bz - az * by;
+        let ny = az * bx - ax * bz;
+        let nz = ax * by - ay * bx;
+        const k = 1 / (Math.hypot(nx, ny, nz) || 1);
+        nx *= k;
+        ny *= k;
+        nz *= k;
+        N[o] = nx;
+        N[o + 1] = ny;
+        N[o + 2] = nz;
+        // How deep this point lies below its neighbours a hand's breadth to either side
+        // (the normals face the body, so outward is minus n).
+        const f = (r * rc + Math.max(c - 3, 0)) * 3;
+        const e = (r * rc + Math.min(c + 3, rc - 1)) * 3;
+        const deep = c < 3 || c > rc - 4 ? 0 : -((X[f] + X[e]) * 0.5 - X[o]) * nx - ((X[f + 1] + X[e + 1]) * 0.5 - X[o + 1]) * ny - ((X[f + 2] + X[e + 2]) * 0.5 - X[o + 2]) * nz;
+        const shade = clamp(1 - deep * 26, 0.38, 1.22) * (0.55 + 0.45 * Math.min(1, (r / rr) * 5));
+        C[o] = cr * shade;
+        C[o + 1] = cg * shade;
+        C[o + 2] = cb * shade;
+      }
+    }
     this.posAttr.needsUpdate = true;
-    this.mesh.geometry.computeVertexNormals();
-    this.mesh.geometry.computeBoundingSphere();
+    this.norAttr.needsUpdate = true;
+    this.colAttr.needsUpdate = true;
+  }
+
+  // Turn the whole cloth about an upright axis through c: for when the wearer is snapped
+  // round in a single frame (a heavy blow does it) and the cloth must come along.
+  turn(c, angle) {
+    const cs = Math.cos(angle);
+    const sn = Math.sin(angle);
+    for (const A of [this.p, this.q, this.anchorPrev]) {
+      for (let o = 0; o < A.length; o += 3) {
+        const x = A[o] - c.x;
+        const z = A[o + 2] - c.z;
+        A[o] = c.x + x * cs + z * sn;
+        A[o + 2] = c.z - x * sn + z * cs;
+      }
+    }
+  }
+
+  // A gust or a sharp turn must not carry the cloth round (or through) the body to hang
+  // down its front: each particle stays behind a line through chest and hips, the outer
+  // edges free to come a little further round than the middle.
+  keepBehind({ chest, hips, fwd }) {
+    const P = this.p;
+    const span = Math.max(chest.y - hips.y, 0.05);
+    for (let i = this.cols * 2; i < this.n; i++) {
+      const o = i * 3;
+      const t = clamp((chest.y - P[o + 1]) / span, 0, 1);
+      const x = lerp(chest.x, hips.x, t);
+      const z = lerp(chest.z, hips.z, t);
+      const u = ((i % this.cols) / (this.cols - 1)) * 2 - 1;
+      const over = (P[o] - x) * fwd.x + (P[o + 2] - z) * fwd.z - (-0.06 + 0.24 * u * u);
+      if (over <= 0) continue;
+      P[o] -= fwd.x * over;
+      P[o + 2] -= fwd.z * over;
+    }
   }
 
   collide(i, colliders) {
