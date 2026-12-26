@@ -1,6 +1,7 @@
 // Mars around the stadium: rippled dunes, flat-topped mesas, a distant crater rim and rocks.
 import * as THREE from 'three';
 import { LIGHT_UNIFORMS, ATMOS, NOISE } from '../glsl.js';
+import { Colony } from './colony.js';
 import { noise, smooth } from '../city/terrain.js';
 
 function fbm(x, y, o) { let a = 0.5, s = 0; for (let i = 0; i < o; i++) { s += a * noise(x, y); x = x * 2.03 + 11.3; y = y * 2.03 + 5.1; a *= 0.5; } return s; }
@@ -61,7 +62,10 @@ export class Mars {
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.computeVertexNormals();
     this.group.add(new THREE.Mesh(rg, this.mat));
+    this.colony = new Colony(height);
+    this.land = this.group.children.slice();
+    this.group.add(this.colony.group);
   }
 
-  dispose() { this.group.removeFromParent(); for (const m of this.group.children) m.geometry.dispose(); this.mat.dispose(); }
+  dispose() { this.group.removeFromParent(); for (const m of this.land) m.geometry.dispose(); this.colony.dispose(); this.mat.dispose(); }
 }

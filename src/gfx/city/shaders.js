@@ -125,7 +125,7 @@ void main() {
     vec2 id = floor(g), f = fract(g);
     vec2 fw = fwidth(g);
     float style = fract(vS.x * 3.1);
-    vec2 m = style < 0.34 ? vec2(0.02, 0.16) : style < 0.67 ? vec2(0.24, 0.24) : vec2(0.1, 0.02);
+    vec2 m = style < 0.34 ? vec2(0.05, 0.2) : style < 0.67 ? vec2(0.24, 0.24) : vec2(0.14, 0.12);
     vec2 a = smoothstep(m - fw, m + fw, f) * smoothstep(m - fw, m + fw, 1.0 - f);
     float cover = (1.0 - 2.0 * m.x) * (1.0 - 2.0 * m.y);
     float blur = clamp(max(fw.x, fw.y) * 1.3 - 0.25, 0.0, 1.0);
@@ -136,8 +136,12 @@ void main() {
     glass += uSun * pow(max(dot(R, uLightDir), 0.0), 60.0) * 1.4;
     float on = step(1.0 - vS.z * (0.25 + 0.75 * uNight), hash12(id + floor(vS.x * 91.0)));
     vec3 tone = mix(vec3(1.0, 0.62, 0.3), vec3(0.75, 0.86, 1.0), step(0.72, hash12(vec2(id.y, vS.x * 50.0))));
+    // rooms: two panes each, light falling off below the ceiling, blinds half down here and there
+    vec2 pane = abs(vec2(fract(f.x * 2.0) - 0.5, f.y - 0.5)) * 2.0;
+    float room = (0.35 + 0.75 * f.y) * (1.0 - 0.6 * smoothstep(0.72, 0.95, pane.x) * (1.0 - blur)) * mix(1.0, 0.25, step(0.7, hash12(id + 7.0)) * step(0.5, f.y));
+    on *= mix(room, 0.65, blur) * (0.35 + 0.9 * hash12(id * 1.7 + 3.0));
     float avg = vS.z * (0.25 + 0.75 * uNight);
-    vec3 lit = tone * mix(on * (0.5 + 0.8 * hash12(id.yx)), avg * 0.85, blur) * (0.7 + 1.1 * uNight);
+    vec3 lit = tone * mix(on * (0.5 + 0.8 * hash12(id.yx)), avg * 0.5, blur) * (0.7 + 1.1 * uNight);
     col = mix(wall * light, glass + lit * uLamps, win);
     col *= 0.7 + 0.3 * smoothstep(0.0, 40.0, vL.y);
     // light line round the crown of some towers

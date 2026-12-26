@@ -1,6 +1,7 @@
 // Settings, controls and credits screens.
 import { CAMERAS } from '../config.js';
 import { BODIES } from '../gfx/car/looks.js';
+import { TILTS } from '../gfx/cameraRig.js';
 import { ENDINGS } from '../gfx/endings.js';
 import { el, list } from './shared.js';
 
@@ -65,6 +66,8 @@ export const settings = {
     this.option(p, 'Aim help', [{ label: 'Off (Rocket League)', value: false }, { label: 'On: shots bend to goal', value: true }], () => s.aimHelp, (v) => { s.aimHelp = v; });
     this.option(p, 'Default camera', [{ label: 'Ball cam', value: true }, { label: 'Car cam', value: false }], () => s.ballCam, (v) => { s.ballCam = v; });
     this.option(p, 'Camera distance', Object.entries(CAMERAS).map(([value, c]) => ({ label: c.label, value })), () => s.camera, (v) => { s.camera = v; });
+    this.option(p, 'Tilt up with the ball', list(TILTS), () => s.tilt, (v) => { s.tilt = v; });
+    this.option(p, 'Camera shake', [{ label: 'Off', value: false }, { label: 'On', value: true }], () => s.shake, (v) => { s.shake = v; });
     this.option(p, 'Field of view', [65, 74, 82, 90, 100].map((v) => ({ label: v + '°', value: v })), () => s.fov, (v) => { s.fov = v; });
     this.option(p, 'Goal replays', [{ label: 'On', value: true }, { label: 'Off', value: false }], () => s.replays, (v) => { s.replays = v; });
     this.option(p, 'Ending', [{ label: 'Random', value: 'random' }, ...list(ENDINGS), { label: 'Off', value: 'off' }], () => s.ending, (v) => { s.ending = v; });

@@ -20,7 +20,7 @@ function defaultQuality() {
 
 function loadSettings() {
   const d = {
-    quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 74, camera: 'normal', replays: true, showFps: false,
+    quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 74, camera: 'normal', tilt: 'gentle', shake: false, replays: true, showFps: false,
     timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'rookie',
     teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, steerSens: 1, airSens: 1, deadzone: 0.16, aimHelp: false, gameMode: 'soccar', map: 'stadium', items: 'all', ending: 'random', mutators: {}, looks: [],
   };

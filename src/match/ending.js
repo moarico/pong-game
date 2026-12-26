@@ -26,11 +26,13 @@ export const ending = {
       this.state = 'victory';
       this.endingName = nextEnding(this.app.settings);
       this.app.saveSettings();
+      this.app.arena.city.life.quiet = true;
       this.cine = new ENDINGS[this.endingName].make(this, champ, win);
     } else this.podium();
   },
 
   endVictory() {
+    this.app.arena.city.life.quiet = false;
     if (this.cine) { this.cine.dispose(); this.cine = null; }
     this.podium();
     this.state = 'over';

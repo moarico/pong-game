@@ -11,7 +11,7 @@ import { CarModel } from './gfx/car/model.js';
 import { randomLook } from './gfx/car/looks.js';
 import { BallModel } from './gfx/ball.js';
 import { Effects } from './gfx/fx.js';
-import { CameraRig } from './gfx/cameraRig.js';
+import { CameraRig, TILTS } from './gfx/cameraRig.js';
 import { ModeFx } from './gfx/modeFx.js';
 import { TireMarks } from './gfx/tireMarks.js';
 import { BOT_NAMES, REPLAY_SECONDS, SNAP_HZ, QUICK_CHAT, kph, shuffle } from './match/shared.js';
@@ -82,6 +82,8 @@ export class Match {
         if (n === 2) rect = cfg.split === 'vertical' ? [i * 0.5, 0, 0.5, 1] : [0, i * 0.5, 1, 0.5];
         const rig = new CameraRig(cam);
         rig.ballCam = app.settings.ballCam;
+        rig.tilt = TILTS[app.settings.tilt] || TILTS.gentle;
+        rig.shakes = app.settings.shake;
         const view0 = CAMERAS[app.settings.camera] || CAMERAS.normal;
         const k0 = n === 2 && cfg.split !== 'vertical' ? 0.95 : 1; // short, wide views need a touch more room
         rig.distance = view0.dist * k0; rig.height = view0.height * k0;
@@ -125,6 +127,7 @@ export class Match {
   }
 
   dispose() {
+    this.app.arena.city.life.quiet = false;
     if (this.cine) { this.cine.dispose(); this.cine = null; }
     if (this.cup) { this.cup.dispose(); this.cup = null; }
     this.app.gfx.scene.remove(this.group);

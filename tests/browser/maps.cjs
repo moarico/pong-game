@@ -80,7 +80,7 @@ const only = process.env.MAP;
       })); k++) await frames(1);
       const got = await ev(() => window.__cues);
       check(`${map}: every sound cue fired`, ['win', 'phones', 'rise', 'launch', 'pop', 'gather', 'boom', 'dive', 'land'].every((c) => got.includes(c)), [...new Set(got)].join(' '));
-    } else await press('Space');
+    } else { await wait(() => window.__app.match.cine.t > 1.2); await press('Space'); } // the first second ignores buttons
     check(`${map}: results come up`, await wait(() => window.__app.match.state === 'over' && window.__app.menu.screen === 'results', 60000));
     const s = await ev(() => { const g = window.__app.match; return { cine: !!g.cine, cup: !!g.cup, home: g.players.every((p) => p.model.root.parent === g.group), over: document.querySelectorAll('.cine').length, roof: window.__app.arena.extra.hall ? window.__app.arena.extra.hall.halves[0].m.position.x : 0 }; });
     check(`${map}: the show cleans up after itself`, !s.cine && s.cup && s.home && !s.over && Math.abs(s.roof) < 0.01, JSON.stringify(s));

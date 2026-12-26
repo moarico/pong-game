@@ -5,6 +5,7 @@ import { ATMOS, LIGHT_UNIFORMS } from '../glsl.js';
 import { Builder, KIND, sceneryMaterial } from '../geo.js';
 import { canvasTexture, crest, FONT } from '../textures.js';
 import { SEA, rnd, clamp, smooth, h2, noise, shore, heightAt } from './terrain.js';
+import { heroGeometries, HEROES, KEEP_CLEAR } from './skyline.js';
 import { TOWER_VERT, TOWER_FRAG, TREE_FRAG } from './shaders.js';
 
 function towerGeometries() {
@@ -53,6 +54,7 @@ export const landmarks = {
         if (r > shore(az) - 45) continue;
         // keep a clear corridor behind both goals: the night show is filmed from there
         if (Math.abs(x) < 75 && Math.abs(z) < 520) continue;
+        if (KEEP_CLEAR.some(([a, b, d]) => Math.hypot(x - a, z - b) < d)) continue;
         const hill = heightAt(x, z);
         if (hill > 14) continue;
         let hub = 0;
@@ -68,6 +70,15 @@ export const landmarks = {
         kinds[kind].m.push(M.clone());
         kinds[kind].s.push(rnd(), rnd(), 0.25 + rnd() * 0.5, hgt > 80 ? rnd() : 1);
       }
+    }
+    for (const [name, geo] of Object.entries(heroGeometries())) {
+      const k = { geo, m: [], s: [] };
+      for (const [kind, x, z, w, h, crown, tint] of HEROES) if (kind === name) {
+        Q.setFromAxisAngle(UP, x * 0.013);
+        k.m.push(M.compose(P.set(x, Math.max(-6, heightAt(x, z) - 1), z), Q, Sc.set(w, h, w)).clone());
+        k.s.push(rnd(), tint, 0.42, crown);
+      }
+      kinds.push(k);
     }
     const mat = new THREE.ShaderMaterial({ vertexShader: TOWER_VERT, fragmentShader: TOWER_FRAG, uniforms: LIGHT_UNIFORMS });
     this.towers = [];
