@@ -257,8 +257,9 @@ void main() {
     float hem = vUv.y;
     float n = vnoise(vec2(vUv.x * 16.0, 0.0)) * 0.6 + vnoise(vec2(vUv.x * 43.0, 3.0)) * 0.4;
     float tear = 0.015 + 0.12 * n * n + 0.2 * smoothstep(0.9, 1.0, vnoise(vec2(vUv.x * 7.0, 7.0)));
-    if (hem < tear) discard;
-    if (hem < 0.45 && vnoise(vUv * vec2(15.0, 11.0) + 5.0) > 0.87) discard;
+    #ifdef TORN
+    if (hem < tear || (hem < 0.45 && vnoise(vUv * vec2(15.0, 11.0) + 5.0) > 0.87)) discard;
+    #endif
     float m = damask(vUv);
     alb = mix(alb, alb * 1.4 + vec3(0.006), m * 0.3);
     alb *= mix(0.72, 1.0, smoothstep(0.0, 0.06, hem - tear));
@@ -604,12 +605,15 @@ void main() {
   if (uArena > 0.5) {
     col += pointLights(vWorld, N, V, alb * (1.0 - metal * 0.7), rough, 0.15 + scat.r * 0.5) * mix(1.0, 0.75, metal) * mix(1.0, cav, 0.6);
     // The hall's steady light, baked (see lightvolume.js).
-    vec3 hall = hallLight(vWorld + Ng * 0.2, N);
+    vec3 lvC;
+    vec3 lvB;
+    hallFetch(vWorld + Ng * 0.3, lvC, lvB);
+    vec3 hall = hallFrom(lvC, lvB, N);
     col += alb * (1.0 - metal) * hall * mix(1.0, cav, 0.7);
-    col += specCol * hallLight(vWorld + Ng * 0.2, R) * mix(F0, 1.0, fr5) * (1.0 - rough) * mix(0.3, 1.0, metal) * so;
+    col += specCol * hallFrom(lvC, lvB, R) * mix(F0, 1.0, fr5) * (1.0 - rough) * mix(0.3, 1.0, metal) * so;
     // Fresnel: seen edge-on, everything turns to a mirror of the light around it, so
     // crystals, coals and windows draw his outline in their own colours.
-    col += hallLight(vWorld + Ng * 0.7, Ng) * pow(1.0 - NdV, 3.0) * edgeAA * (0.3 + 0.5 * rimAmt) * (0.55 + alb);
+    col += hallFrom(lvC, lvB, Ng) * pow(1.0 - NdV, 3.0) * edgeAA * (0.3 + 0.5 * rimAmt) * (0.55 + alb);
     // Light bunched up by the water, thrown onto whoever stands in or over it.
     if (uWade.r + uWade.g + uWade.b > 0.0) {
       float up = vWorld.y - uWade.w;
@@ -644,6 +648,19 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }
 `;
+
+// The same material for torn cloth, whose holes need a shader that can leave pixels out.
+// (Phones draw everything hidden behind such a surface too, so only the cloth gets it.)
+export function tornMaterial(material) {
+  material.torn ||= new THREE.ShaderMaterial({ uniforms: material.uniforms, vertexShader: vert, fragmentShader: frag, side: THREE.DoubleSide, defines: { TORN: 1 } });
+  return material.torn;
+}
+// Which of the two a mesh needs.
+export function materialFor(geometry, material) {
+  const pat = geometry.attributes.aPat;
+  for (let i = 0; i < pat.count; i++) if (Math.round(pat.getX(i)) === PAT.cloak) return tornMaterial(material);
+  return material;
+}
 
 // Per-character uniforms live on the material, the lighting ones are shared.
 export function makeCharacterMaterial(shared) {

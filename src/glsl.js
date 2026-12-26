@@ -346,6 +346,7 @@ uniform highp sampler2D uSunMap;
 uniform sampler2D uSunTint;
 uniform mat4 uSunMat;
 uniform vec4 uSunMapP; // x: map width (m), y: depth range (m), z: texels across, w: enabled
+uniform vec2 uShadowTaps; // how many looks at the map: to find what casts, and to soften
 uniform vec2 uSunSoft; // how fast penumbras widen per metre: for the living, for the hall
 
 // Contact-hardening shadow: sharp where a foot meets the ground, softer the further
@@ -360,9 +361,10 @@ float charShadow(vec3 sc) {
   float sum = 0.0;
   float n = 0.0;
   for (int i = 0; i < 6; i++) {
+    if (float(i) >= uShadowTaps.x) break;
     float fi = float(i) + 0.5;
     float a = fi * 2.39996 + rot;
-    float d = textureLod(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * sqrt(fi / 6.0) * search, 0.0).r;
+    float d = textureLod(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * sqrt(fi / uShadowTaps.x) * search, 0.0).r;
     if (d < sc.z - bias) { sum += d; n += 1.0; }
   }
   if (n < 0.5) return 1.0;
@@ -370,12 +372,13 @@ float charShadow(vec3 sc) {
   float radius = min(behind * uSunSoft.x + 0.01, 0.8) / uShadowParams.x;
   float lit = 0.0;
   for (int i = 0; i < 10; i++) {
+    if (float(i) >= uShadowTaps.y) break;
     float fi = float(i) + 0.5;
     float a = fi * 2.39996 + rot;
-    float d = textureLod(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * sqrt(fi / 10.0) * radius, 0.0).r;
+    float d = textureLod(uShadowMap, sc.xy + vec2(cos(a), sin(a)) * sqrt(fi / uShadowTaps.y) * radius, 0.0).r;
     lit += step(sc.z - bias, d);
   }
-  return mix(lit / 10.0, 1.0, smoothstep(26.0, 40.0, behind));
+  return mix(lit / uShadowTaps.y, 1.0, smoothstep(26.0, 40.0, behind));
 }
 
 // The hall's shadows, from the average depth (and its spread) of everything the light
@@ -398,6 +401,9 @@ vec3 hallSun(vec3 p, vec3 N) {
   vec4 w = textureLod(uSunMap, uv, 4.5);
   float m = w.x + w.z * (1.0 / 256.0);
   float pw = sunCheb(w, z);
+  // All in the open or all in the dark, as most of a hall is: no need to look closer.
+  if (pw < 0.002) return vec3(0.0);
+  if (pw > 0.999) return textureLod(uSunTint, uv, 0.0).rgb;
   float zo = pw > 0.97 ? z : clamp((m - pw * z) / max(1.0 - pw, 0.03), 0.0, z);
   float wide = clamp((z - zo) * uSunMapP.y * uSunSoft.y, texel, texel * 40.0);
   float lod = max(log2(wide / texel) - 0.5, 0.0);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tornMaterial } from './charmat.js';
 
 // ---------------------------------------------------------------------------
 // Cloth: a travelling cape, simulated with Verlet integration at 120 Hz. The
@@ -76,7 +77,7 @@ export class Cloth {
       }
     }
     g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, material);
+    this.mesh = new THREE.Mesh(g, tornMaterial(material));
     this.mesh.frustumCulled = false;
     this.mesh.layers.enable(1);
     this.acc = 0;

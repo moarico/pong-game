@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Boss, vol, clamp, lerp, smooth, easeOut, easeIn, easeInOut, damp, wrapAngle } from '../boss.js';
 import { MeshBuilder, mat, tubeRings } from '../meshbuilder.js';
 import { Clay, spike, noise3, ridge3, fbm3 } from '../sculpt.js';
-import { PAT } from '../charmat.js';
+import { PAT, materialFor } from '../charmat.js';
 import { Cloth } from '../cloth.js';
 import { PK, SHAPE } from '../vfx.js';
 import { mulberry32 } from '../noise.js';
@@ -98,7 +98,8 @@ export class Rider extends Boss {
     const wood = mat('#4a3524', { pat: PAT.leather, rough: 0.7, bump: 4 });
     const steel = mat('#b8bcc4', { pat: PAT.hamon, rough: 0.2, metal: 1 });
     const mesh = (B) => {
-      const m = new THREE.Mesh(B.build(), this.material);
+      const g = B.build();
+      const m = new THREE.Mesh(g, materialFor(g, this.material));
       m.frustumCulled = false;
       return m;
     };

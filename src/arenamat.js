@@ -378,8 +378,9 @@ void main() {
     vec3 B;
     uvFrame(Ng, vWorld, vUv, T, B);
     float tear = param - 0.15 - 0.35 * vnoise(vec2(vUv.x * 5.0, 1.0)) - 0.2 * vnoise(vec2(vUv.x * 17.0, 2.0));
-    if (vUv.y > tear) discard;
-    if (vnoise(vUv * vec2(7.0, 5.0)) > 0.84) discard;
+    #ifdef TORN
+    if (vUv.y > tear || vnoise(vUv * vec2(7.0, 5.0)) > 0.84) discard;
+    #endif
     vec4 s = surf(vUv * 1.7, SURF_CLOTH);
     N = normalize(Ng + (T * s.x + B * s.y) * 1.2);
     alb *= (0.55 + 0.55 * s.w) * (0.8 + 0.35 * cloudy(vUv * 0.3)) * mix(1.0, 0.55, smoothstep(tear - 0.3, tear, vUv.y));
@@ -499,7 +500,10 @@ void main() {
   col += pointLights(vWorld, N, V, alb * (1.0 - metal * 0.7), rough, 0.15) * mix(1.0, 0.8, metal) * mix(1.0, cav, 0.6);
   // The hall's own steady light (baked): on matte stone as diffuse light, on polished
   // metal and wet floors as a blurred reflection of it.
-  vec3 hall = hallLight(at, N);
+  vec3 lvC;
+  vec3 lvB;
+  hallFetch(at, lvC, lvB);
+  vec3 hall = hallFrom(lvC, lvB, N);
   col += alb * (1.0 - metal) * hall * mix(0.6, 1.0, ao);
   if (thin > 0.0) col += alb * thin * (hallLight(at - Ng * 0.6, -N) * 0.6 + uSunColor * reach * throughLight(N, V, L, 2.0) * 1.6);
 
@@ -516,7 +520,7 @@ void main() {
   }
   float rest = 1.0 - mirrorK;
   col += specCol * env * Fr * (1.0 - rough) * (1.0 - rough) * mix(0.35, 1.0, metal) * so * rest;
-  col += specCol * hallLight(at, R) * Fr * (1.0 - rough) * mix(0.3, 1.0, metal) * so * rest;
+  col += specCol * hallFrom(lvC, lvB, R) * Fr * (1.0 - rough) * mix(0.3, 1.0, metal) * so * rest;
   // Without a mirror picture: the fires and windows around, as long bright smears.
   if (uMirrorP.y < 0.5 && uInMirror < 0.5) col += puddle * (env * 0.08 + hallLight(vWorld + R * 2.5, -R) * Fr * 1.4);
 
@@ -543,6 +547,14 @@ void main() {
   gl_FragColor = vec4(col, alphaOut);
 }
 `;
+
+// Cloth with holes in it needs a shader that can leave pixels out, and phone graphics
+// chips draw everything hidden behind such a surface as well. So only the cloth gets it:
+// the stone is drawn with one that never does.
+function tornArena(material) {
+  material.torn ||= new THREE.ShaderMaterial({ uniforms: material.uniforms, vertexShader: vert, fragmentShader: frag, side: material.side, defines: { TORN: 1 } });
+  return material.torn;
+}
 
 export function makeArenaMaterial(shared, o = {}) {
   return new THREE.ShaderMaterial({
@@ -696,7 +708,19 @@ export class ArenaBuilder extends MeshBuilder {
   }
 
   mesh(material) {
-    const mesh = new THREE.Mesh(this.build(), material);
+    const g = this.build();
+    const pat = g.attributes.aPat;
+    const idx = g.index.array;
+    const cloth = [];
+    const rest = [];
+    for (let i = 0; i < idx.length; i += 3) (Math.round(pat.getX(idx[i])) === APAT.banner ? cloth : rest).push(idx[i], idx[i + 1], idx[i + 2]);
+    if (cloth.length) {
+      idx.set(rest);
+      idx.set(cloth, rest.length);
+      g.addGroup(0, rest.length, 0);
+      g.addGroup(rest.length, cloth.length, 1);
+    }
+    const mesh = new THREE.Mesh(g, cloth.length ? [material, tornArena(material)] : material);
     mesh.frustumCulled = false;
     return mesh;
   }

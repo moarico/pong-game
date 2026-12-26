@@ -137,11 +137,13 @@ uniform highp sampler3D uLvB; // xyz: which way most of it comes from (weighted)
 uniform vec3 uLvMin;
 uniform vec3 uLvInv;
 uniform float uLvOn;
-vec3 hallLight(vec3 p, vec3 N) {
-  if (uLvOn < 0.5) return vec3(0.0);
+// Read once, then asked for as many directions as wanted. c: light, b: its way.
+void hallFetch(vec3 p, out vec3 c, out vec3 b) {
   vec3 uvw = (p - uLvMin) * uLvInv;
-  vec3 c = texture(uLvA, uvw).rgb;
-  vec3 b = texture(uLvB, uvw).xyz;
+  c = texture(uLvA, uvw).rgb * uLvOn;
+  b = texture(uLvB, uvw).xyz;
+}
+vec3 hallFrom(vec3 c, vec3 b, vec3 N) {
   float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
   vec3 d = b / l;
   float len = length(d);
@@ -149,5 +151,12 @@ vec3 hallLight(vec3 p, vec3 N) {
   float ndl = dot(N, d / max(len, 1e-4));
   // Light from one side shades like a soft lamp; light from all around, like ambient.
   return max(c, 0.0) * mix(1.0, max(ndl * 0.7 + 0.3, 0.0) * 1.3, k);
+}
+vec3 hallLight(vec3 p, vec3 N) {
+  if (uLvOn < 0.5) return vec3(0.0);
+  vec3 c;
+  vec3 b;
+  hallFetch(p, c, b);
+  return hallFrom(c, b, N);
 }
 `;

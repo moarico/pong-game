@@ -187,7 +187,7 @@ export class SunMap {
     this.stage = st;
     const casters = [];
     st.group.traverse((m) => {
-      if (m.isMesh && m.material === st.arenaMat && !m.userData.moves) {
+      if (m.isMesh && (m.material === st.arenaMat || m.material[0] === st.arenaMat) && !m.userData.moves) {
         m.layers.enable(2);
         casters.push(m);
       }

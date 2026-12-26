@@ -125,12 +125,12 @@ export const TRAIL_STEPS = 8;
 // of the volumetric march (0: none), worked out at 1/mistDiv size. sunMap: texels
 // across a hall's own shadow map.
 export const QUALITY = {
-  high: { name: 'high', scale: 1.5, minScale: 0.8, maxScale: 1.5, out: 2, msaa: 4, grass: 1.0, plumes: 1.0, motes: 1.0, bloomLevels: 6, shadowSize: 2048, dof: 1, mirror: 0.5, mist: 18, mistDiv: 3, sunMap: 2048 },
-  medium: { name: 'medium', scale: 1.2, minScale: 0.75, maxScale: 1.45, out: 2, msaa: 4, grass: 0.6, plumes: 0.65, motes: 0.7, bloomLevels: 6, shadowSize: 1024, dof: 1, mirror: 0.42, mist: 14, mistDiv: 4, sunMap: 2048 },
-  low: { name: 'low', scale: 1.3, minScale: 0.8, maxScale: 1.6, out: 2, msaa: 4, grass: 0.45, plumes: 0.5, motes: 0.5, bloomLevels: 5, shadowSize: 1024, dof: 0, mirror: 0.36, mist: 11, mistDiv: 4, sunMap: 1024 },
+  high: { name: 'high', scale: 1.5, minScale: 0.8, maxScale: 1.5, out: 2, msaa: 4, grass: 1.0, plumes: 1.0, motes: 1.0, bloomLevels: 6, shadowSize: 2048, dof: 1, mirror: 0.5, mist: 18, mistDiv: 3, sunMap: 2048, taps: [6, 10], sharp: 4 },
+  medium: { name: 'medium', scale: 1.2, minScale: 0.75, maxScale: 1.45, out: 2, msaa: 4, grass: 0.6, plumes: 0.65, motes: 0.7, bloomLevels: 6, shadowSize: 1024, dof: 1, mirror: 0.42, mist: 14, mistDiv: 4, sunMap: 2048, taps: [6, 10], sharp: 4 },
+  low: { name: 'low', scale: 1.3, minScale: 0.8, maxScale: 1.6, out: 2, msaa: 4, grass: 0.45, plumes: 0.5, motes: 0.5, bloomLevels: 5, shadowSize: 1024, dof: 0, mirror: 0.36, mist: 11, mistDiv: 4, sunMap: 1024, taps: [4, 7], sharp: 2 },
 };
 // For weak devices: fewer pixels, no multisampling, less grass.
-QUALITY.lowest = { name: 'lowest', scale: 0.9, minScale: 0.7, maxScale: 1.1, out: 1.5, msaa: 0, grass: 0.28, plumes: 0.32, motes: 0.35, bloomLevels: 4, shadowSize: 512, dof: 0, mirror: 0, mist: 0, mistDiv: 4, sunMap: 1024 };
+QUALITY.lowest = { name: 'lowest', scale: 0.9, minScale: 0.7, maxScale: 1.1, out: 1.5, msaa: 0, grass: 0.28, plumes: 0.32, motes: 0.35, bloomLevels: 4, shadowSize: 512, dof: 0, mirror: 0, mist: 0, mistDiv: 4, sunMap: 1024, taps: [4, 5], sharp: 1 };
 // The internal resolutions the dynamic scaler steps between.
 export const SCALES = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.45, 1.6];
 export const QUALITY_ORDER = ['lowest', 'low', 'medium', 'high'];

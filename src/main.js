@@ -99,6 +99,7 @@ const shared = {
   uSunTint: { value: null },
   uSunMat: { value: new THREE.Matrix4() },
   uSunMapP: { value: new THREE.Vector4(1, 1, 1, 0) },
+  uShadowTaps: { value: new THREE.Vector2(6, 10) },
   uSunSoft: { value: new THREE.Vector2(0.03, 0.03) },
   // The world upside down, for whatever is wet (see mirror.js).
   uMirror: { value: null },
@@ -134,10 +135,10 @@ const shared = {
 };
 // Everything the shaders need to know about the land, worked out once.
 if (hdr) bakeLand(renderer, shared);
-makeSurfaces(renderer, shared, hdr);
 
 let qName = initialQuality();
 let quality = QUALITY[qName];
+makeSurfaces(renderer, shared, hdr, quality.sharp);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60000);
@@ -625,6 +626,7 @@ function applyQuality() {
   post.mistDiv = quality.mistDiv;
   mist.setSteps(Math.max(quality.mist, 4));
   sunMap.want = quality.sunMap;
+  shared.uShadowTaps.value.fromArray(quality.taps);
   // Short of time even at the lowest resolution (the governor's last resort): the mist
   // goes first, then the reflections shrink.
   mist.on = quality.mist > 0 && drs.grass > 0.7;

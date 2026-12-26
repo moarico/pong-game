@@ -305,7 +305,8 @@ void main() {
 const DEPTH = [0.055, 0.16, 0.02, 0.022, 0.018, 0.045, 0.07, 1.0];
 
 // Draw the maps. `res` is the size of each (a phone is happy with 512).
-export function makeSurfaces(renderer, shared, hdr, res = 512) {
+// sharp: how much detail to keep where a surface runs away from the eye.
+export function makeSurfaces(renderer, shared, hdr, sharp = 4, res = 512) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
   const cam = new THREE.Camera();
@@ -319,7 +320,7 @@ export function makeSurfaces(renderer, shared, hdr, res = 512) {
   const out = new THREE.WebGLArrayRenderTarget(res, res, LAYERS, {
     type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false,
     minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
-    anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()),
+    anisotropy: Math.min(sharp, renderer.capabilities.getMaxAnisotropy()),
   });
   const mat = (vertexShader, fragmentShader, uniforms, extra) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra });
   const m1 = mat(vert, shapeFrag, { uLayer: { value: 0 } });
@@ -475,9 +476,10 @@ vec3 causticLight(vec2 p, float t) {
   vec2 b = mat2(0.8, 0.6, -0.6, 0.8) * p * 0.37 - vec2(t * 0.019, -t * 0.013);
   float s = 0.004;
   vec3 c;
-  c.g = min(texture(uSurf, vec3(a, 7.0)).b, texture(uSurf, vec3(b, 7.0)).b);
-  c.r = min(texture(uSurf, vec3(a + s, 7.0)).b, texture(uSurf, vec3(b + s, 7.0)).b);
-  c.b = min(texture(uSurf, vec3(a - s, 7.0)).b, texture(uSurf, vec3(b - s, 7.0)).b);
+  float other = texture(uSurf, vec3(b, 7.0)).b;
+  c.g = min(texture(uSurf, vec3(a, 7.0)).b, other);
+  c.r = min(texture(uSurf, vec3(a + s, 7.0)).b, other);
+  c.b = min(texture(uSurf, vec3(a - s, 7.0)).b, other);
   c = max(c * 4.0 - 0.35, 0.0);
   return c * c * 0.9;
 }
