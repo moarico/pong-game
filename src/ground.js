@@ -7,10 +7,14 @@ import { PLAY_RADIUS } from './config.js';
 // plants a foot, frames a shot or drops a spark asks here.
 // ---------------------------------------------------------------------------
 
+// Trunks, posts and lanterns on the hill: [x, z, radius].
+export const hilltopSolids = [];
+
 const hilltop = {
   height: terrainHeight,
   // Keep a body inside the playable area (mutates pos and vel).
   clamp(pos, vel) {
+    for (const [x, z, r] of hilltopSolids) if (Math.abs(pos.x - x) < 3 && Math.abs(pos.z - z) < 3) pushOutCircle(pos, vel, x, z, r + 0.34);
     const r = Math.hypot(pos.x, pos.z);
     if (r <= PLAY_RADIUS) return;
     const nx = pos.x / r;

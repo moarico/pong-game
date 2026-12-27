@@ -438,20 +438,31 @@ void main() {
   // Veiling glare: staring into the sun lifts the blacks, as a real lens does.
   col += uSunTint * 0.012 * sunVis;
 
-  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uMood.a) * uMood.rgb;
+  if (uMood.a < 0.999) {
+    // Moonlight, mist and storm drain the world of colour; but what is crimson stays
+    // crimson, and a flame stays a flame.
+    float top = max(col.r, 1e-4);
+    float near = 1.0 - smoothstep(60.0, 140.0, viewZ(textureLod(tDepth, uv, 0.0).r));
+    float own = max((1.0 - smoothstep(0.16, 0.4, col.g / top)) * 0.72, smoothstep(1.4, 3.5, top * ex.r) * (1.0 - smoothstep(0.5, 0.72, col.g / top))) * near;
+    float even = dot(uMood.rgb, vec3(0.4, 0.35, 0.25));
+    col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, mix(uMood.a, 1.0, own)) * mix(uMood.rgb, vec3(even), own * 0.85);
+  } else col *= uMood.rgb;
   col = acesFit(col * ex.r);
 
   // Grade: rich, saturated sunset colour with deep, clean shadows.
   float l = lum(col);
-  col *= mix(vec3(1.0, 0.98, 1.03), vec3(1.03, 1.0, 0.95), smoothstep(0.05, 0.6, l));
+  // Shadows lean to a cool blue-green, so the gold and the crimson have something to
+  // burn against.
+  col *= mix(vec3(0.84, 1.0, 1.2), vec3(1.03, 1.0, 0.95), smoothstep(0.0, 0.32, l));
+  col += vec3(0.0012, 0.0024, 0.0042) * (1.0 - smoothstep(0.0, 0.1, l));
   col = max(mix(vec3(l), col, 1.22), 0.0);
   // A gentle S-curve for contrast (in display space, below).
 
   vec3 o = toSRGB(col);
-  o = mix(o, o * o * (3.0 - 2.0 * o), 0.28);
+  o = mix(o, o * o * (3.0 - 2.0 * o), 0.18);
 
   vec2 q = dc * vec2(uAspect, 1.0);
-  o *= mix(1.0, 1.0 - smoothstep(0.2, 1.2, length(q)), 0.5);
+  o *= mix(1.0, 1.0 - smoothstep(0.3, 1.3, length(q)), 0.36);
   // Fine grain and dither against banding in the sky (here, or after upscaling).
   float n = ign(gl_FragCoord.xy + fract(uTime * 7.3) * 113.0);
   o += (n - 0.5) * (2.0 / 255.0) * uGrain;

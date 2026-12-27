@@ -92,6 +92,8 @@ uniform mat4 uShadowMatrix;
 uniform float uInMirror;
 uniform vec3 uHero;
 uniform vec3 uFill;
+uniform float uCrest;
+const bool uCrestFront = false; // (the cloth is wound the other way: its back is the outside)
 uniform vec4 uWade; // caustic light: colour, and the height of the water it dances over
 uniform float uGroundY;
 uniform vec4 uHat;
@@ -263,6 +265,24 @@ void main() {
     float m = damask(vUv);
     alb = mix(alb, alb * 1.4 + vec3(0.006), m * 0.3);
     alb *= mix(0.72, 1.0, smoothstep(0.0, 0.06, hem - tear));
+    if (uCrest > 0.5) {
+      if (gl_FrontFacing == uCrestFront) {
+        // His crest, brushed on by hand and faded by the road: a maple leaf in a ring.
+        vec2 c = (vUv - vec2(0.75, 0.56)) / 0.2;
+        float r = length(c);
+        float a = atan(c.x, c.y);
+        float dry = vnoise(vUv * vec2(150.0, 60.0)) * 0.6 + vnoise(vUv * 26.0) * 0.4;
+        float e = max(fwidth(r), 0.004) * 1.2;
+        float w = 0.085 * (0.72 + 0.5 * sin(a * 0.5 + 2.2)) + 0.012;
+        float ring = 1.0 - smoothstep(w - e, w + e, abs(r - 0.88));
+        float lobes = pow(abs(cos(a * 2.5)), 0.9) * (0.62 + 0.38 * cos(a * 0.5)) * (1.0 + 0.09 * cos(a * 27.5));
+        float leaf = 1.0 - smoothstep(-e, e, r - (0.12 + 0.52 * lobes) * step(abs(a), 2.75));
+        leaf = max(leaf, (1.0 - smoothstep(0.03 - e, 0.03 + e, abs(c.x + 0.05 * c.y))) * step(c.y, 0.0) * step(-0.62, c.y));
+        float ink = max(ring, leaf) * smoothstep(0.24, 0.5, dry + 0.12);
+        alb = vec3(0.21, 0.0125, 0.015) * (0.8 + 0.3 * m) * mix(0.6, 1.0, smoothstep(0.0, 0.35, hem));
+        alb = mix(alb, vec3(0.5, 0.43, 0.34), ink * 0.85);
+      }
+    }
   } else if (pat == 2) {
     mapLayer = SURF_CLOTH; mapScale = 4.6; mapK = 0.8;
     alb *= 0.88 + 0.12 * step(0.66, fract(vUv.x * 28.0));
@@ -629,7 +649,9 @@ void main() {
   // corner or low the sun behind him, you can tell cloth from leather and see his face.
   // Outdoors it is for whoever stands near; far off, figures stay cut out of the sunset.
   vec3 fill = uArena > 0.5 ? uHero : uFill * mix(1.0, 0.25, smoothstep(5.0, 17.0, length(cameraPosition - vWorld)));
-  float face = sat(dot(N, normalize(V + vec3(0.0, 0.8, 0.0))) * 0.62 + 0.38);
+  // It comes from high on one side, so folds and faces have a lit flank and a dark one.
+  vec3 across = normalize(vec3(V.z, 0.0, -V.x) + 1e-4);
+  float face = sat(dot(N, normalize(V + vec3(0.0, 0.8, 0.0) - across * (uArena > 0.5 ? 0.2 : 0.95))) * 0.68 + 0.32);
   col += (alb * (1.0 - metal * 0.6) * scat.r * 0.3 + alb) * fill * face * face * mix(1.0, cav, 0.6);
   col += specCol * fill * pow(sat(dot(N, normalize(V * 2.0 + vec3(0.0, 0.8, 0.0)))), 12.0) * (1.0 - rough) * (1.0 - rough) * mix(0.25, 1.4, metal);
   col += alb * uFlashLight * vec3(0.55, 0.65, 1.0) * (0.35 + 0.65 * sat(N.y * 0.5 + 0.5));
@@ -670,7 +692,8 @@ export function makeCharacterMaterial(shared) {
       uGroundY: { value: 0 },
       uHat: { value: new THREE.Vector4(0, -1000, 0, 0) },
       uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
-      uFill: { value: new THREE.Vector3(0.1, 0.085, 0.07) }, // the same light out on the hill
+      uCrest: { value: 0 },
+      uFill: { value: new THREE.Vector3(1.5, 1.55, 1.75) }, // the same light out on the hill
       uGlow: { value: new THREE.Vector4(1, 1, 1, 1) },
     },
     vertexShader: vert,

@@ -43,22 +43,30 @@ void main() {
 
 const trailFrag = /* glsl */ `
 uniform vec3 uColor;
+uniform vec3 uTail;
 uniform float uLife;
 varying float vAge;
 varying float vSide;
 void main() {
   float a = clamp(1.0 - vAge / uLife, 0.0, 1.0);
+  // Like a loaded brush pulled through the air: solid at the blade, breaking up into
+  // bristles as it dries behind.
+  float k = vSide * 38.0;
+  float h0 = fract(sin(floor(k) * 91.7) * 4375.5);
+  float h1 = fract(sin((floor(k) + 1.0) * 91.7) * 4375.5);
+  float h = mix(h0, h1, smoothstep(0.2, 0.8, fract(k)));
+  float ink = smoothstep(h * 0.85, h * 0.85 + 0.3, a * 1.15) * smoothstep(0.12, 0.75, vSide) * a;
   // A thin bright line where the point passed, a faint veil toward the hilt.
   float streak = pow(smoothstep(0.8, 0.99, vSide), 3.0);
-  float smear = smoothstep(0.35, 0.95, vSide) * 0.1;
-  float core = (streak + smear) * pow(a, 2.2);
-  vec3 col = mix(uColor, vec3(1.0, 0.97, 0.92) * length(uColor), pow(a, 3.0) * streak);
-  gl_FragColor = vec4(col * core, 0.0);
+  float core = streak * pow(a, 1.8);
+  vec3 col = mix(uColor, vec3(1.0, 0.97, 0.92) * length(uColor), pow(a, 3.0) * streak) * core;
+  col += mix(uTail, uColor * 0.5, a * a) * ink * 0.55;
+  gl_FragColor = vec4(col, 0.0);
 }
 `;
 
 export class SwordTrail {
-  constructor(color, { n = 40, life = 0.16 } = {}) {
+  constructor(color, { n = 40, life = 0.16, tail = null } = {}) {
     this.n = n;
     this.life = life;
     this.base = [];
@@ -92,7 +100,7 @@ export class SwordTrail {
     }
     g.setIndex(idx);
     this.material = glow({
-      uniforms: { uColor: { value: new THREE.Color(color) }, uLife: { value: life } },
+      uniforms: { uColor: { value: new THREE.Color(color) }, uLife: { value: life }, uTail: { value: new THREE.Color(tail ?? color) } },
       vertexShader: trailVert,
       fragmentShader: trailFrag,
       side: THREE.DoubleSide,

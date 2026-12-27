@@ -23,8 +23,8 @@ export const WIND_DIR = new THREE.Vector2(0.88, 0.47).normalize();
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 export const LIGHT = {
   sun: lin(1.0, 0.7, 0.4).multiplyScalar(3.3),
-  ambSky: lin(0.34, 0.42, 0.62),
-  ambGround: lin(0.36, 0.22, 0.1),
+  ambSky: lin(0.5, 0.64, 0.94),
+  ambGround: lin(0.46, 0.3, 0.16),
   // Air away from the sun: soft, warm grey. Toward it: orange, then molten gold.
   fog: lin(0.46, 0.38, 0.34),
   fogSun: lin(7.2, 3.0, 0.8),

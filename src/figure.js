@@ -18,7 +18,7 @@ export const OUTFITS = {
     hero: true,
     kimono: '#36312d', hakama: '#282423', obi: '#33241b', collar: '#a89a84', trim: '#23201f',
     skin: '#b98665', hair: '#141110', gaiter: '#35302b', tabi: '#2b2624', glove: '#2c2320',
-    scarf: '#403b36', strap: '#3b2216', cloak: '#312d29', hat: '#96744a', straw: '#725938',
+    scarf: '#403b36', strap: '#3b2216', cloak: '#262a37', hat: '#96744a', straw: '#725938',
     cord: '#3a2c20', accent: '#4c2019', plate: '#2b2a2b',
   },
   bandit: {
@@ -85,7 +85,8 @@ export function buildFigure(shared, outfitName) {
   const root = new THREE.Group();
   root.add(bones.hips, bones.sword);
   const material = makeCharacterMaterial(shared);
-  if (!o.hero) material.uniforms.uFill.value.set(1.35, 1.1, 0.86); // they come at you out of the sun
+  if (o.hero) material.uniforms.uCrest.value = 1;
+  else material.uniforms.uFill.value.set(1.35, 1.1, 0.86); // they come at you out of the sun
   const mesh = new THREE.SkinnedMesh(model.geometry, material);
   mesh.frustumCulled = false;
   mesh.layers.enable(1);

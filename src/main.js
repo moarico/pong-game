@@ -33,6 +33,7 @@ import { Oracle } from './oracle.js';
 import { BattleScreen, Master } from './battlescreen.js';
 import { MOODS, PLACES } from './battle.js';
 import { Rain } from './rain.js';
+import { Grove, LeafBurst } from './grove.js';
 
 const canvas = document.getElementById('game');
 const veil = document.getElementById('veil');
@@ -160,12 +161,15 @@ else if (hdr) sea.bake(renderer);
 const grass = new Grass(shared);
 const motes = new Motes(shared);
 const puffs = new Puffs(shared);
+const grove = new Grove(shared);
 const samurai = new Character(shared, wind, 'samurai', { cape: true });
-scene.add(sky.mesh, ground.mesh, sea.mesh, hills.group, grass.group, motes.points, puffs.points);
+scene.add(sky.mesh, ground.mesh, sea.mesh, hills.group, grass.group, grove.group, motes.points, puffs.points);
 samurai.addTo(scene);
 
 // Combat effects.
-const trailP = new SwordTrail(0xfff0d8, { life: 0.14 });
+const leafBurst = new LeafBurst(shared);
+scene.add(leafBurst.mesh);
+const trailP = new SwordTrail(0xfff0d8, { n: 64, life: 0.26, tail: 0xff2a0a });
 trailP.setColor(0xffe2bc, 3.0);
 const sparks = new Sparks();
 const blood = new Blood(shared);
@@ -279,11 +283,19 @@ const game = {
   },
   onWaveCleared(n) {
     mind.end(true, combat.hp / combat.maxHp, 0.5);
-    world.slowmo(1.4, 0.25);
+    if (!battle && n % 2 === 0) setMood(EVENING[(n / 2) % EVENING.length], 9);
     hud.show('The field is quiet', n === 1 ? 'For now' : `Wave ${n} cleared`, 3.4);
   },
-  onEnemyKilled() {
+  onEnemyKilled(foe, info) {
     game.kills = (game.kills || 0) + 1;
+    leafBurst.spray(foe.body.pos, info.dir);
+    // The last of them: slow down, and look at it properly.
+    if (state === 'play' && !stages.current && !director.enemies.some((e) => e.alive && e.active)) {
+      killCam.foe = foe;
+      killCam.t = 0;
+      world.slowmo(1.5, 0.18);
+      document.body.classList.add('killcam');
+    }
   },
   onPlayerDeath() {
     const st = stages.current;
@@ -305,7 +317,7 @@ game.playerTargets = [game.combat];
 const combat = game.combat;
 const director = new Director(game, scene);
 // The boss arenas. The hilltop's own sky, ground, sea, grass and dust step aside inside them.
-const stages = new StageManager(game, scene, post, [sky.mesh, ground.mesh, sea.mesh, hills.group, grass.group, motes.points]);
+const stages = new StageManager(game, scene, post, [sky.mesh, ground.mesh, sea.mesh, hills.group, grass.group, grove.group, leafBurst.mesh, motes.points]);
 for (const [id, S] of STAGES) stages.register(id, S);
 game.stages = stages;
 stages.onVictory = (st) => onVictory(st);
@@ -329,6 +341,7 @@ function revive() {
   hud.setFallen(false);
   hud.hushed();
   master.offer(false);
+  if (!stages.current && !battle) setMood('dusk', 4); // the waves begin again, and so does the evening
   beginFight();
   if (stages.current) {
     stages.restartFight();
@@ -367,26 +380,49 @@ function loadDone() {
 // --- Battles made to order, and the air they are fought in -----------------------
 
 let battle = null; // the one being fought, or null
+// The mood in force, as plain numbers, so that one evening can turn slowly into another.
+const flat = (m) => ({ g0: m.gain[0], g1: m.gain[1], g2: m.gain[2], keep: m.keep, wind: m.wind, haze: Math.log(m.haze), rain: m.rain ? 1 : 0, ...LIGHT.air, ...m.air });
 let mood = MOODS.dusk;
+const sky0 = flat(mood);
+const sky1 = flat(mood);
+const skyNow = flat(mood);
+const turning = { t: 1, over: 1 };
 const lightning = { t: 4, flash: 0, thunder: -1 };
-function setMood(id) {
+// over: seconds to get there (0: at once).
+function setMood(id, over = 0) {
   mood = MOODS[id] || MOODS.dusk;
-  rain.lines.visible = !!mood.rain && !stages.current;
-  lightning.t = 3;
+  Object.assign(sky0, skyNow);
+  Object.assign(sky1, flat(mood));
+  turning.t = over ? 0 : 1;
+  turning.over = over || 1;
+  lightning.t = 3 + over * 0.6;
   lightning.flash = 0;
-  if (!stages.current) {
-    wind.scale = mood.wind;
-    mist.use(mood.air ? { ...LIGHT.air, ...mood.air } : LIGHT.air);
-    // Far hills sink into it too (and it shows even where the drifting mist is switched off).
-    shared.uFogDensity.value = LIGHT.fogDensity * mood.haze;
-  }
+  applyMood(over ? 0 : 1);
 }
+function applyMood(k) {
+  const e = k * k * (3 - 2 * k);
+  for (const n in sky1) if (typeof sky1[n] === 'number') skyNow[n] = sky0[n] + (sky1[n] - sky0[n]) * e;
+  rain.lines.visible = skyNow.rain > 0.01 && !stages.current;
+  rain.mat.uniforms.uColor.value.setRGB(5, 5.4, 6).multiplyScalar(skyNow.rain);
+  if (stages.current) return;
+  wind.scale = skyNow.wind;
+  mist.use(skyNow);
+  // Far hills sink into it too (and it shows even where the drifting mist is switched off).
+  shared.uFogDensity.value = LIGHT.fogDensity * Math.exp(skyNow.haze);
+}
+// Hold the hill long enough and the evening goes on without you: every other wave
+// brings a new sky.
+const EVENING = ['dusk', 'blood', 'moon', 'mist', 'storm', 'dawn'];
 function updateMood(dt) {
   // Inside a hall the walls have light of their own: the mood only tints it.
   const k = stages.current ? 0.45 : 1;
-  if (mood.rain && !stages.current) {
+  if (turning.t < 1) {
+    turning.t = Math.min(1, turning.t + dt / turning.over);
+    applyMood(turning.t);
+  }
+  if (rain.lines.visible) {
     rain.update(camera.position, wind);
-    lightning.t -= dt;
+    if (mood.rain) lightning.t -= dt;
     lightning.flash = Math.max(0, lightning.flash - dt * 3.2);
     if (lightning.t <= 0) {
       lightning.t = 5 + Math.random() * 9;
@@ -398,9 +434,8 @@ function updateMood(dt) {
       if (lightning.thunder <= 0) sound.play('thunder');
     }
   }
-  const f = 1 + lightning.flash * lightning.flash * 1.5;
-  const g = mood.gain;
-  post.m.composite.uniforms.uMood.value.set((1 + (g[0] - 1) * k) * f, (1 + (g[1] - 1) * k) * f, (1 + (g[2] - 1) * k) * f, 1 + (mood.keep - 1) * k);
+  const f = (1 + lightning.flash * lightning.flash * 1.5) * (state === 'title' ? titleAt.dip : 1);
+  post.m.composite.uniforms.uMood.value.set((1 + (skyNow.g0 - 1) * k) * f, (1 + (skyNow.g1 - 1) * k) * f, (1 + (skyNow.g2 - 1) * k) * f, 1 + (skyNow.keep - 1) * k);
 }
 
 // Someone says something: along the bottom of the screen, and aloud if the voice is on.
@@ -479,27 +514,101 @@ let camBlend = 1; // 0..1 glide from the title shot into the play camera
 let wasLocked = false;
 const cine = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 48.8 };
 
-// The title shot: from just behind and above him, looking out over the crest to the
-// sea. He stands right of centre with the sun a little further right, low over the
-// water. The camera drifts slowly, like a held camera.
+// The title: three shots in turn, like the opening of a film. First from just behind and
+// above him, looking out over the crest to the gate and the sea; then his face, with the
+// sun on it; then from low in the grass behind his shoulder. The camera always drifts a
+// little, and the picture dips to black for a moment at each cut.
 const titleEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-function titleShot(t) {
+const TITLE_SHOTS = [15, 9, 10]; // seconds
+const titleAt = { t: 0, shot: 0, dip: 1 };
+const titleLook = new THREE.Vector3();
+const titleM = new THREE.Matrix4();
+// A camera placed from where he stands and faces: x to his left, y up, z ahead of him.
+function shotFrom(p, l, fov) {
   const S = player.renderPos;
+  const c = Math.cos(TITLE_YAW);
+  const s = Math.sin(TITLE_YAW);
+  cine.pos.set(S.x + c * p[0] + s * p[2], S.y + p[1], S.z - s * p[0] + c * p[2]);
+  cine.pos.y = Math.max(cine.pos.y, terrainHeight(cine.pos.x, cine.pos.z) + 0.35);
+  titleLook.set(S.x + c * l[0] + s * l[2], S.y + l[1], S.z - s * l[0] + c * l[2]);
+  titleM.lookAt(cine.pos, titleLook, camera.up);
+  cine.quat.setFromRotationMatrix(titleM);
+  cine.fov = fov;
+}
+function titleShot(t, dt) {
   const portrait = camera.aspect < 0.9;
+  let u = (titleAt.t += dt) % TITLE_SHOTS.reduce((a, b) => a + b);
+  let n = 0;
+  while (u > TITLE_SHOTS[n]) u -= TITLE_SHOTS[n++];
+  titleAt.shot = n;
+  const first = titleAt.t < 1;
+  titleAt.dip = THREE.MathUtils.smoothstep(Math.min(first ? 9 : u, TITLE_SHOTS[n] - u), 0, 0.45);
+  const k = u / TITLE_SHOTS[n];
+  if (n === 1) {
+    if (portrait) shotFrom([0.5 - k * 0.1, 1.5, 2.3 - k * 0.3], [0, 1.02, 0], 44);
+    else shotFrom([0.62 - k * 0.12, 1.5, 1.72 - k * 0.26], [-0.56, 1.42, 0], 40);
+    return;
+  }
+  if (n === 2) {
+    if (portrait) shotFrom([-0.7, 0.9, -2.7 + k * 0.2], [0.1, 1.05, 2], 62);
+    else shotFrom([0.75 - k * 0.3, 0.95 + k * 0.12, -2.5], [1.55, 1.7, 3], 54);
+    return;
+  }
+  const S = player.renderPos;
   // Bearing of the view from the sun, bearing of him from the view, his distance.
   const view = portrait ? deg(-8) : deg(-13.6);
   const off = portrait ? deg(3.5) : deg(9.7);
-  const dist = portrait ? 5.6 : 6.0;
+  const dist = (portrait ? 5.0 : 4.7) - k * 0.35;
   const drift = Math.sin(t * 0.07) * 0.12;
   const camYaw = SUN_YAW - view + Math.sin(t * 0.05) * deg(0.6);
   const toHim = camYaw - off;
   cine.pos.set(S.x - Math.sin(toHim) * dist + Math.cos(camYaw) * drift, 0, S.z - Math.cos(toHim) * dist - Math.sin(camYaw) * drift);
   const ground = terrainHeight(cine.pos.x, cine.pos.z);
-  cine.pos.y = Math.max(S.y, ground) + (portrait ? 2.6 : 2.4) + Math.sin(t * 0.09) * 0.04;
+  cine.pos.y = Math.max(S.y, ground) + (portrait ? 2.4 : 2.1) + Math.sin(t * 0.09) * 0.04;
   // On a tall screen he stands higher, clear of the menu at the bottom.
-  titleEuler.set(portrait ? deg(-16) : deg(-8.8), camYaw + Math.PI, 0);
+  titleEuler.set(portrait ? deg(-14) : deg(-5.6), camYaw + Math.PI, 0);
   cine.quat.setFromEuler(titleEuler);
   cine.fov = portrait ? 66 : 48.8;
+}
+
+// The last blow of a fight, seen from the side with the light behind it.
+const killCam = { t: 9, foe: null, w: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), quat: new THREE.Quaternion(), m: new THREE.Matrix4() };
+function updateKillCam(dt) {
+  if (!killCam.foe) return;
+  killCam.t += dt;
+  const t = killCam.t;
+  const K = killCam;
+  K.w = THREE.MathUtils.smoothstep(t, 0, 0.16) * (1 - THREE.MathUtils.smoothstep(t, 1.65, 2.4));
+  if (t > 1.7) document.body.classList.remove('killcam');
+  if (t > 2.4 || state !== 'play' || stages.current) {
+    K.foe = null;
+    document.body.classList.remove('killcam');
+    return;
+  }
+  const P = player.renderPos;
+  const F = K.foe.body.renderPos;
+  let dx = F.x - P.x;
+  let dz = F.z - P.z;
+  const d = Math.hypot(dx, dz) || 1;
+  dx /= d;
+  dz /= d;
+  // From the side, and round toward the side that has the sun beyond them; but never so
+  // far round that one hides the other.
+  const side = dz * SUN_DIR.x - dx * SUN_DIR.z > 0 ? -1 : 1;
+  const along = dx * SUN_DIR.x + dz * SUN_DIR.z > 0 ? -1 : 1; // back from the sun
+  const turn = deg(38) * Math.abs(dx * SUN_DIR.x + dz * SUN_DIR.z) + t * 0.1;
+  const ox = side * dz * Math.cos(turn) + along * dx * Math.sin(turn);
+  const oz = -side * dx * Math.cos(turn) + along * dz * Math.sin(turn);
+  const r = 2.7 + Math.min(d, 4) * 0.35 + t * 0.12;
+  K.look.set((P.x + F.x) / 2, Math.max(P.y, F.y) + 1.05, (P.z + F.z) / 2);
+  K.pos.set(K.look.x + ox * r, 0, K.look.z + oz * r);
+  K.pos.y = Math.max(terrainHeight(K.pos.x, K.pos.z), K.look.y - 1.05) + 1.42;
+  K.m.lookAt(K.pos, K.look, camera.up);
+  K.quat.setFromRotationMatrix(K.m);
+  camera.position.lerp(K.pos, K.w);
+  camera.quaternion.slerp(K.quat, K.w);
+  camera.fov += (42 - camera.fov) * K.w;
+  camera.updateProjectionMatrix();
 }
 
 function setCamera(pos, quat, fov) {
@@ -527,7 +636,8 @@ function startPlay() {
   menu.close();
   input.enabled = true;
   input.syncPad();
-  camBlend = 0;
+  // (From the shot of his face there is no gliding round to his back: cut.)
+  camBlend = titleAt.shot === 1 ? 1 : 0;
   // The play camera starts over his shoulder, looking toward the sun.
   rig.yaw = Math.atan2(-SUN_DIR.x, -SUN_DIR.z);
   rig.pitch = 0.12;
@@ -764,6 +874,7 @@ function quitToTitle() {
     player.renderPos.copy(player.pos);
     document.body.classList.remove('cinematic');
   }
+  titleAt.t = 0;
   victoryT = -1;
   victoryPrompt = false;
   endBattle();
@@ -896,6 +1007,7 @@ function applyQuality() {
   const q = drs.grass < 1 ? { ...quality, grass: quality.grass * drs.grass, plumes: quality.plumes * drs.grass } : quality;
   grass.setQuality(q, msaa);
   motes.setQuality(quality);
+  grove.setQuality(quality);
   shadow.setSize(quality.shadowSize);
   rig.aspect = window.innerWidth / window.innerHeight;
   camera.aspect = rig.aspect;
@@ -1066,7 +1178,7 @@ function tick(realDt, live, draw = true) {
     }
   } else if (state === 'title') {
     rig.update(realDt, player, input, 0);
-    titleShot(world.time);
+    titleShot(world.time, realDt);
     setCamera(cine.pos, cine.quat, cine.fov);
   } else if (state === 'play') {
     rig.update(realDt, player, input, combat.inCombat);
@@ -1089,6 +1201,8 @@ function tick(realDt, live, draw = true) {
       camera.updateProjectionMatrix();
     }
   }
+
+  updateKillCam(realDt);
 
   // Death camera: blend toward a framing of the dying boss, then back.
   if (arena && state === 'play') {
@@ -1141,6 +1255,8 @@ function tick(realDt, live, draw = true) {
     hills.update(camera);
     sea.update(camera);
     motes.update(dt, wind, camera, post.h);
+    leafBurst.update(dt);
+    grove.update(dt, wind, [player.renderPos, ...trailOthers]);
   } else {
     stages.update(dt, camera, post.h);
   }
@@ -1169,7 +1285,7 @@ function tick(realDt, live, draw = true) {
   // Keep the samurai's chest in focus; in a fight, soften the blur so foes stay readable.
   center.y += 0.35;
   post.focus = camera.position.distanceTo(center);
-  post.dof = quality.dof * (1 - 0.55 * rig.combat) * (state === 'play' ? 1 : 0.4) * (arena ? 0 : 1);
+  post.dof = quality.dof * (1 - 0.55 * rig.combat) * (state === 'play' || titleAt.shot ? 1 : 0.4) * (arena ? 0 : 1);
   updateMood(dt);
   if (draw) post.render(scene, camera, dt, stages.lightDir);
   if (draw && wantPicture) takePicture();
@@ -1212,7 +1328,7 @@ async function warmStage(st) {
   };
   st.group.traverse(reveal);
   stages.fxGroup.traverse(reveal);
-  for (const o of [trailP.mesh, sparks.mesh, blood.points, glints.points, puffs.points]) reveal(o);
+  for (const o of [leafBurst.mesh, trailP.mesh, sparks.mesh, blood.points, glints.points, puffs.points]) reveal(o);
   const prev = renderer.getRenderTarget();
   let ready = null;
   try {
@@ -1236,7 +1352,7 @@ async function start() {
     // Everything that appears later (effects, foes) is compiled now, not mid-fight,
     // and for the target it will really draw into: the colour space is part of a
     // shader's identity, so compiling for the screen would compile the wrong one.
-    const later = [trailP.mesh, ...director.all.map((e) => e.char.root), ...director.all.map((e) => e.trail.mesh)];
+    const later = [leafBurst.mesh, trailP.mesh, ...director.all.map((e) => e.char.root), ...director.all.map((e) => e.trail.mesh)];
     for (const m of later) m.visible = true;
     renderer.setRenderTarget(post.targets.scene);
     await renderer.compileAsync(scene, camera);
@@ -1311,6 +1427,10 @@ window.samurai = {
   oracle,
   master,
   setMood,
+  grove,
+  titleAt,
+  rain,
+  killT: () => (killCam.foe ? killCam.t : 9),
   startBattle(b) {
     state = 'title';
     startBattle(b);

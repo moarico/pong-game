@@ -506,7 +506,7 @@ export class Enemy {
     this.body.vel.set(info.dir.x * (info.knock || 2) * 0.8, 0, info.dir.z * (info.knock || 2) * 0.8);
     this.state = 'dead';
     this.deadT = 0;
-    this.g.onEnemyKilled?.(this);
+    this.g.onEnemyKilled?.(this, info);
   }
 
   deactivate() {
