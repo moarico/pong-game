@@ -38,7 +38,10 @@ Bosses signal their attacks with glowing shapes on the floor that fill as the bl
 - **Sun and sky:** a low sun under a deck of broken cloud, dark and smoky where it's thick, burning gold at the edges, with blue showing through overhead. There's bloom, light shafts, lens flare, eye adaptation and a thin sea mist.
 - **Grass:** about 200,000 grass blades and feathery susuki plumes wave in rolling gusts. The grass parts around every fighter, lies flat where the fallen lie, and ripples outward from heavy blows. Depth of field keeps the fight in focus.
 - **Sound:** blade swishes, steel on steel, the glint before an attack, impacts and wind, all synthesised in the browser. Press `M` to mute.
-- **Title screen:** the game opens on a live shot of the samurai from behind on the crest of the hill, looking out over the bay into the setting sun, his cloak and the plumes blowing in a stiff breeze. The menu has Play, Your own battle, a controls screen (a controller diagram, plus keyboard and touch tabs) and a sound switch. Pause at any time to get the same menu back.
+- **The hill:** a great vermilion gate stands on the crest with the sun going down inside it. Around it are three maples in autumn crimson, stone lanterns with a flame in them, beds of red spider lilies and leaves blowing past. Trunks and posts are solid, to him, to his foes and to the camera.
+- **A long evening:** hold the hill and the sky moves on. Every other wave brings a new one: blood red, moonlight, mist, a thunderstorm, dawn.
+- **The last blow:** when the last foe of a wave falls, time slows and the camera swings round to see it from the side, while crimson leaves fly up from where he stood.
+- **Title screen:** three live shots in turn: the samurai from behind, looking through the gate to the sun on the bay; his face, with the light on it; and a low one from the grass at his shoulder. The menu has Play, Your own battle, a controls screen (a controller diagram, plus keyboard and touch tabs) and a sound switch. Pause at any time to get the same menu back.
 - **Controllers:** connect an Xbox (or any standard) controller, including to a phone, and press a button: the on-screen touch controls step aside, leaving only the pause button. Unplug it and they come back.
 
 ## Run it
@@ -102,6 +105,7 @@ src/glsl.js        shared shader code: noise, terrain, wind, atmosphere, charact
 src/sky.js         sky, clouds and sun disc
 src/sea.js         the bay: sky reflections and the sun's glitter
 src/grass.js       grass blades and susuki plumes
+src/grove.js       the gate, maples, lanterns and spider lilies on the hill, falling leaves
 src/terrain.js     the hilltop, coast, headlands and islands, far mountain ranges (JavaScript twin of the terrain function)
 src/landmaps.js    the land baked once at startup (height, slope, hill shade, grass masks) and the shared gust texture
 src/wind.js        wind field shared by the grass, dust and cloth

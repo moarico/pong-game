@@ -9,6 +9,7 @@ import { PLAY_RADIUS } from './config.js';
 
 // Trunks, posts and lanterns on the hill: [x, z, radius].
 export const hilltopSolids = [];
+const still = { x: 0, z: 0 };
 
 const hilltop = {
   height: terrainHeight,
@@ -27,8 +28,12 @@ const hilltop = {
       vel.z -= out * nz;
     }
   },
-  // Pull the camera in front of anything solid between it and its subject.
-  camera: null,
+  // Pull the camera in front of a trunk or a post between it and its subject.
+  camera(aim, pos, soft) {
+    if (hilltopSolids.some(([x, z]) => Math.abs(aim.x - x) < 9 && Math.abs(aim.z - z) < 9)) cameraInCircle(aim, pos, 0, 0, 1e4, hilltopSolids, soft);
+    // Backed right up against one: stand beside it.
+    if (!soft) for (const [x, z, r] of hilltopSolids) pushOutCircle(pos, still, x, z, r + 0.24);
+  },
 };
 
 let floor = hilltop;

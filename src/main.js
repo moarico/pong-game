@@ -19,7 +19,7 @@ import { SwordTrail, Sparks, Blood, Glints } from './fx.js';
 import { Hud } from './hud.js';
 import { Sound } from './audio.js';
 import { Menu } from './menu.js';
-import { groundHeight } from './ground.js';
+import { groundHeight, clampCamera } from './ground.js';
 import { StageManager } from './stage.js';
 import { STAGES } from './stages/index.js';
 import { bakeLand, makeGustTexture } from './landmaps.js';
@@ -603,9 +603,11 @@ function updateKillCam(dt) {
   K.look.set((P.x + F.x) / 2, Math.max(P.y, F.y) + 1.05, (P.z + F.z) / 2);
   K.pos.set(K.look.x + ox * r, 0, K.look.z + oz * r);
   K.pos.y = Math.max(terrainHeight(K.pos.x, K.pos.z), K.look.y - 1.05) + 1.42;
+  clampCamera(K.look, K.pos); // (not from inside a tree)
   K.m.lookAt(K.pos, K.look, camera.up);
   K.quat.setFromRotationMatrix(K.m);
   camera.position.lerp(K.pos, K.w);
+  clampCamera(camera.position, camera.position);
   camera.quaternion.slerp(K.quat, K.w);
   camera.fov += (42 - camera.fov) * K.w;
   camera.updateProjectionMatrix();
