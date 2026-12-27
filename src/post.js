@@ -321,6 +321,7 @@ uniform vec3 uSunTint;
 uniform vec2 uRes;
 uniform int uDebug;
 uniform float uGrain;
+uniform vec4 uMood; // colour of the light, how much of its own colour the scene keeps (see battle.js)
 uniform sampler2D tAo;
 uniform float uAo;
 uniform sampler2D tDepth;
@@ -437,6 +438,7 @@ void main() {
   // Veiling glare: staring into the sun lifts the blacks, as a real lens does.
   col += uSunTint * 0.012 * sunVis;
 
+  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uMood.a) * uMood.rgb;
   col = acesFit(col * ex.r);
 
   // Grade: rich, saturated sunset colour with deep, clean shadows.
@@ -548,7 +550,7 @@ export class Post {
         uSunUV: { value: new THREE.Vector2() }, uSunOn: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 },
         uBloom: { value: 0.06 }, uBloomNorm: { value: 1 }, uRays: { value: 0.26 }, uFlare: { value: 4 },
         uSunTint: { value: new THREE.Color().setRGB(1.0, 0.72, 0.42) }, uRes: { value: new THREE.Vector2() }, uDebug: { value: 0 }, tDof: { value: null }, uDofOn: { value: 0 },
-        uGrain: { value: 1 }, tAo: { value: null }, uAo: { value: 0 },
+        uGrain: { value: 1 }, uMood: { value: new THREE.Vector4(1, 1, 1, 1) }, tAo: { value: null }, uAo: { value: 0 },
       }),
       upscale: mat(upscaleFrag, { tSrc: { value: null }, uSrcSize: { value: new THREE.Vector2() }, uTime: { value: 0 } }),
     };

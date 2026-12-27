@@ -4,7 +4,8 @@ import { Stage } from '../stage.js';
 import { ArenaBuilder, amat, APAT, makeArenaMaterial, place, pointedArch } from '../arenamat.js';
 import { common } from '../glsl.js';
 import { clampCircle, pushOutCircle, cameraInCircle } from '../ground.js';
-import { PK, alphaBlend } from '../vfx.js';
+import { PK } from '../vfx.js';
+import { Rain } from '../rain.js';
 import { mulberry32 } from '../noise.js';
 import { noise3 } from '../sculpt.js';
 import { Rider } from './rider.js';
@@ -75,36 +76,6 @@ void main() {
   // Toward the horizon, rain haze.
   col = mix(col, vec3(0.2, 0.23, 0.265) + vec3(0.3, 0.34, 0.5) * fl * 0.3, exp(-h * 9.0) * 0.85);
   gl_FragColor = vec4(col, 1.0 - moon * clear);
-}
-`;
-
-// Rain: streaks that wrap in a box around the camera, blown by the wind.
-const rainVert = /* glsl */ `
-attribute vec3 aSeed;
-attribute float aEnd;
-uniform float uTime;
-uniform vec3 uCam;
-uniform vec2 uWind;
-varying float vFade;
-void main() {
-  vec3 box = vec3(36.0, 22.0, 36.0);
-  float speed = 13.0 + aSeed.y * 4.0;
-  vec3 vel = vec3(uWind.x, -speed, uWind.y);
-  vec3 p = aSeed * box + vel * uTime;
-  p = mod(p - uCam + box * 0.5, box) - box * 0.5 + uCam;
-  p -= vel * aEnd * 0.045;
-  vFade = 1.0 - smoothstep(10.0, 18.0, length(p.xz - uCam.xz));
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-}
-`;
-
-const rainFrag = /* glsl */ `
-uniform vec3 uColor;
-uniform float uFlashLight;
-varying float vFade;
-void main() {
-  vec3 col = uColor * (1.0 + uFlashLight * 3.0);
-  gl_FragColor = vec4(col, 0.22 * vFade);
 }
 `;
 
@@ -631,31 +602,8 @@ export class BastionStage extends Stage {
     this.sky.frustumCulled = false;
     this.sky.renderOrder = 20;
     this.group.add(this.sky);
-    const N = 4200;
-    const seeds = new Float32Array(N * 2 * 3);
-    const ends = new Float32Array(N * 2);
-    const r = mulberry32(5);
-    for (let i = 0; i < N; i++) {
-      const sx = r();
-      const sy = r();
-      const sz = r();
-      seeds.set([sx, sy, sz, sx, sy, sz], i * 6);
-      ends[i * 2] = 0;
-      ends[i * 2 + 1] = 1;
-    }
-    const rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
-    rg.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
-    rg.setAttribute('aEnd', new THREE.BufferAttribute(ends, 1));
-    this.rainMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: this.shared.uTime, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2(3, 1) }, uColor: { value: new THREE.Color(0.55, 0.6, 0.75) }, uFlashLight: this.shared.uFlashLight },
-      vertexShader: rainVert,
-      fragmentShader: rainFrag,
-      ...alphaBlend,
-    });
-    this.rain = new THREE.LineSegments(rg, this.rainMat);
-    this.rain.frustumCulled = false;
-    this.rain.renderOrder = 29;
+    this.rainFall = new Rain(this.shared);
+    this.rain = this.rainFall.lines;
     this.group.add(this.rain);
   }
 
@@ -684,9 +632,8 @@ export class BastionStage extends Stage {
     const rnd = this.rand;
     const cam = this.g.rig.camera.position;
     this.sky.position.copy(cam);
-    this.rainMat.uniforms.uCam.value.copy(cam);
     const w = this.g.wind;
-    this.rainMat.uniforms.uWind.value.set(w.dir.x * (2 + w.strength * 3), w.dir.y * (2 + w.strength * 3));
+    this.rainFall.update(cam, w);
     this.lightDir.copy(MOON);
     this.shared.uSunDisc.value.copy(MOON);
     this.flash.w = Math.max(0, this.flash.w - dt * 3.5);

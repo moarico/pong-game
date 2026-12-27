@@ -25,6 +25,14 @@ export const KINDS = {
 
 const REACH = { e_kesa: 2.1, e_gyaku: 2.0, e_yoko: 2.2, e_tsuki: 3.3, b_cleave: 2.5, b_sweep: 2.6 };
 
+// What a temper changes: the wait between attacks, how ready the guard is, how often a
+// swing is held back.
+const TEMPER = {
+  bold: { wait: 0.6, guard: 0.5, sly: 0 },
+  patient: { wait: 1.25, guard: 1.7, sly: 0.08 },
+  sly: { wait: 0.9, guard: 1, sly: 0.35 },
+};
+
 const _v = new THREE.Vector3();
 
 export class Enemy {
@@ -37,6 +45,12 @@ export class Enemy {
     this.body.radius = 0.36 * this.char.scale;
     this.trail = new SwordTrail(0xc9d6ff, { life: 0.14 });
     this.trail.setColor(0xc9d6ff, 2.2);
+    this.pace = 1;
+    this.hurts = 1;
+    this.held = 0;
+    this.holdAt = 0;
+    this.temper = '';
+    this.name = '';
     this.intent = { mx: 0, mz: 0, speed: 0, jumpPressed: false, jumpHeld: false };
     this.active = false;
     this.alive = false;
@@ -45,7 +59,17 @@ export class Enemy {
     this.lookAt = new THREE.Vector3();
   }
 
-  spawn(x, z, yaw) {
+  // as: how a made-to-order battle wants him ({ name, temper, life, hurt, speed, size }).
+  spawn(x, z, yaw, as = null) {
+    this.as = as;
+    this.name = as?.name || '';
+    this.pace = as?.speed ?? 1;
+    this.hurts = as?.hurt ?? 1;
+    this.temper = as?.temper || '';
+    this.char.setSize(as?.size ?? 1);
+    this.body.radius = 0.36 * this.char.scale;
+    this.g.mind.open.delete(this);
+    this.held = 0;
     const b = this.body;
     b.pos.set(x, groundHeight(x, z), z);
     b.prevPos.copy(b.pos);
@@ -55,8 +79,8 @@ export class Enemy {
     b.grounded = true;
     this.prevPos.copy(b.pos);
     this.prevYaw = yaw;
-    this.hp = this.K.hp;
-    this.maxHp = this.K.hp;
+    this.maxHp = this.K.hp * (as?.life ?? 1);
+    this.hp = this.maxHp;
     this.alive = true;
     this.active = true;
     this.state = 'approach';
@@ -95,9 +119,11 @@ export class Enemy {
   }
 
   releaseToken() {
+    this.g.mind.finish(this);
+    this.held = 0;
     if (this.token) {
       this.token = false;
-      this.cooldown = rand(1.4, 3.0) * (this.kind === 'brute' ? 1.3 : 1);
+      this.cooldown = rand(1.4, 3.0) * (this.kind === 'brute' ? 1.3 : 1) * (TEMPER[this.temper]?.wait ?? 1) * this.g.mind.pace;
     }
   }
 
@@ -121,7 +147,13 @@ export class Enemy {
     if (!a) return;
     const b = this.body;
     const t0 = a.t;
-    a.update(dt);
+    // A held swing: the blade hangs, barely moving, before the glint.
+    let step = dt;
+    if (this.held > 0 && a.t + dt * a.speed >= this.holdAt) {
+      this.held -= dt;
+      step = dt * 0.06;
+    }
+    a.update(step);
     const d = a.def;
     if (d.tell !== undefined) {
       const tw = d.kind === 'slash' ? d.wind : d.keys[1][0];
@@ -137,9 +169,10 @@ export class Enemy {
       this.action = null;
       this.trail.cut();
       if (this.state === 'attack') {
-        // Chain a second cut sometimes.
         const P = player.body;
         const dist = Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
+        this.g.mind.finish(this, dist);
+        // Chain a second cut sometimes.
         if (a.def.next && Math.random() < (this.K.chain || 0) && dist < 3) this.attack(a.def.next);
         else {
           this.releaseToken();
@@ -165,6 +198,7 @@ export class Enemy {
     I.mx = 0;
     I.mz = 0;
     I.speed = this.K.walk;
+    b.quick = this.pace;
     const C = b.control;
     C.face = null;
     C.faceRate = 10;
@@ -204,6 +238,7 @@ export class Enemy {
           this.flipT = rand(1.8, 4);
           if (Math.random() < 0.5) this.circleDir *= -1;
         }
+        this.spread(player, dx, dz);
         // Strafe round him, holding the ring.
         const tx = -dz / (dist || 1);
         const tz = dx / (dist || 1);
@@ -288,6 +323,40 @@ export class Enemy {
     }
   }
 
+  // Close in from different sides: step away from whichever comrade stands nearest on the
+  // ring round him. The better they know him, the wider they spread.
+  spread(player, dx, dz) {
+    const foes = this.g.foes?.() || [];
+    let n = 0;
+    let gap = Infinity;
+    const mine = Math.atan2(-dx, -dz);
+    for (const e of foes) {
+      if (!e.alive || !e.active) continue;
+      n++;
+      if (e === this || e.state === 'approach') continue;
+      const g = wrapAngle(mine - Math.atan2(e.body.pos.x - player.body.pos.x, e.body.pos.z - player.body.pos.z));
+      if (Math.abs(g) < Math.abs(gap)) gap = g;
+    }
+    if (n < 2 || gap === Infinity) return;
+    const want = Math.min(0.5 + this.g.mind.edge * 1.8, ((Math.PI * 2) / n) * 0.85);
+    if (Math.abs(gap) < want) this.circleDir = gap >= 0 ? 1 : -1;
+  }
+
+  // What the mind should know as he makes up his.
+  outlook(dist, unblockable = false) {
+    const p = this.g.combat;
+    const a = p.action;
+    return {
+      hp: p.hp / p.maxHp,
+      dist,
+      unblockable,
+      swinging: !!a && (a.def.kind === 'slash' || !!a.def.hitT) && !a.def.reaction,
+      riposte: p.riposte > 0,
+      moving: Math.hypot(p.body.vel.x, p.body.vel.z) > 3,
+      hurt: p.sinceHurt < 2,
+    };
+  }
+
   moveDir(x, z, mag) {
     const l = Math.hypot(x, z) || 1;
     this.intent.mx = (x / l) * mag;
@@ -296,15 +365,15 @@ export class Enemy {
 
   pickAttack(dist) {
     if (!this.nextAttack) {
-      const list = this.K.attacks;
-      this.nextAttack = dist > 2.6 && list.includes('e_tsuki') && Math.random() < 0.5 ? 'e_tsuki' : list[Math.floor(Math.random() * list.length)];
+      // From further off the thrust comes to mind first.
+      this.nextAttack = this.g.mind.choose(this.K.attacks, this.outlook(dist), dist > 2.6 ? { e_tsuki: 3 } : undefined);
     }
     return this.nextAttack;
   }
 
   attack(name) {
     const entryBody = this.action ? this.action.bodySnapshot() : null;
-    this.action = new Action(name, this.char.anim.out, { entryBody });
+    this.action = new Action(name, this.char.anim.out, { entryBody, speed: this.pace });
     this.nextAttack = null;
     this.setState('attack');
     const d = MOVES[name];
@@ -312,6 +381,11 @@ export class Enemy {
     const P = this.g.player;
     const dist = Math.hypot(P.pos.x - this.body.pos.x, P.pos.z - this.body.pos.z);
     if (d.move) this.action.dist = clamp(dist - 1.1, 0.1, d.move.dist * 1.4);
+    const see = this.outlook(dist, !!d.unblockable);
+    this.g.mind.start(this, name, see);
+    // Hold it back? Never the quick second cut: that one comes on the heels of the first.
+    this.held = name === 'e_gyaku' ? 0 : this.g.mind.hold(see, TEMPER[this.temper]?.sly ?? 0);
+    this.holdAt = (d.wind ?? d.keys[1][0]) - (d.tell ?? 0) - 0.03;
     this.trail.setColor(d.unblockable ? 0xff5030 : 0xc9d6ff, d.unblockable ? 3.2 : 2.2);
     this.trail.cut();
   }
@@ -335,7 +409,7 @@ export class Enemy {
     this.guardCheck = pa;
     const d = pa.def;
     if (!(d.kind === 'slash' || d.hitT) || d.reaction) return;
-    if (Math.random() < this.K.block) {
+    if (Math.random() < Math.min(0.75, this.g.mind.guard(this.K.block) * (TEMPER[this.temper]?.guard ?? 1))) {
       this.action = new Action('e_guard', this.char.anim.out, {});
       this.guardT = rand(0.7, 1.3);
       this.setState('guard');
@@ -363,7 +437,7 @@ export class Enemy {
     const d = a.def;
     const b = this.body;
     const away = new THREE.Vector3(player.body.pos.x - b.pos.x, 0, player.body.pos.z - b.pos.z).normalize();
-    const res = player.receiveHit({ dmg: d.dmg, react: d.react, dir: away, point, bladeDir: dir, unblockable: !!d.unblockable, heavy: d.react === 'knockdown', from: this });
+    const res = player.receiveHit({ dmg: d.dmg * this.hurts, react: d.react, dir: away, point, bladeDir: dir, unblockable: !!d.unblockable, heavy: d.react === 'knockdown', from: this });
     if (res === 'parried') {
       this.action = new Action('e_parried', this.char.anim.out, {});
       this.trail.cut();
@@ -521,18 +595,36 @@ export class Director {
 
   take(kind) {
     const free = this.pool[kind].find((e) => !e.active);
-    if (free) return free;
+    return free || this.make(kind);
+  }
+
+  make(kind) {
     const e = new Enemy(this.g, kind);
     e.char.addTo(this.scene);
     this.scene.add(e.trail.mesh);
     this.pool[kind].push(e);
     this.all.push(e);
+    e.char.root.visible = false;
     return e;
   }
 
+  // A made-to-order battle (see battle.js), or null for the endless waves. Everyone it
+  // needs is made now, so that no wave hitches.
+  setBattle(battle) {
+    this.battle = battle;
+    if (!battle) return [];
+    const before = this.all.length;
+    for (const kind of Object.keys(this.pool)) {
+      const most = Math.max(...battle.waves.map((w) => w.foes.filter((f) => f.kind === kind).length));
+      while (this.pool[kind].length < most + 1 && most > 0) this.make(kind);
+    }
+    return this.all.slice(before);
+  }
+
   spawnWave() {
-    const list = WAVES[Math.min(this.wave, WAVES.length - 1)].slice();
-    if (this.wave >= WAVES.length) list.push(Math.random() < 0.5 ? 'bandit' : 'ronin');
+    const script = this.battle?.waves[this.wave];
+    const list = script ? script.foes.map((f) => f.kind) : WAVES[Math.min(this.wave, WAVES.length - 1)].slice();
+    if (!script && this.wave >= WAVES.length) list.push(Math.random() < 0.5 ? 'bandit' : 'ronin');
     this.wave++;
     const P = this.g.player;
     const camYaw = this.g.rig.yaw;
@@ -544,24 +636,27 @@ export class Director {
       const r = 17 + Math.random() * 5;
       const x = P.pos.x + Math.sin(ang) * r;
       const z = P.pos.z + Math.cos(ang) * r;
-      e.spawn(x, z, Math.atan2(P.pos.x - x, P.pos.z - z));
+      e.spawn(x, z, Math.atan2(P.pos.x - x, P.pos.z - z), script ? script.foes[i] : null);
       if (!this.enemies.includes(e)) this.enemies.push(e);
     });
     this.phase = 'fight';
-    this.g.onWave?.(this.wave, list);
+    this.g.onWave?.(this.wave, list, script);
   }
 
   update(dt) {
     const player = this.g.combat;
     if (this.phase === 'calm') {
       // The first wave waits until he has taken a few steps.
-      const started = this.wave > 0 || this.g.input.usedMove || this.g.world.time > 12;
+      const started = this.wave > 0 || this.battle || this.g.input.usedMove || this.g.world.time > 12;
       if (started && !player.dead) this.timer -= dt;
       if (this.timer <= 0) this.spawnWave();
     } else if (this.phase === 'fight' && !this.enemies.some((e) => e.alive)) {
       this.phase = 'calm';
-      this.timer = 6;
-      this.g.onWaveCleared?.(this.wave);
+      this.timer = this.battle ? 4.5 : 6;
+      if (this.battle && this.wave >= this.battle.waves.length) {
+        this.phase = 'won';
+        this.g.onBattleWon?.();
+      } else this.g.onWaveCleared?.(this.wave);
     }
     // Attack turns: one at a time early on, two later. The longest-waiting goes next.
     const maxTokens = this.wave >= 3 ? 2 : 1;

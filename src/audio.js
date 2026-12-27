@@ -1,3 +1,5 @@
+import { isTyping } from './input.js';
+
 // ---------------------------------------------------------------------------
 // Sound, synthesised on the fly with WebAudio (no files): blade swishes, steel
 // on steel, flesh, the ground taking a heavy blow, the glint that warns of an
@@ -19,7 +21,7 @@ export class Sound {
     // iPhones only unlock sound on a finished tap (touchend / click).
     for (const ev of ['keydown', 'mousedown', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'click']) addEventListener(ev, start, { once: false, passive: true });
     addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat) this.toggle();
+      if (e.code === 'KeyM' && !e.repeat && !isTyping(e.target)) this.toggle();
     });
   }
 

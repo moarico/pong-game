@@ -236,7 +236,8 @@ export class StageManager {
     return this.current ? this.current.encounter : null;
   }
 
-  enter(id) {
+  // boss: how a made-to-order battle wants the great foe.
+  enter(id, boss = null) {
     const st = this.stages[id];
     if (!st) return null;
     if (this.current && this.current !== st) this.exit();
@@ -258,6 +259,7 @@ export class StageManager {
     setFloor(st.floor);
     this.clearEffects();
     st.place();
+    st.boss.setBattle(boss);
     st.boss.reset();
     st.enter();
     return st;

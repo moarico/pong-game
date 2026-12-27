@@ -99,6 +99,17 @@ export class Boss {
     this.flashColor = new THREE.Color(1, 1, 1);
     this.attacks = {};
     this.deathT = 0;
+    this.usual = { name: o.name, epithet: this.epithet, hp: o.hp };
+    this.setBattle(null);
+  }
+
+  // A made-to-order battle may rename him, and make him hardier, harder-hitting or faster.
+  setBattle(b) {
+    this.name = b?.name || this.usual.name;
+    this.epithet = b ? b.epithet || this.usual.epithet : this.usual.epithet;
+    this.maxHp = this.usual.hp * (b?.life ?? 1);
+    this.hurts = b?.hurt ?? 1;
+    this.fury = b?.fury ?? 1;
   }
 
   // --- the shared enemy interface -------------------------------------------
@@ -233,6 +244,7 @@ export class Boss {
       if (def.ok && !def.ok.call(this)) continue;
       let w = typeof def.weight === 'function' ? def.weight.call(this) : def.weight ?? 1;
       if (this.history[0] === name) w *= this.history[1] === name ? 0 : 0.35;
+      w *= this.g.mind.favour(this.stage.id, name); // what has worked on this samurai before
       if (w <= 0) continue;
       list.push([name, w]);
       total += w;
@@ -252,6 +264,11 @@ export class Boss {
     this.history.unshift(name);
     this.history.length = Math.min(this.history.length, 3);
     this.setState('attack');
+    const p = this.g.combat;
+    this.g.mind.start(this, `${this.stage.id}/${name}`, {
+      hp: p.hp / p.maxHp, dist: this.playerDist(), boss: true, riposte: p.riposte > 0, hurt: p.sinceHurt < 2,
+      moving: Math.hypot(this.g.player.vel.x, this.g.player.vel.z) > 3, swinging: !!p.action && p.action.def.kind === 'slash',
+    }, `${this.name}'s ${name}`);
     def.start?.call(this, this.attack);
   }
 
@@ -263,14 +280,16 @@ export class Boss {
   endAttack() {
     const a = this.attack;
     this.attack = null;
+    this.g.mind.finish(this, this.playerDist());
     const def = a ? a.def : null;
-    this.cooldown = (def && def.cooldown ? def.cooldown : 1.2) * (this.phase === 2 ? 0.7 : 1);
+    this.cooldown = ((def && def.cooldown ? def.cooldown : 1.2) * (this.phase === 2 ? 0.7 : 1) * this.g.mind.pace) / this.fury;
     this.setState('idle');
   }
 
   stagger() {
     this.poise = 0;
     if (this.attack) this.attack.def.cancel?.call(this, this.attack);
+    this.g.mind.finish(this);
     this.attack = null;
     this.staggerT = this.staggerDur || 3.2;
     this.setState('stagger');
@@ -287,6 +306,7 @@ export class Boss {
     this.phase = 2;
     this.poise = 0;
     if (this.attack) this.attack.def.cancel?.call(this, this.attack);
+    this.g.mind.finish(this);
     this.attack = null;
     this.setState('phase');
     this.g.world.slowmo(1.1, 0.3);
@@ -301,6 +321,7 @@ export class Boss {
   die(info) {
     this.alive = false;
     if (this.attack) this.attack.def.cancel?.call(this, this.attack);
+    this.g.mind.finish(this);
     this.attack = null;
     this.deathT = 0;
     this.setState('dying');
@@ -336,10 +357,12 @@ export class Boss {
         }
         break;
       case 'attack': {
+        // Fury quickens the blows a little, and the rests between them a lot.
+        const step = dt * (1 + (this.fury - 1) * 0.35);
         const a = this.attack;
         a.prev = a.t;
-        a.t += dt;
-        a.def.update.call(this, a, dt);
+        a.t += step;
+        a.def.update.call(this, a, step);
         if (this.attack === a && a.t >= a.dur) {
           a.def.end?.call(this, a);
           this.endAttack();
@@ -402,7 +425,7 @@ export class Boss {
     const dir = info.dir || _v.set(P.x - this.body.pos.x, 0, P.z - this.body.pos.z).normalize().clone();
     const point = info.point || _w.copy(P).setY(P.y + 1.1).clone();
     const res = c.receiveHit({
-      dmg: info.dmg,
+      dmg: info.dmg * this.hurts,
       react: info.react || 'flinch',
       dir,
       point,

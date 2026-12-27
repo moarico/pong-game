@@ -294,6 +294,9 @@
     text-shadow: 0 2px 24px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6);
   }
   #title-card.on { opacity: 1; transform: none; }
+  /* A battle's own title may be long, and comes while the buttons are up: higher and smaller. */
+  #title-card.own { bottom: auto; top: 17vh; padding-inline: 20px; }
+  #title-card.own h1 { font-size: clamp(22px, 3.6vw, 40px); line-height: 1.2; letter-spacing: 0.16em; text-indent: 0.16em; text-wrap: balance; overflow-wrap: anywhere; }
   #title-card h1 {
     margin: 0;
     font: 500 clamp(24px, 4.2vw, 46px)/1 var(--font);
@@ -577,6 +580,149 @@
   .sc-done { position: absolute; right: 10px; bottom: 10px; z-index: 1; font: 600 9px/1 var(--font); letter-spacing: 0.3em; text-transform: uppercase; color: #1a120c; background: var(--ember); padding: 5px 8px 5px 10px; border-radius: 999px; display: none; }
   .stage-card.done .sc-done { display: block; }
   .stage-card.focus, .stage-card:hover, .stage-card:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--ember), 0 14px 40px rgba(0, 0, 0, 0.5); }
+  /* A battle made to order: say it on the left, take a ready one on the right. */
+  .menu-battle { width: min(980px, 100%); gap: 16px; }
+  .menu-battle p { margin: 0; }
+  .mb-tools { display: flex; align-items: center; gap: 10px; margin-right: 12px; }
+  #b-slot { width: 40px; height: 40px; }
+  .mb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px clamp(18px, 3vw, 40px); align-items: start; }
+  .mb-side, #b-ask, #b-ideas, #b-card { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .mb-side label, .mb-label, #b-none { font: 400 14px/1.5 var(--font); color: var(--ink-soft); }
+  #b-words {
+    width: 100%;
+    box-sizing: border-box;
+    resize: none;
+    padding: 12px 14px;
+    font: 400 16px/1.45 var(--font);
+    color: var(--ink);
+    background: rgba(8, 5, 4, 0.6);
+    border: 1px solid var(--ink-faint);
+    border-radius: 8px;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+    touch-action: auto;
+  }
+  #b-words::placeholder { color: rgba(244, 231, 207, 0.55); }
+  #b-words.focus, #b-words:focus { border-color: var(--ember); }
+  #b-status { min-height: 3em; font: 400 14px/1.5 var(--font); color: var(--ember); overflow-wrap: anywhere; }
+  .mb-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    appearance: none;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid var(--ink-faint);
+    border-radius: 8px;
+    background: rgba(20, 12, 10, 0.5);
+    color: var(--ink);
+    font: 500 14px/1 var(--font);
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    outline: none;
+  }
+  .btn.strong { background: var(--ember); border-color: var(--ember); color: #1a120c; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn.focus, .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #b-list { display: grid; }
+  .idea {
+    appearance: none;
+    display: grid;
+    gap: 4px;
+    padding: 9px 12px;
+    border: 0;
+    border-top: 1px solid rgba(244, 231, 207, 0.12);
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+  }
+  .idea b { font: 500 15px/1.25 var(--font); overflow-wrap: anywhere; }
+  .idea span { font: 400 13px/1.3 var(--font); color: var(--ink-soft); }
+  .idea.focus, .idea:hover, .idea:focus-visible { background: rgba(255, 180, 94, 0.14); }
+  .idea.focus b, .idea:hover b { color: var(--ember); }
+  #b-card h3 { margin: 0; font: 500 clamp(20px, 2.8vw, 28px)/1.15 var(--font); overflow-wrap: anywhere; }
+  #b-omen { font: 400 15px/1.55 var(--font); overflow-wrap: anywhere; }
+  #b-who, #b-names { font: 400 13px/1.5 var(--font); color: var(--ink-soft); overflow-wrap: anywhere; }
+  #b-names { color: var(--ember); }
+  #b-names:empty, #b-omen:empty { display: none; }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .mb-cols { grid-template-columns: minmax(0, 1fr); }
+    #b-status { min-height: 1.5em; }
+  }
+  @media (max-height: 460px) and (orientation: landscape) {
+    .menu-battle { gap: 6px; position: relative; }
+    #b-words { height: 74px; }
+    .mb-side, #b-ask, #b-ideas, #b-card { gap: 8px; }
+    .idea { padding-block: 6px; }
+    .mb-cols { min-height: 270px; }
+    /* The left column has room to spare at its foot. */
+    #b-back { position: absolute; left: clamp(12px, 2.6vw, 28px); bottom: 10px; }
+  }
+
+  /* Someone speaks: along the bottom, clear of the thumbs. */
+  #say {
+    position: fixed;
+    left: 50%;
+    bottom: calc(9vh + env(safe-area-inset-bottom, 0px));
+    width: min(620px, 80vw);
+    transform: translateX(-50%);
+    display: grid;
+    gap: 5px;
+    justify-items: center;
+    text-align: center;
+    text-wrap: balance;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.8);
+  }
+  #say.on { opacity: 1; }
+  body:has(#say.on) #hint { opacity: 0; }
+  #say b { font: 500 13px/1.2 var(--font); color: var(--ember); }
+  #say span { font: 400 clamp(15px, 1.7vw, 18px)/1.45 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+  body.touch:not(.pad) #say { left: calc(20px + env(safe-area-inset-left, 0px)); width: min(440px, calc(100vw - 300px)); transform: none; justify-items: start; text-align: left; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+  @media (orientation: portrait) {
+    body.touch:not(.pad) #say { width: calc(100vw - 40px); bottom: calc(262px + env(safe-area-inset-bottom, 0px)); }
+  }
+  .foe em { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); white-space: nowrap; font: 500 12px/1 var(--font); font-style: normal; color: var(--ink); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+
+  /* The master: offered after a fall or a victory. */
+  #ask-master {
+    position: fixed;
+    left: 50%;
+    bottom: calc(17vh + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 5;
+    white-space: nowrap;
+    background: rgba(14, 9, 7, 0.78);
+  }
+  #master { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; padding: 14px; background: rgba(9, 6, 5, 0.55); }
+  .ms-panel {
+    box-sizing: border-box;
+    width: min(600px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    display: grid;
+    gap: 16px;
+    padding: 24px clamp(18px, 4vw, 36px);
+    background: rgb(14, 10, 8);
+    border: 1px solid rgba(244, 231, 207, 0.12);
+    border-radius: 14px;
+  }
+  .ms-panel h2 { margin: 0; font: 500 15px/1.2 var(--font); color: var(--ember); }
+  .ms-panel p { margin: 0; overflow-wrap: anywhere; }
+  #ms-advice { font: 400 17px/1.6 var(--font); color: var(--ink); min-height: 3.2em; }
+  #ms-haiku { white-space: pre-line; font: 400 16px/1.7 var(--font); color: var(--ink-soft); padding-left: 18px; }
+  #ms-haiku:empty { display: none; }
+  body:has(#master:not([hidden])) #fallen > *, body:has(#master:not([hidden])) #hint { visibility: hidden; }
+  @media (max-height: 460px) and (orientation: landscape) {
+    .ms-panel { gap: 11px; padding-block: 16px; }
+    #ms-advice { font-size: 16px; line-height: 1.5; }
+    #ms-haiku { font-size: 15px; line-height: 1.5; }
+  }
+
   #menu.stages::before { background: rgba(9, 6, 5, 0.7); }
   @media (max-width: 560px), (max-height: 520px) {
     .sc-text { left: 9px; top: 8px; gap: 4px; }
@@ -604,7 +750,7 @@
     .tagline { display: none; }
   }
   body.menu-open #hud-life, body.menu-open #hint, body.menu-open #banner, body.menu-open #moment,
-  body.menu-open .touch-only, body.menu-open #hud-foes, body.menu-open #boss-bar, body.menu-open #title-card { display: none !important; }
+  body.menu-open .touch-only, body.menu-open #hud-foes, body.menu-open #boss-bar, body.menu-open #title-card, body.menu-open #say, body.menu-open #ask-master { display: none !important; }
   body.cinematic .touch-only, body.cinematic #hud-life, body.cinematic #hint, body.cinematic #boss-bar { opacity: 0 !important; pointer-events: none; }
 
   /* Pause button for touch screens (it stays when a controller takes over). */
@@ -685,6 +831,16 @@
 <div id="whiteout"></div>
 <div id="moment"></div>
 <div id="fallen"><h2>You have fallen</h2><p></p></div>
+<div id="say" role="status"><b></b><span></span></div>
+<button id="ask-master" class="btn" type="button" hidden><i class="gb y pad-only">Y</i>Ask the master what he saw</button>
+<div id="master" role="dialog" aria-label="The master's words" hidden>
+  <div class="ms-panel">
+    <h2>The master</h2>
+    <p id="ms-advice" aria-live="polite"></p>
+    <p id="ms-haiku"></p>
+    <div class="mb-row"><button id="ms-close" class="btn strong" type="button">Rise again</button><button id="ms-voice" class="btn" type="button" hidden>Voice: on</button></div>
+  </div>
+</div>
 <div id="menu" hidden>
   <section class="menu-main" id="menu-main" aria-label="Main menu">
     <div class="brand">
@@ -694,6 +850,7 @@
     <p class="tagline">Bandits walk the pampas at sunset. Hold the field.</p>
     <nav class="menu-list">
       <button id="m-play" class="mi primary" type="button">Play</button>
+      <button id="m-battle" class="mi" type="button">Your own battle</button>
       <button id="m-controls" class="mi" type="button">Controls</button>
       <button id="m-sound" class="mi" type="button">Sound: on</button>
       <button id="m-quit" class="mi" type="button" hidden>Quit to title</button>
@@ -828,6 +985,34 @@
       <button class="stage-card" type="button" data-stage="bastion"><img src="assets/halls/bastion.jpg" alt="" decoding="async"><span class="sc-text"><span class="sc-title">The Ruined Bastion.</span><span class="sc-sub">The Storm Rider</span></span><span class="sc-done">Vanquished</span></button>
     </div>
     <button id="m-sback" class="mi back" type="button">Back</button>
+  </section>
+  <section class="menu-stages menu-battle" id="menu-battle" aria-label="Your own battle" hidden>
+    <header>
+      <h2>Your own battle</h2>
+      <div class="mb-tools"><button id="b-voice" class="tab" type="button" hidden>Voice: on</button><span id="b-slot" hidden></span></div>
+    </header>
+    <div class="mb-cols">
+      <div class="mb-side">
+        <div id="b-ask" hidden>
+          <label for="b-words">Say what you want to fight. Claude builds it.</label>
+          <textarea id="b-words" rows="3" maxlength="600" enterkeyhint="go" autocomplete="off" spellcheck="false"></textarea>
+          <div class="mb-row"><button id="b-go" class="btn strong" type="button" disabled>Build it</button><button id="b-mic" class="btn" type="button" hidden>Speak</button></div>
+          <p id="b-status" role="status"></p>
+        </div>
+        <p id="b-none" hidden>Open this page in Claude, signed in, to describe a battle in your own words. The ready-made ones work anywhere.</p>
+      </div>
+      <div class="mb-side">
+        <div id="b-ideas"><p class="mb-label">Or take one of these</p><div id="b-list"></div></div>
+        <div id="b-card" hidden>
+          <h3 id="b-title"></h3>
+          <p id="b-omen"></p>
+          <p id="b-who"></p>
+          <p id="b-names"></p>
+          <div class="mb-row"><button id="b-begin" class="btn strong" type="button">Begin</button><button id="b-drop" class="btn" type="button">Another</button></div>
+        </div>
+      </div>
+    </div>
+    <button id="b-back" class="mi back" type="button">Back</button>
   </section>
 </div>
 <button id="pause" class="touch-only" type="button" aria-label="Pause"></button>

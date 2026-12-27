@@ -29,6 +29,9 @@ export function firstPad() {
   return null;
 }
 
+// Letters meant for a text box are not moves.
+export const isTyping = (el) => !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
+
 // Phones and tablets: a coarse pointer, or touch with no mouse at all.
 export function isTouchDevice() {
   const coarse = matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
@@ -72,6 +75,7 @@ export class Input {
   bind() {
     const c = this.canvas;
     addEventListener('keydown', (e) => {
+      if (isTyping(e.target)) return;
       if (e.code === 'Space') {
         if (!e.repeat) this.pressJump();
         e.preventDefault();
@@ -303,6 +307,20 @@ export class Input {
     for (const i of [1, 2, 3, 4, 5, 6]) this.padPrev[i] = !!p.buttons[i]?.pressed;
     this.padJump = !!p.buttons[0]?.pressed;
     this.padPause = !!(p.buttons[9]?.pressed || p.buttons[8]?.pressed);
+  }
+
+  // For moments that wait for a press (rise again, skip, leave): which of A, X, Y or Menu
+  // went down on the controller since the last look. '' for none.
+  padTap() {
+    const p = firstPad();
+    const was = this.tapPrev || (this.tapPrev = {});
+    let hit = '';
+    for (const [i, name] of [[0, 'a'], [2, 'x'], [3, 'y'], [1, 'b'], [9, 'menu']]) {
+      const on = !!p?.buttons[i]?.pressed;
+      if (on && was[i] === false && !hit) hit = name;
+      was[i] = on;
+    }
+    return hit;
   }
 
   // Called once per rendered frame.

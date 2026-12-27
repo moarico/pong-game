@@ -37,6 +37,33 @@ export class Hud {
     this.bannerTimer = 0;
     this.momentTimer = 0;
     this.lifeShown = 0;
+    this.sayEl = document.getElementById('say');
+    this.sayWho = this.sayEl.querySelector('b');
+    this.sayText = this.sayEl.querySelector('span');
+    this.sayTimer = 0;
+    this.sayNext = [];
+  }
+
+  // A line spoken in the fight, along the bottom. One at a time: later ones wait.
+  say(who, text) {
+    if (!text) return;
+    this.sayNext.push([who, text]);
+    if (this.sayTimer <= 0) this.sayOne();
+  }
+
+  sayOne() {
+    const n = this.sayNext.shift();
+    if (!n) return;
+    [this.sayWho.textContent, this.sayText.textContent] = n;
+    this.sayWho.hidden = !n[0];
+    this.sayEl.classList.add('on');
+    this.sayTimer = 2.4 + n[1].length / 15;
+  }
+
+  hushed() {
+    this.sayNext.length = 0;
+    this.sayTimer = 0;
+    this.sayEl.classList.remove('on');
   }
 
   show(title, sub = '', secs = 3.2) {
@@ -64,7 +91,9 @@ export class Hud {
   }
 
   // The big cinematic caption (stage titles, the boss's name, victory).
-  card(title, sub = '', secs = 4) {
+  // own: the title of a made-to-order battle, set higher and smaller.
+  card(title, sub = '', secs = 4, own = false) {
+    this.cardEl.classList.toggle('own', own);
     this.cardH.textContent = title;
     this.cardP.textContent = sub;
     this.cardEl.classList.add('on');
@@ -91,7 +120,9 @@ export class Hud {
     if (!el) {
       el = document.createElement('div');
       el.className = 'foe';
-      el.innerHTML = '<div class="bar"><b></b><i></i></div>';
+      el.innerHTML = '<em></em><div class="bar"><b></b><i></i></div>';
+      el.who = el.querySelector('em');
+      el.named = '';
       this.foesEl.appendChild(el);
       el.fill = el.querySelector('i');
       el.wound = el.querySelector('b');
@@ -138,7 +169,11 @@ export class Hud {
     for (const e of enemies) {
       if (e.isBoss) continue;
       const el = this.foeBar(e);
-      const show = e.active && e.alive && (e.shown > 0 || e.hp < e.maxHp || (e.token && e.state === 'attack'));
+      if (el.named !== (e.name || '')) {
+        el.named = e.name || '';
+        el.who.textContent = el.named;
+      }
+      const show = e.active && e.alive && (el.named || e.shown > 0 || e.hp < e.maxHp || (e.token && e.state === 'attack'));
       if (show) {
         _v.copy(e.char.anim.headWorld);
         _v.y += 0.42 * e.char.scale;
@@ -159,6 +194,11 @@ export class Hud {
       }
     }
 
+    if (this.sayTimer > 0) {
+      this.sayTimer -= dt;
+      if (this.sayTimer <= 0.5) this.sayEl.classList.remove('on');
+      if (this.sayTimer <= 0) this.sayOne();
+    }
     if (this.bannerTimer > 0) {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0) this.banner.classList.remove('on');

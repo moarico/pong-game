@@ -158,6 +158,7 @@ export class PlayerCombat {
     this.char = game.char;
     this.maxHp = 100;
     this.hp = 100;
+    this.blade = 1; // how hard he cuts, in a made-to-order battle
     this.action = null;
     this.fall = null;
     this.state = 'free';
@@ -324,6 +325,7 @@ export class PlayerCombat {
     const entryBody = prev ? prev.bodySnapshot() : null;
     const act = new Action(name, this.char.anim.out, { entryBody, charged });
     this.action = act;
+    this.g.mind.move(name);
     this.g.fx.trailP.cut();
     if (name === 'air1' || name === 'air2') this.airAttacks++;
     if (name === 'kaiten') this.spinCd = def.cooldown || 1;
@@ -435,6 +437,7 @@ export class PlayerCombat {
     const fx = this.g.fx;
     let dmg = d.dmg;
     if (d.dmgCharged) dmg = d.dmg + (d.dmgCharged - d.dmg) * a.charged;
+    dmg *= this.blade;
     const from = e.isBoss ? point : e.body.pos;
     const away = new THREE.Vector3(from.x - this.body.pos.x, 0, from.z - this.body.pos.z).normalize();
     const heavy = d.react === 'knockdown' || d.react === 'stagger';
@@ -442,6 +445,7 @@ export class PlayerCombat {
       dmg, react: d.react, knock: d.knock || 1, dir: away, point, bladeDir: dir, heavy, part,
       breaks: heavy || d.radius > 0 || a.name === 'nukido' || a.name === 'kaiten', from: this, move: a.name,
     });
+    this.g.mind.landed(res);
     if (res === 'blocked') {
       fx.sparks.burst(point, dir.clone().negate().add(new THREE.Vector3(0, 0.5, 0)), 26, 6);
       fx.glints.flash(point, { color: 0xffd9a0, size: 0.6, life: 0.2, intensity: 8 });
@@ -475,6 +479,15 @@ export class PlayerCombat {
   // Blows from enemies. Returns 'dodged' | 'parried' | 'blocked' | 'hit' | 'dead'.
   receiveHit(info) {
     if (this.dead) return 'ignored';
+    const d = this.action?.def;
+    const doing = this.fall ? 'getting up' : !d ? (Math.hypot(this.body.vel.x, this.body.vel.z) > 3 ? 'running' : 'standing')
+      : this.action.name === 'dodge' ? 'dodging' : this.action.name === 'parry' ? 'parrying' : this.action.name === 'jodan' ? 'charging a heavy blow' : d.reaction ? 'reeling' : 'swinging';
+    const res = this.takeHit(info);
+    this.g.mind.reached(info.from, res, info, doing);
+    return res;
+  }
+
+  takeHit(info) {
     const a = this.action;
     const fx = this.g.fx;
     if (a && a.name === 'dodge' && a.t >= a.def.iframes[0] && a.t <= a.def.iframes[1]) {

@@ -24,6 +24,7 @@ export class Mover {
     this.renderYaw = yaw;
     this.jumpVel = Math.sqrt(2 * tuning.gravity * tuning.jumpHeight);
     this.radius = 0.38;
+    this.quick = 1; // a fleeter or slower foe than his kind
     // One-frame events for the animator; cleared after it reads them.
     this.jumped = false;
     this.landed = false;
@@ -53,8 +54,8 @@ export class Mover {
     const mx = intent.mx * free;
     const mz = intent.mz * free;
     const mag = Math.min(1, Math.hypot(mx, mz));
-    const tvx = mx * intent.speed;
-    const tvz = mz * intent.speed;
+    const tvx = mx * intent.speed * this.quick;
+    const tvz = mz * intent.speed * this.quick;
 
     // Ease toward the target velocity: quick but never instant, on the ground and in the air.
     const cur = Math.hypot(this.vel.x, this.vel.z);

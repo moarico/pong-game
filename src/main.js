@@ -8,7 +8,7 @@ import { Sea } from './sea.js';
 import { Motes, Puffs } from './particles.js';
 import { Character } from './character.js';
 import { Player } from './player.js';
-import { Input, isTouchDevice } from './input.js';
+import { Input, isTouchDevice, firstPad } from './input.js';
 import { CameraRig } from './camera.js';
 import { Post } from './post.js';
 import { CharacterShadow } from './shadow.js';
@@ -28,6 +28,11 @@ import { makeSurfaces, makeMistNoise } from './surface.js';
 import { SunMap } from './sunmap.js';
 import { Mirror } from './mirror.js';
 import { Mist } from './mist.js';
+import { Mind } from './mind.js';
+import { Oracle } from './oracle.js';
+import { BattleScreen, Master } from './battlescreen.js';
+import { MOODS, PLACES } from './battle.js';
+import { Rain } from './rain.js';
 
 const canvas = document.getElementById('game');
 const veil = document.getElementById('veil');
@@ -186,6 +191,18 @@ post.mist = mist;
 mist.use(LIGHT.air);
 const hud = new Hud();
 const sound = new Sound();
+const rain = new Rain(shared, [5, 5.4, 6]); // (the open hilltop is far brighter than the Bastion)
+rain.lines.visible = false;
+scene.add(rain.lines);
+// What the foes learn about him is kept on this device only.
+let store = null;
+try {
+  store = window.localStorage;
+} catch {
+  // No storage here: they start afresh each visit.
+}
+const mind = new Mind({ store });
+const oracle = new Oracle();
 
 // Game time: runs slower for slow-motion moments and all but stops for the
 // split second a blow lands (hit-stop).
@@ -238,17 +255,30 @@ const fx = {
 };
 
 const game = {
-  sunMap, mirror, mist,
+  sunMap, mirror, mist, mind,
+  foes: () => encounter().enemies,
   shared, wind, player, char: samurai, input, fx, world, rig, audio: sound, hud,
   combat: null,
   playerTargets: [],
-  onWave(n, list) {
+  onWave(n, list, script) {
+    sound.play('wave');
+    mind.fight.waves = n;
+    if (script) {
+      if (battle.waves.length > 1) hud.show(`Wave ${n} of ${battle.waves.length}`, '');
+      if (script.line) speak(script.by, script.line, 1.6);
+      return;
+    }
+    const news = mind.insight();
     const heavy = list.includes('brute');
     const names = ['', 'Bandits in the grass', 'More of them', 'A heavy among them', 'They keep coming', 'Hold the field'];
-    hud.show(`Wave ${n}`, heavy ? 'An armoured heavy comes: dodge the red glint' : names[Math.min(n, names.length - 1)] || 'Hold the field');
-    sound.play('wave');
+    hud.show(`Wave ${n}`, news || (heavy ? 'An armoured heavy comes: dodge the red glint' : names[Math.min(n, names.length - 1)] || 'Hold the field'), news ? 5 : 3.2);
+  },
+  onBattleWon() {
+    world.slowmo(1.6, 0.25);
+    won(battle.title, 'The field is yours', battle.last);
   },
   onWaveCleared(n) {
+    mind.end(true, combat.hp / combat.maxHp, 0.5);
     world.slowmo(1.4, 0.25);
     hud.show('The field is quiet', n === 1 ? 'For now' : `Wave ${n} cleared`, 3.4);
   },
@@ -256,9 +286,17 @@ const game = {
     game.kills = (game.kills || 0) + 1;
   },
   onPlayerDeath() {
+    const st = stages.current;
+    const left = st ? `with ${Math.round((100 * st.boss.hp) / st.boss.maxHp)}% of the great foe's life still to go` : battle ? `on wave ${director.wave} of ${battle.waves.length}` : `on wave ${director.wave} of an endless fight`;
+    mind.fight.result = `the player fell, ${left}`;
+    mind.end(false, 0);
     hud.setFallen(true, '');
+    hud.hushed();
+    oracle.hush();
     setTimeout(() => {
-      if (game.combat.dead) hud.setFallen(true, isTouchDevice() ? 'Tap to rise again' : 'Press any key to rise again');
+      if (!game.combat.dead) return;
+      hud.setFallen(true, firstPad() ? 'Press A to rise again' : isTouchDevice() ? 'Tap to rise again' : 'Press any key to rise again');
+      master.offer(state === 'play');
     }, 2200);
   },
 };
@@ -286,9 +324,12 @@ const trailSlots = Array.from({ length: 8 }, () => ({ x: 0, z: 0, s: 0, r: 1 }))
 
 // Rise again after falling.
 function revive() {
-  if (!combat.dead || combat.deadT < 2.2) return;
+  if (!combat.dead || combat.deadT < 2.2 || state !== 'play' || master.isOpen) return;
   combat.revive();
   hud.setFallen(false);
+  hud.hushed();
+  master.offer(false);
+  beginFight();
   if (stages.current) {
     stages.restartFight();
     hud.show('Rise', 'Face it again', 2.4);
@@ -323,6 +364,117 @@ function loadDone() {
     return {};
   }
 }
+// --- Battles made to order, and the air they are fought in -----------------------
+
+let battle = null; // the one being fought, or null
+let mood = MOODS.dusk;
+const lightning = { t: 4, flash: 0, thunder: -1 };
+function setMood(id) {
+  mood = MOODS[id] || MOODS.dusk;
+  rain.lines.visible = !!mood.rain && !stages.current;
+  lightning.t = 3;
+  lightning.flash = 0;
+  if (!stages.current) {
+    wind.scale = mood.wind;
+    mist.use(mood.air ? { ...LIGHT.air, ...mood.air } : LIGHT.air);
+    // Far hills sink into it too (and it shows even where the drifting mist is switched off).
+    shared.uFogDensity.value = LIGHT.fogDensity * mood.haze;
+  }
+}
+function updateMood(dt) {
+  // Inside a hall the walls have light of their own: the mood only tints it.
+  const k = stages.current ? 0.45 : 1;
+  if (mood.rain && !stages.current) {
+    rain.update(camera.position, wind);
+    lightning.t -= dt;
+    lightning.flash = Math.max(0, lightning.flash - dt * 3.2);
+    if (lightning.t <= 0) {
+      lightning.t = 5 + Math.random() * 9;
+      lightning.flash = 1;
+      lightning.thunder = 0.5 + Math.random() * 1.6;
+    }
+    if (lightning.thunder > 0) {
+      lightning.thunder -= dt;
+      if (lightning.thunder <= 0) sound.play('thunder');
+    }
+  }
+  const f = 1 + lightning.flash * lightning.flash * 1.5;
+  const g = mood.gain;
+  post.m.composite.uniforms.uMood.value.set((1 + (g[0] - 1) * k) * f, (1 + (g[1] - 1) * k) * f, (1 + (g[2] - 1) * k) * f, 1 + (mood.keep - 1) * k);
+}
+
+// Someone says something: along the bottom of the screen, and aloud if the voice is on.
+// delay: seconds to hold it back (a fight may be over, or left, by then).
+function speak(who, text, delay = 0) {
+  if (!text) return;
+  const b = battle;
+  setTimeout(() => {
+    if (b !== battle || state === 'title') return;
+    hud.say(who, text);
+    oracle.say({ who, text }, sound.muted);
+  }, delay * 1000);
+}
+
+// A fresh page in the fight log.
+function beginFight() {
+  const st = stages.current;
+  mind.begin({ on: true, life: combat.maxHp, place: (st || PLACES.hilltop).title, foe: st ? st.boss.name : battle ? battle.title : 'bandits, in endless waves' });
+}
+
+function won(title, sub, last) {
+  mind.fight.result = `the player won, with ${Math.round((100 * combat.hp) / combat.maxHp)}% of their life left`;
+  mind.end(true, combat.hp / combat.maxHp);
+  victoryT = 0;
+  victoryPrompt = false;
+  sound.play('victory');
+  hud.card(title, sub, 6.5, !!battle);
+  speak('', last, 2);
+}
+
+// The canvas as it looks right now, small, for the master's eyes. Taken straight after the
+// frame is drawn, the only moment it can be read.
+let wantPicture = null;
+const picture = () => new Promise((r) => {
+  wantPicture = r;
+  // If no frame is drawn for a while, go without.
+  setTimeout(() => {
+    if (wantPicture !== r) return;
+    wantPicture = null;
+    r(null);
+  }, 1500);
+});
+function takePicture() {
+  const done = wantPicture;
+  wantPicture = null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 768;
+    c.height = Math.round((768 * canvas.height) / canvas.width);
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    c.toBlob(done, 'image/jpeg', 0.82);
+  } catch {
+    done(null);
+  }
+}
+
+const master = new Master(oracle, { muted: () => sound.muted });
+function askMaster() {
+  if (state !== 'play') return;
+  master.open(async () => ({
+    report: mind.report(),
+    battle,
+    controls: firstPad() ? 'an Xbox controller: X cut, Y heavy (hold to charge), B dodge, LB parry, RB spin, A jump, RT run'
+      : isTouchDevice() ? 'on-screen buttons: CUT, HEAVY (hold to charge), DODGE, PARRY, SPIN, JUMP'
+        : 'keyboard and mouse: left click cut, right click heavy (hold to charge), Q dodge, F parry, E spin, Space jump',
+    picture: oracle.images ? await picture() : null,
+  }), combat.dead ? 'Rise again' : 'Done');
+}
+master.ask.addEventListener('click', askMaster);
+master.onClose = () => {
+  if (combat.dead) revive();
+  else if (victoryPrompt) returnToSelect();
+};
+
 let camBlend = 1; // 0..1 glide from the title shot into the play camera
 let wasLocked = false;
 const cine = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 48.8 };
@@ -381,6 +533,7 @@ function startPlay() {
   rig.pitch = 0.12;
   lockPointer();
   canvas.focus({ preventScroll: true });
+  beginFight();
   setTimeout(showHint, 900);
 }
 
@@ -389,6 +542,7 @@ function pause() {
   state = 'paused';
   input.enabled = false;
   menu.open('pause');
+  oracle.hush();
   if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
 }
 
@@ -422,6 +576,56 @@ const painted = () => new Promise((r) => {
 // While a hall is being built nothing is drawn: drawing it half ready would stall.
 let building = false;
 
+// A made-to-order battle: in a hall with its great foe, or waves on the hilltop.
+function startBattle(b) {
+  if (state !== 'title') return;
+  battle = b;
+  combat.maxHp = 100 * b.you.life;
+  combat.blade = b.you.blade;
+  if (b.boss) {
+    startStage(b.place);
+    return;
+  }
+  menu.close();
+  state = 'loading';
+  fade(async () => {
+    director.reset(true);
+    combat.revive();
+    combat.fall = null;
+    hud.setFallen(false);
+    building = true;
+    fadeEl.querySelector('span').textContent = b.title;
+    fadeEl.classList.add('busy');
+    await painted();
+    const more = director.setBattle(b);
+    setMood(b.mood);
+    try {
+      const later = [...more.flatMap((e) => [e.char.root, e.trail.mesh]), rain.lines].filter((o) => !o.visible);
+      for (const o of later) o.visible = true;
+      renderer.setRenderTarget(post.targets.scene);
+      const ready = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      for (const o of later) o.visible = false;
+      await Promise.race([ready, new Promise((r) => setTimeout(r, 5000))]);
+    } catch (err) {
+      console.warn('warm battle', err);
+    }
+    building = false;
+    last = performance.now();
+    drs.sceneChanged();
+    gpuClock.clear();
+    post.init = true;
+    state = 'title';
+    startPlay();
+    camBlend = 1;
+    director.timer = 5;
+    victoryT = -1;
+    victoryPrompt = false;
+    hud.card(b.title, '', 4.2, true);
+    speak('', b.omen, 0.8);
+  });
+}
+
 // Into a boss arena: the hall, the samurai at its door, the boss in its lair, and an intro.
 function startStage(id) {
   if (state !== 'title') return;
@@ -445,12 +649,14 @@ function startStage(id) {
     await painted();
     let st;
     try {
-      st = stages.enter(id);
+      st = stages.enter(id, battle?.boss);
+      setMood(battle?.mood);
       await warmStage(st);
     } catch (err) {
       console.error('hall', id, err);
       building = false;
       if (stages.current) stages.exit();
+      endBattle();
       state = 'title';
       menu.open('title');
       return;
@@ -489,15 +695,37 @@ function endIntro() {
   rig.yaw = Math.atan2(-(b.x - P.x), -(b.z - P.z));
   rig.pitch = 0.1;
   hud.card(st.boss.name, st.boss.epithet, 3.2);
+  beginFight();
+  foeSaid = 0;
+  if (battle) speak('', battle.omen, 0.6);
   lockPointer();
   canvas.focus({ preventScroll: true });
 }
 
+// What the great foe of a made-to-order battle says: as it opens, at half its life, and near the end.
+let foeSaid = 0;
+function foeLines(boss) {
+  const L = battle?.boss?.lines;
+  if (!L || foeSaid >= L.length || combat.dead || !boss.alive) return;
+  const due = foeSaid === 0 ? mind.fight.time > 7 : foeSaid === 1 ? boss.phase === 2 && boss.state !== 'phase' : boss.hp < boss.maxHp * 0.2;
+  if (due) speak(boss.name, L[foeSaid++]);
+}
+
+// Back to the ordinary world: his own strength, the dusk, the endless waves.
+function endBattle() {
+  battle = null;
+  combat.maxHp = 100;
+  combat.blade = 1;
+  director.setBattle(null);
+  setMood('dusk');
+  hud.hushed();
+  oracle.hush();
+  master.offer(false);
+}
+
 function onVictory(st) {
-  victoryT = 0;
-  victoryPrompt = false;
-  sound.play('victory');
-  hud.card('Vanquished', `${st.boss.name} has fallen`, 6.5);
+  won('Vanquished', `${st.boss.name} has fallen`, battle?.last);
+  if (battle) return; // only the true fight counts
   const done = loadDone();
   done[st.id] = 1;
   try {
@@ -509,9 +737,11 @@ function onVictory(st) {
 }
 
 function returnToSelect() {
+  const from = battle ? 'battle' : 'stages';
+  master.offer(false);
   fade(() => {
     quitToTitle();
-    menu.showScreen('stages');
+    menu.showScreen(from);
   });
 }
 
@@ -535,6 +765,9 @@ function quitToTitle() {
     document.body.classList.remove('cinematic');
   }
   victoryT = -1;
+  victoryPrompt = false;
+  endBattle();
+  mind.save();
   drs.sceneChanged();
   gpuClock.clear();
   director.reset(true);
@@ -548,7 +781,9 @@ function quitToTitle() {
   menu.open('title');
 }
 
+const battleScreen = new BattleScreen(oracle, { onBegin: startBattle, record: () => mind.habits(), muted: () => sound.muted });
 const menu = new Menu({
+  battle: battleScreen,
   onPlay: startPlay,
   onStage: startStage,
   onResume: resume,
@@ -562,9 +797,24 @@ const menu = new Menu({
 menu.setSound(!sound.muted);
 for (const id of Object.keys(loadDone())) menu.setDone(id, true);
 // Any key or tap skips an intro once it has begun, or leaves after a victory.
-function skipOrLeave(e) {
+let leaving = false;
+// The controller has no key events: watch for its buttons where any key would do.
+function padMoments() {
+  const hit = input.padTap();
+  if (!hit) return;
+  if (master.isOpen) {
+    if (hit !== 'y') master.close();
+  } else if (hit === 'y' && !master.ask.hidden) askMaster();
+  else if (state === 'play' && combat.dead) revive();
+  else if (state === 'intro' || victoryPrompt) skipOrLeave();
+}
+function skipOrLeave() {
   if (state === 'intro' && performance.now() - introStarted > 700) introSkip = true;
-  else if (state === 'play' && victoryPrompt && e.type !== 'keyup') returnToSelect();
+  else if (state === 'play' && victoryPrompt && !master.isOpen && !leaving) {
+    leaving = true;
+    returnToSelect();
+    setTimeout(() => { leaving = false; }, 900);
+  }
 }
 addEventListener('keydown', skipOrLeave);
 addEventListener('pointerdown', skipOrLeave);
@@ -694,8 +944,9 @@ function frame(now) {
 }
 
 function tick(realDt, live, draw = true) {
-  input.enabled = state === 'play';
+  input.enabled = state === 'play' && !master.isOpen;
   input.update();
+  padMoments();
   if (state === 'play' && input.pausePressed) {
     input.pausePressed = false;
     pause();
@@ -710,6 +961,10 @@ function tick(realDt, live, draw = true) {
   // Decide: the player's buttons, the foes' minds.
   combat.think(dt, enemies);
   for (const e of enemies) e.think(dt, combat);
+  if (state === 'play') {
+    mind.tick(dt);
+    if (arena) foeLines(arena.boss);
+  }
   if (state === 'play' && !arena) director.update(dt);
 
   // Physics at a fixed 120 Hz, interpolated for rendering.
@@ -820,7 +1075,8 @@ function tick(realDt, live, draw = true) {
       if (victoryT > 3 && hud.boss) hud.setBoss(null);
       if (victoryT > 6.5 && !victoryPrompt) {
         victoryPrompt = true;
-        hud.show('Victory', isTouchDevice() ? 'Tap to choose your next battle' : 'Press any key to choose your next battle', 9999);
+        hud.show('Victory', firstPad() ? 'Press A to choose your next battle' : isTouchDevice() ? 'Tap to choose your next battle' : 'Press any key to choose your next battle', 9999);
+        master.offer(true);
       }
     }
     if (camBlend < 1) {
@@ -914,7 +1170,9 @@ function tick(realDt, live, draw = true) {
   center.y += 0.35;
   post.focus = camera.position.distanceTo(center);
   post.dof = quality.dof * (1 - 0.55 * rig.combat) * (state === 'play' ? 1 : 0.4) * (arena ? 0 : 1);
+  updateMood(dt);
   if (draw) post.render(scene, camera, dt, stages.lightDir);
+  if (draw && wantPicture) takePicture();
   if (live && draw) gpuClock.mark();
 
   combat.endFrame();
@@ -1049,6 +1307,17 @@ window.samurai = {
   },
   drs,
   gpuClock,
+  mind,
+  oracle,
+  master,
+  setMood,
+  startBattle(b) {
+    state = 'title';
+    startBattle(b);
+  },
+  get battle() {
+    return battle;
+  },
 };
 
 start();

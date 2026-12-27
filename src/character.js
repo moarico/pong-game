@@ -53,6 +53,14 @@ export class Character {
     };
   }
 
+  // Bigger or smaller than his kind, for a battle that asks for it.
+  setSize(k) {
+    const s = this.fig.outfit.scale * k;
+    if (Math.abs(s - this.scale) < 1e-4) return;
+    this.fig.scale = this.scale = this.anim.scale = s;
+    this.root.scale.setScalar(s);
+  }
+
   addTo(scene) {
     scene.add(this.root);
     if (this.cape) scene.add(this.cape.mesh);
