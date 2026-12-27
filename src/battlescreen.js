@@ -137,9 +137,11 @@ export class BattleScreen {
   sync() {
     const can = this.o.canAsk;
     $('b-ask').hidden = !can;
-    // Say why there is no box, once we know there will not be one.
-    $('b-none').hidden = can || !this.o.asked;
-    if (this.said) $('b-none').textContent = this.said;
+    // Say why there is no box.
+    const none = $('b-none');
+    this.absent ||= none.textContent;
+    none.hidden = can;
+    none.textContent = this.said || (this.o.asked ? this.absent : 'Looking for Claude…');
     this.go.textContent = this.o.busy ? 'Stop' : 'Build it';
     this.go.disabled = !this.o.busy && this.words.value.trim().length < 2;
     this.mic.hidden = !can || !this.o.dictation;

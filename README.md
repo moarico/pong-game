@@ -23,6 +23,9 @@ Bosses signal their attacks with glowing shapes on the floor that fill as the bl
 
 - **Combat:** a four-cut combo, a heavy thrust or a charged leaping cleave, a spinning cut, a dashing cut on the run, two aerial cuts and a plunge from the air. There's also a dodge, and a parry that opens the enemy up for a lethal riposte. Attacks turn toward the nearest enemy and step in to cutting range, and combos flow into each other. Hits land with hit-stop, screen shake, sparks or blood, and a trail of light along the blade. Big moments slow time.
 - **Enemies:** road bandits in straw rain capes with their faces covered, masterless ronin in iron hats and snarling half-masks, and a brute in full laced armour with a horned helmet and a demon's mask. They close in through the grass, circle you and take turns to attack. A glint runs along the blade just before a strike, and it's red when the strike can't be parried. They also guard against your cuts, reel back, get knocked down, and fall dead in the grass.
+- **Foes that learn:** a small neural network, trained on your own device as you play, learns how you answer a strike: stand, dodge, parry or back off. Foes use it to choose their next blow, to hold a swing back when they expect you to react on instinct, to guard against a flurry, and to close in from different sides. The great foes also remember which attacks have worked on you. A held swing always comes *before* the glint, so the glint never lies, and everyone eases off after you fall. What it learns stays in your browser.
+- **Your own battle:** pick a ready-made battle, or (when the page is opened in Claude) describe one in your own words and Claude builds it: the place, the light and weather, the waves, named foes with tempers, and what they say.
+- **The master:** after a fall or a victory, ask the old master what he saw. Claude reads a record of the fight and a picture of the field, then tells you the one thing to change, and leaves you a haiku.
 - **Characters:** skinned, sculpted figures: robes with a crossed collar, obi, wide pleated hakama, armguards, laced armour, and a kasa, jingasa or crested kabuto. The samurai is a young ronin with a strong jaw and shaggy black hair under a wide woven bamboo kasa tied beneath his chin. He wears a heavy wrapped scarf, leather straps crossed over a dark damask robe, and a long, tattered cloak that streams in the wind.
 - **Light and surfaces:** everything is made in code, with no image files.
   - Stone, wood, metal, cloth and rock take their relief, roughness and crevice shade from surface maps generated from layered noise when the game loads.
@@ -35,7 +38,7 @@ Bosses signal their attacks with glowing shapes on the floor that fill as the bl
 - **Sun and sky:** a low sun under a deck of broken cloud, dark and smoky where it's thick, burning gold at the edges, with blue showing through overhead. There's bloom, light shafts, lens flare, eye adaptation and a thin sea mist.
 - **Grass:** about 200,000 grass blades and feathery susuki plumes wave in rolling gusts. The grass parts around every fighter, lies flat where the fallen lie, and ripples outward from heavy blows. Depth of field keeps the fight in focus.
 - **Sound:** blade swishes, steel on steel, the glint before an attack, impacts and wind, all synthesised in the browser. Press `M` to mute.
-- **Title screen:** the game opens on a live shot of the samurai from behind on the crest of the hill, looking out over the bay into the setting sun, his cloak and the plumes blowing in a stiff breeze. The menu has Play, a controls screen (a controller diagram, plus keyboard and touch tabs) and a sound switch. Pause at any time to get the same menu back.
+- **Title screen:** the game opens on a live shot of the samurai from behind on the crest of the hill, looking out over the bay into the setting sun, his cloak and the plumes blowing in a stiff breeze. The menu has Play, Your own battle, a controls screen (a controller diagram, plus keyboard and touch tabs) and a sound switch. Pause at any time to get the same menu back.
 - **Controllers:** connect an Xbox (or any standard) controller, including to a phone, and press a button: the on-screen touch controls step aside, leaving only the pause button. Unplug it and they come back.
 
 ## Run it
@@ -76,6 +79,10 @@ Any static host works (GitHub Pages, Netlify, `npx serve`). Opening `index.html`
 - **Parry** just as the enemy's blade comes down: time slows, the enemy is thrown open, and your next cut is a riposte. Parry a little early and you still block.
 - **Dodge:** a low sidestep in the direction you're moving, or backward. You can't be hit at the start of it. Dodge the heavy's red-glint cleave, because it can't be parried.
 
+### With Claude
+
+Building battles from words and the master's reading need Claude, so they appear only when the page is open as an artifact in Claude. They run on the player's own account, ask permission first, and are only ever sent when the player presses the button. Lines are read aloud where Claude's voice is offered. Everywhere else, including a plain web server, the game plays without them, and the ready-made battles still work.
+
 ## Options
 
 Add these to the URL hash, for example `index.html#fps,medium`:
@@ -111,7 +118,12 @@ src/character.js   a figure plus its animator and optional cloth cape
 src/cloth.js       cloth simulation for the cape
 src/moves.js       every attack, parry, dodge, reaction and fall, as data
 src/combat.js      the player's fighting: input, combos, targeting, blade sweeps, taking hits
-src/enemies.js     enemy minds and bodies, waves, whose turn it is to attack
+src/enemies.js     enemies: closing in, circling, waves, whose turn it is to attack
+src/mind.js        what the foes learn about the player (a small neural network), and the fight record
+src/battle.js      made-to-order battles: the format, the moods, the ready-made ones, what Claude is asked
+src/oracle.js      the link to Claude: battles, the master, the voice, dictation
+src/battlescreen.js the "Your own battle" screen and the master's panel
+src/rain.js        rain, for the Bastion and for storms on the hilltop
 src/fx.js          sword trails, sparks, blood, glints
 src/hud.js         health, enemy health bars, banners
 src/menu.js        title and pause menu, controller navigation
