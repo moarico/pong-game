@@ -29,7 +29,7 @@ export const Streets = {
   // open-air things
   street(p, l) {
     const rng = this.rng, y = p.y, zs = new Map(), z40 = (x, z) => { const k = `${Math.floor(x / 45)},${Math.floor(z / 45)}`; if (!zs.has(k)) zs.set(k, this.zone((Math.floor(x / 45) + 0.5) * 45, y + 2, (Math.floor(z / 45) + 0.5) * 45, 34, false)); return zs.get(k); };
-    const free = (x, z, m) => !this.jobs.some((b) => { const [w, d] = this.size(b); return x > b[1] - m && x < b[1] + w * T + m && z > b[2] - m && z < b[2] + d * T + m; });
+    const free = (x, z, m) => !this.sites.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + m) && !this.jobs.some((b) => { const [w, d] = this.size(b); return x > b[1] - m && x < b[1] + w * T + m && z > b[2] - m && z < b[2] + d * T + m; });
     const put = (n, x, z, rot = 0, o = {}) => (o.force || free(x, z, 0.7)) && this.prop(z40(x, z), n, x, this.land.heightAt(x, z), z, rot, { a: rng.pick(TINTS), b: rng.pick(TINTS), ...o });
     const Q = Math.PI / 2;
     for (const r of l.roads || []) {

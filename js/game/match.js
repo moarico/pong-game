@@ -1,4 +1,5 @@
 // One match from the bus to the last one standing: rules, shooting, building, storm and drawing.
+import { claim } from '../world/ruins.js';
 import * as THREE from 'three';
 import { CAMERA, OUTFITS, NAMES, SKINS, MAP, TILE as T, LVL as L, BUILD } from '../config.js';
 import { matPool, G } from '../core/materials.js';
@@ -50,6 +51,7 @@ export class Match {
     const isl = (this.isl = makeIsland());
     yield 0.1;
     const tw = (this.towns = new Towns(g, isl, this.rng));
+    claim(tw);
     const land = (this.land = new Land(g, isl, tw.marks));
     land.grassOn = g.quality > 0;
     yield 0.3;

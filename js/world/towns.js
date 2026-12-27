@@ -26,7 +26,7 @@ export class Towns {
     this.avoid = [];
     this.trees = [];
     this.jobs = [];
-    this.lamps = []; this.glows = []; this.fires = []; this.lit = [];
+    this.sites = []; this.lamps = []; this.glows = []; this.fires = []; this.lit = [];
     this.signs = new Signs(gfx);
     const lay = this.layouts = [];
     for (const p of isl.pads) {

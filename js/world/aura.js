@@ -9,6 +9,7 @@ import { makeRng } from '../core/util.js';
 import { Solid, lin } from './shape.js';
 import { temple } from './skyhold.js';
 import { arena } from './arena.js';
+import { ruins } from './ruins.js';
 
 export const SKY = { x: 6, y: 100, z: 14, r: 24 };
 const GLOW = { glow: 1 }, CYAN = [0.15, 1.15, 1.9], GOLD = [2.0, 1.15, 0.22], PINK = [1.7, 0.2, 1.1];
@@ -33,7 +34,8 @@ export class Aura {
   constructor(gfx, land, world, towns) {
     this.gfx = gfx; this.land = land; this.world = world; this.towns = towns; this.roots = []; this.pools = []; this.t = 0; this.rng = makeRng(77); this.U = { uNoise: { value: A.tex.noise } };
     this.mat = material('prop', { MERGED: 1, VIVID: 1, PRIM: '.2' }, this.U, { side: THREE.DoubleSide }); this.mov = material('prop', { VIVID: 1, PRIM: '.2' }, this.U, { side: THREE.DoubleSide });
-    this.skyhold(); this.stone(arena(10, 38, -207, (...b) => this.block(...b), makeRng(31)), 10, 38, -207); this.screens(); this.air();
+    this.skyhold(); this.stone(arena(10, 38, -207, (...b) => this.block(...b), makeRng(31)), 10, 38, -207);
+    this.ruins = ruins(land, world, towns, (...b) => this.block(...b), (T, x, y, z) => this.stone(T, x, y, z)); this.screens(); this.air();
   }
 
   put(g, mat, scene = this.gfx.over) { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); this.roots.push(m); return m; }
