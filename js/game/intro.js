@@ -42,7 +42,8 @@ export class Intro {
     }
     if (!this.horn && t > 3.1) { this.horn = true; M.app.audio.play('horn', null, 0.7); }
     if (!this.title && t > 3.75) { this.title = true; this.root.classList.add('t'); }
-    if (this.on && t > END - 1.1) { this.on = false; this.root.className = 't'; this.hud.classList.remove('cine'); }
+    if (this.on && t > END - 1.1) { this.on = false; this.root.className = 't'; }
+    if (!this.on && t > END - 0.35) this.hud.classList.remove('cine'); // the bars leave before the map and health come in
     if (t > END + 1) this.stop();
   }
 

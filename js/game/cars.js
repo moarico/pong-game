@@ -13,6 +13,7 @@ const SEAT = {
   jetski: { at: [0, 0.62, 0.16], foot: [-0.36, 0.12], rec: -0.34, wheel: 0.60, bars: 0.32, wide: 0.30 }, speedboat: { at: [0.37, 0.36, 0.70], foot: [-0.24, 0.56], rec: 0.12, wheel: 0.40 },
 };
 
+const MASS = { muscle: 1.4, police: 1.5, taxi: 1.5, pickup: 2.1, wagon: 1.5, van: 2.3 };
 const KINDS = ['wagon', 'pickup', 'muscle', 'taxi', 'van', 'wagon', 'police', 'pickup', 'muscle', 'van'];
 const PAINTS = [[0.30, 0.018, 0.015], [0.018, 0.05, 0.16], [0.55, 0.54, 0.50], [0.022, 0.024, 0.028], [0.03, 0.10, 0.07], [0.24, 0.25, 0.26], [0.42, 0.20, 0.03], [0.10, 0.16, 0.20], [0.36, 0.30, 0.20]];
 
@@ -79,9 +80,10 @@ export class Cars {
       if (c.sp > top) c.sp -= (c.sp - top) * Math.min(1, dt * 1.6);
       c.sp *= Math.exp(-dt * (th ? 0.02 : a ? 0.4 : 1.6) * (c.ground ? 1 : 0.2));
       if (I?.brake && c.ground) { c.sp -= Math.sign(c.sp) * Math.min(Math.abs(c.sp), 16 * dt); c.drift = 1; } else c.drift = Math.max(0, (c.drift || 0) - dt * 2);
+      if (c.shove > 0) { c.shove -= dt; c.yaw = wrapAngle(c.yaw + (c.twist || 0) * dt); c.twist *= 1 - dt * 1.4; }
       c.steer += (st - c.steer) * Math.min(1, dt * 6);
       c.yaw = wrapAngle(c.yaw - c.steer * dt * clamp(c.sp / 7, -1, 1) * CAR.turn * (c.ground ? 1 : 0.35) * (1 - Math.abs(c.sp) / 60) * (1 + c.drift * 0.5));
-      const f = [-Math.sin(c.yaw), -Math.cos(c.yaw)], g = c.drift ? 2.2 : 7, tx = f[0] * c.sp, tz = f[1] * c.sp, k = 1 - Math.exp(-dt * g);
+      const f = [-Math.sin(c.yaw), -Math.cos(c.yaw)], g = c.shove > 0 ? 1.1 : c.drift ? 2.2 : 7, tx = f[0] * c.sp, tz = f[1] * c.sp, k = 1 - Math.exp(-dt * g);
       if (c.ground) { c.vel.x += (tx - c.vel.x) * k; c.vel.z += (tz - c.vel.z) * k; c.vel.y = Math.min(c.climb, 16); if (I?.hop && c.hopT <= 0) { c.vel.y = Math.max(0, c.climb * 0.6) + 6.4; c.ground = false; c.hopT = 0.9; M.app.audio.play('jump', c.pos, 0.8, 0.6); } }
       c.hopT = Math.max(0, (c.hopT || 0) - dt); c.vel.y -= CAR.gravity * dt;
       const before = Math.hypot(c.vel.x, c.vel.z), o = { x: c.pos.x, z: c.pos.z };
@@ -93,6 +95,7 @@ export class Cars {
       if (hits.onGround) { const v = (c.pos.y - y0) / Math.max(dt, 1e-3); c.climb = was ? c.climb + (clamp(v, -14, 18) - c.climb) * Math.min(1, dt * 14) : 0; c.vel.y = c.climb; c.airT = 0; } else { c.airT += dt; c.climb = 0; if (was && before > 9) c.leap = { x: c.pos.x, z: c.pos.z }; }
       c.ground = hits.onGround;
       const real = Math.hypot(c.pos.x - o.x, c.pos.z - o.z) / Math.max(dt, 1e-4);
+      if (hits.hitWall && before > 2.5 && this.shunt(c, f, before, a)) { this.place(c); this.matrix(c); if (a && a.car === c) this.ride(a); continue; }
       if (hits.hitWall && before > 7 && real < before * 0.6) { M.app.audio.play('crash', c.pos, Math.min(1, before / 20)); this.hurt(c, before * 2.4, null); c.sp *= 0.25; if (a === M.me) M.shake(0.5); } else if (hits.hitWall) c.sp *= 1 - dt * 3;
       if (before > 7) for (const q of M.actors) { if (!q.alive || q === a || q.mode !== 'ground') continue; const dx = q.pos.x - c.pos.x, dz = q.pos.z - c.pos.z, u = dx * f[0] + dz * f[1], s = dx * f[1] - dz * f[0]; if (Math.abs(u) < 2.7 && Math.abs(s) < 1.35 && Math.abs(q.pos.y - c.pos.y) < 1.8 && M.time - (q.ran || -9) > 1) { q.ran = M.time; M.hurt(q, Math.round(before * 2.6), { by: a, how: 'truck' }); q.vel.x = c.vel.x * 0.9; q.vel.z = c.vel.z * 0.9; q.vel.y = 6; q.ground = false; M.app.audio.play('crash', c.pos, 0.5); } }
       c.roll += (c.sp * dt) / c.d.WR;
@@ -106,6 +109,23 @@ export class Cars {
       this.matrix(c);
       if (a && a.car === c) this.ride(a);
     }
+  }
+
+  // running into another car knocks it aside instead of stopping dead; heavy ones give less
+  shunt(c, f, v, a) {
+    const M = this.M;
+    for (const q of this.list) {
+      if (q === c || q.dead || q.boat || Math.abs(q.pos.y - c.pos.y) > 1.8) continue;
+      const dx = q.pos.x - c.pos.x, dz = q.pos.z - c.pos.z, d = Math.hypot(dx, dz) || 1, u = c.vel.x * dx + c.vel.z * dz;
+      if (d > 6.4 || u <= 0) continue;
+      const O = q.col, I = c.col; if (I.maxx + 0.35 < O.minx || I.minx - 0.35 > O.maxx || I.maxz + 0.35 < O.minz || I.minz - 0.35 > O.maxz) continue;
+      const k = MASS[c.kind] / (MASS[c.kind] + MASS[q.kind]), nx = c.vel.x / v * 0.7 + dx / d * 0.3, nz = c.vel.z / v * 0.7 + dz / d * 0.3, hit = Math.max(0, v - (q.vel.x * nx + q.vel.z * nz)), push = hit * k * 1.9;
+      q.vel.x += nx * push; q.vel.z += nz * push; q.shove = Math.min(1.6, 0.4 + hit * 0.05); q.still = 0; q.twist = clamp((dx * f[1] - dz * f[0]) * hit * 0.05, -2.6, 2.6);
+      c.sp *= 1 - 0.42 * (1 - k); c.vel.x = f[0] * c.sp; c.vel.z = f[1] * c.sp;
+      if (hit > 5 && M.time - (c.bang ?? -9) > 0.35) { c.bang = M.time; M.app.audio.play('crash', q.pos, Math.min(1, hit / 22)); this.hurt(q, hit * 5, a); this.hurt(c, hit * 1.6, null); M.fx.burst({ x: (c.pos.x + q.pos.x) / 2, y: c.pos.y + 0.7, z: (c.pos.z + q.pos.z) / 2 }, 14, { v: 6, life: 0.4, size: 0.03, sh: 0, c: [6, 3.4, 1.2] }); if (a === M.me) { M.shake(Math.min(0.6, hit / 40)); M.app.input.rumble(0.8, 0.5, 140); } }
+      return true;
+    }
+    return false;
   }
 
   // the boost meter: drains while held, fills again after a moment off it. Returns true while it pushes.

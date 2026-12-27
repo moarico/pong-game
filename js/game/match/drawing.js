@@ -1,4 +1,5 @@
 // Draws everyone, the bus and the storm wall, and sets the mood of the light.
+import { SKY } from '../../world/aura.js';
 import * as THREE from 'three';
 import { GLIDERS, PICKS, HEALS, TILE as T, LVL as L } from '../../config.js';
 import { custom, G } from '../../core/materials.js';
@@ -27,7 +28,7 @@ export const Drawing = {
     g.resize(); g.updateFrustum();
     cam.getWorldDirection(f);
     f.y = 0; f.normalize();
-    const up = Math.max(0, cam.position.y - this.land.heightAt(cam.position.x, cam.position.z));
+    const up = Math.max(0, cam.position.y - (this.land.onIsle(cam.position) ? SKY.y : this.land.heightAt(cam.position.x, cam.position.z)));
     g.nearRange = 46;
     g.aimShadow(V().copy(cam.position).addScaledVector(f, 32).setY(Math.min(cam.position.y - 1, cam.position.y - Math.min(up, 60))));
     this.land.update(cam); this.towns.update(cam); for (const q of this.towns.glows) fx.quad(q.x, q.y, q.z, 0.30, 0, 2.0, 1.35, 0.7, 0.5, 0); for (const q of this.towns.lit) { const s = (q.x * 0.37 + q.z * 0.71) % 1; fx.quad(q.x, q.y - 0.02, q.z, q.w, 8, 1, 1, 1, 0.3 + s * 0.2, q.h * 0.62); fx.quad(q.x + 0.04, q.y - 0.02, q.z + 0.03, q.w * 0.6, 8, 1, 1, 1, 0.8 + s * 0.1, q.h * 0.42); fx.quad(q.x, q.y + q.h * 0.4, q.z, q.w * 1.5, 0, 1.5, 0.55, 0.1, 0.35, 0); if (Math.random() < dt * 3) fx.add({ x: q.x + (Math.random() - 0.5) * q.w, y: q.y + q.h * 0.6, z: q.z + (Math.random() - 0.5) * 0.1, vx: (Math.random() - 0.5) * 0.3, vy: 0.9 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.3, g: -0.5, drag: 0.6, life: 0.7 + Math.random() * 0.6, size: 0.012, sh: 0, c: [5, 1.8, 0.3], a: 1 }); }

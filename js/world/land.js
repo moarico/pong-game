@@ -118,7 +118,7 @@ export class Land {
     const g = new THREE.PlaneGeometry(5200, 5200, 1, 1).rotateX(-Math.PI / 2);
     const m = custom('varying vec3 vW; void main() { vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', `
       varying vec3 vW; uniform sampler2D uHt; uniform sampler2D uNoise, uRF; uniform mat4 uRM; uniform float uSize, uRK;
-      void main() { vec2 g = vW.xz / uSize + .5; float in_ = step(abs(g.x - .5), .499) * step(abs(g.y - .5), .499); float dep = mix(14., -texture2D(uHt, g).r, in_); float d = length(vW - cameraPosition), k = 1. / (1. + d * .006);
+      void main() { vec2 g = vW.xz / uSize + .5; float in_ = step(abs(g.x - .5), .499) * step(abs(g.y - .5), .499); vec2 ed = abs(g - .5); float dep = mix(14., -texture2D(uHt, g).r, in_ * smoothstep(.499, .42, max(ed.x, ed.y))); float d = length(vW - cameraPosition), k = 1. / (1. + d * .006);
         vec2 u = vW.xz; float t = uTime; vec2 n = (texture2D(uNoise, u * .021 + t * vec2(.011, .006)).rg + texture2D(uNoise, u * .053 - t * vec2(.014, .018)).ba + texture2D(uNoise, u * .13 + t * vec2(.03, -.02)).rg * .7 - 1.3) * .42 * k; vec3 N = normalize(vec3(n.x, 1., n.y));
         float fr0 = texture2D(uNoise, u * .19 + n * .5 + t * .02).r * texture2D(uNoise, u * .27 - t * .03).g; vec3 c = mix(vec3(.12, .46, .42), vec3(.015, .22, .29), smoothstep(.1, 3.2, dep)); c = mix(c, vec3(.006, .06, .13), smoothstep(3., 12., dep)); 
 #if FX == 0
@@ -139,6 +139,8 @@ export class Land {
     this.sea = this.add(new THREE.Mesh(g, m), this.gfx.over);
     this.sea.frustumCulled = false;
     this.sea.renderOrder = -5;
+    // the sea floor goes on past the edge of the map: without it, mist and sun rays take the open water there for sky
+    this.add(new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2).translate(0, -15, 0), custom('void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', 'void main() { gl_FragColor = vec4(.01, .05, .09, 1.); }'))).frustumCulled = false;
     // asks the graphics card whether any water really shows, so hidden water costs no reflection
     let q = null, busy = false; this.seaSeen = true;
     this.sea.onBeforeRender = (r) => {
@@ -175,12 +177,15 @@ export class Land {
     };
     // each blade keeps at least a pixel of width far away, so the field stays soft instead of glittering
     const mat = (R) => custom(`attribute vec4 g, b; uniform sampler2D uHt, uGround, uSplat, uNoise; uniform float uSize; uniform vec3 uEye; varying vec3 vW, vC2; varying float vT;
-      void main() { const float R = ${R}.; vec2 q = mod(g.xy - uEye.xz + R, 2. * R) - R + uEye.xz; vec2 u = q / uSize + .5; float den = texture2D(uSplat, u).a; float d = length(q - uEye.xz); float n1 = texture2D(uNoise, q * .017).r, n2 = texture2D(uNoise, q * .06).g; float s = step(g.w * .72 + .04, den) * (1. - smoothstep(R * .55, R, d)) * (.62 + g.w * .5) * mix(.72, 1.75, smoothstep(.36, .62, n1 * .6 + n2 * .4)); vec2 hu = (u * 512. + .5) / 513.;
-        float y = texture2D(uHt, hu).r; float c = cos(g.z), n = sin(g.z); vec3 p = position; p.xz *= .7 + s * .5; p.xz += b.xy * (1. + d * .13); p.xz = mat2(c, n, -n, c) * p.xz; p.y *= s; vT = b.z; float gust = texture2D(uNoise, q * .012 + uTime * vec2(.035, .02)).b - .4; float w = gust * 1.4 + sin(uTime * 2.6 + q.x * .8 + b.w * 6.) * .10; p.xz += vec2(.16, .10) * w * vT * vT * s;
-        vec3 gr = texture2D(uGround, u).rgb; float dry = smoothstep(.72, 1.1, b.w + (n2 - .45) * .8); vC2 = mix(gr * vec3(.94, 1.04, .78), gr * vec3(1.75, 1.36, .95), dry) * (.85 + .55 * g.w); vW = vec3(q.x, y - .02, q.y) + p; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); if (s < .02) gl_Position = vec4(2., 2., 2., 1.); }`, `
+      void main() { const float R = ${R}.; vec2 q = mod(g.xy - uEye.xz + R, 2. * R) - R + uEye.xz; vec2 u = q / uSize + .5; float den = texture2D(uSplat, u).a; float isle = step(98., uEye.y); if (isle > 0.) den = .9 * (1. - smoothstep(19., 21., length(q - vec2(6., 14.)))) * step(3.6, length(q - vec2(6., 14.))); /* up on Skyhold (SKY in aura.js) */ float d = length(q - uEye.xz); float n1 = texture2D(uNoise, q * .017).r, n2 = texture2D(uNoise, q * .06).g; float s = step(g.w * .72 + .04, den) * (1. - smoothstep(R * .55, R, d)) * (.62 + g.w * .5) * mix(.72, 1.75, smoothstep(.36, .62, n1 * .6 + n2 * .4)); vec2 hu = (u * 512. + .5) / 513.;
+        float y = mix(texture2D(uHt, hu).r, 100., isle); float c = cos(g.z), n = sin(g.z); vec3 p = position; p.xz *= .7 + s * .5; p.xz += b.xy * (1. + d * .13); p.xz = mat2(c, n, -n, c) * p.xz; p.y *= s; vT = b.z; float gust = texture2D(uNoise, q * .012 + uTime * vec2(.035, .02)).b - .4; float w = gust * 1.4 + sin(uTime * 2.6 + q.x * .8 + b.w * 6.) * .10; p.xz += vec2(.16, .10) * w * vT * vT * s;
+        vec3 gr = mix(texture2D(uGround, u).rgb, vec3(.13, .21, .04), isle); float dry = smoothstep(.72, 1.1, b.w + (n2 - .45) * .8); p.y *= smoothstep(.5, 2.2, length(vec3(q.x, y + .3, q.y) - uEye)); vC2 = mix(gr * vec3(.94, 1.04, .78), gr * vec3(1.75, 1.36, .95), dry) * (.85 + .55 * g.w); vW = vec3(q.x, y - .02, q.y) + p; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); if (s < .02) gl_Position = vec4(2., 2., 2., 1.); }`, `
       varying vec3 vW, vC2; varying float vT; void main() { float sh = sunShadowFast(vW, vec3(0., 1., 0.)); vec3 V = normalize(vW - cameraPosition); float back = pow(max(dot(V, uSun), 0.), 3.); vec3 a = vC2 * mix(.34, 1.05, vT); vec3 c = a * (uSunC * sh * (.42 + .22 * vT + back * 1.15 * vT) + mix(uGndC, uSkyC, .75) * mix(.35, 1., vT)); gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`, { ...this.U, uEye: { value: this.gfx.cam.position } }, { side: THREE.DoubleSide });
     this.grass = [layer(15000, 13, 9, 1, 0.92), layer(38000, 38, 5, 1.9, 1.05)];
   }
+
+  // standing on Skyhold, the floating island (SKY in aura.js)
+  onIsle(p) { return p.y > 98 && p.y < 125 && Math.hypot(p.x - 6, p.z - 14) < 34; }
 
   update(cam) {
     const p = cam.position;
@@ -188,7 +193,7 @@ export class Land {
       const d = Math.max(0, Math.hypot(p.x - c.cx, p.z - c.cz) - 55) + Math.max(0, p.y - 60) * 0.5, l = d < 110 ? 0 : d < 300 ? 1 : 2;
       if (c.l !== l) { c.l = l; c.mesh.geometry = c.lod[l]; }
     }
-    const on = this.grassOn !== false && p.y - this.heightAt(p.x, p.z) < 60;
+    const on = this.grassOn !== false && (p.y - this.heightAt(p.x, p.z) < 60 || this.onIsle(p));
     for (const g of this.grass) g.visible = on;
     if (on) this.cullGrass(cam);
     this.gfx.wet = this.seaSeen && this.seesWater(cam);
@@ -205,6 +210,7 @@ export class Land {
   // sends only the tufts that stand on grass, in range and in front of the camera
   cullGrass(cam) {
     const px = cam.position.x, pz = cam.position.z, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]), wide = l < 0.8, fx = -e[8] / (l || 1), fz = -e[10] / (l || 1), k = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect * 1.25 + 0.05, spl = this.paint.spl, S = Math.round(Math.sqrt(spl.length / 4)), q = S / (this.isl.H * 2), HH = this.isl.H;
+    const isle = this.onIsle(cam.position);
     for (const L of this.grass) {
     const B = L.blades, Q = L.geometry.attributes.g, out = Q.array, R = L.R, D = R * 2; let n = 0;
     for (let i = 0; i < B.length; i += 4) {
@@ -215,7 +221,7 @@ export class Land {
       if (x * x + z * z > R * R) continue;
       if (!wide) { const f = x * fx + z * fz, s = Math.abs(x * fz - z * fx); if (s > (f + 2.5) * k + 1) continue; }
       const u = ((x + px + HH) * q) | 0, v = ((z + pz + HH) * q) | 0;
-      if (u < 0 || v < 0 || u >= S || v >= S || spl[(v * S + u) * 4 + 3] < 8) continue;
+      if (u < 0 || v < 0 || u >= S || v >= S || (!isle && spl[(v * S + u) * 4 + 3] < 8)) continue;
       out[n] = B[i]; out[n + 1] = B[i + 1]; out[n + 2] = B[i + 2]; out[n + 3] = B[i + 3];
       n += 4;
     }

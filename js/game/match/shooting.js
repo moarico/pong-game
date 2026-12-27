@@ -56,7 +56,7 @@ export const Shooting = {
     a.bloom = Math.min(d.bloomMax, a.bloom + d.bloom);
     a.body.recoil = Math.min(1.4, a.body.recoil + (d.pellets || d.scope || d.splash ? 1.2 : 0.42));
     this.app.audio.play(`g_${d.snd}`, me ? null : a.pos, me ? 0.72 : 1);
-    this.fx.flash(mz, dir, d.pellets || d.splash ? 1.5 : d.scope ? 1.3 : 1, g.tier);
+    this.fx.flash(mz, dir, d.pellets || d.splash ? 1.5 : d.scope ? 1.3 : 1, g.tier, me && a.aiming);
     if (d.shell || d.scope) setTimeout(() => a.alive && this.app.audio.play(d.shell ? 'pump' : 'bolt', me ? null : a.pos, 0.45), 330);
     if (me) {
       const k = a.aiming ? 0.8 : 1;

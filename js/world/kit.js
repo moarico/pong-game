@@ -278,6 +278,12 @@ export class Building {
     const mk = (m, sc) => { const q = new THREE.Mesh(this.geo, m); q.position.set(ox, oy, oz); q.updateMatrix(); q.matrixWorld.copy(q.matrix); q.matrixAutoUpdate = false; sc.add(q); return q; };
     this.mesh = mk(this.mats.build, this.gfx.scene);
     this.twin = mk(this.mats.buildDepth, this.gfx.shadow);
+    // the window glass shares every point with the walls but is drawn see-through; up close it takes over from the painted far version
+    const pg = (this.paneGeo = new THREE.BufferGeometry());
+    for (const k in this.geo.attributes) pg.setAttribute(k, this.geo.attributes[k]);
+    pg.setIndex(this.geo.index); pg.setDrawRange(0, n0); pg.boundingSphere = this.geo.boundingSphere; pg.boundingBox = this.geo.boundingBox;
+    this.panes = new THREE.Mesh(pg, this.mats.pane); this.panes.matrixWorld.copy(this.mesh.matrixWorld); this.panes.matrixAutoUpdate = false; this.panes.position.copy(this.mesh.position); this.panes.updateMatrix(); this.panes.renderOrder = -2; this.panes.visible = false; this.panes.layers.set(1);
+    if (n0) this.gfx.over.add(this.panes);
     this.center = this.geo.boundingSphere.center.clone().add(new THREE.Vector3(ox, oy, oz));
     this.radius = this.geo.boundingSphere.radius;
   }
@@ -295,7 +301,8 @@ export class Building {
   update(cam) {
     const d = cam.position.distanceTo(this.center) - this.radius, near = d < 62;
     this.geo.setDrawRange(near ? this.nearAt : 0, near ? this.total - this.nearAt : this.far);
+    this.panes.visible = near;
   }
 
-  dispose() { this.gfx.scene.remove(this.mesh); this.gfx.shadow.remove(this.twin); this.geo.dispose(); }
+  dispose() { this.gfx.scene.remove(this.mesh); this.gfx.shadow.remove(this.twin); this.gfx.over.remove(this.panes); this.geo.dispose(); }
 }

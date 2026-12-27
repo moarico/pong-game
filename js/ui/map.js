@@ -28,7 +28,7 @@ export const Maps = {
   // scale: pixels per metre; centre: world position in the middle
   drawMap(x, w, h, cx, cz, k, big) {
     const M = this.M, S = M.storm, me = M.me, X = (v) => (v - cx) * k + w / 2, Z = (v) => (v - cz) * k + h / 2;
-    x.fillStyle = '#1a7fb0'; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgb(18,90,146)'; x.fillRect(0, 0, w, h);
     x.imageSmoothingEnabled = true;
     x.drawImage(this.map, X(-MAP.half), Z(-MAP.half), MAP.size * k, MAP.size * k);
     const live = S.phase > 0 || S.state === 'move';

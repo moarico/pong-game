@@ -2,7 +2,7 @@
 import { wrapAngle, clamp } from '../core/util.js';
 
 // where boats wait: x, z, the way out to sea, which one
-export const MOORINGS = [[250, 40, -1.57, 'speedboat'], [252, 90, -1.57, 'jetski'], [256, 62, -1.57, 'jetski'], [-70, 252, Math.PI, 'jetski'], [-30, 254, Math.PI, 'speedboat'], [5, 252, Math.PI, 'jetski'], [-85, -72, 1.57, 'speedboat'], [-100, -50, 0.4, 'jetski'], [-238, -84, 1.57, 'jetski'], [-240, 40, 1.57, 'speedboat'], [60, -270, 0, 'jetski'], [265, -120, -1.57, 'jetski'], [170, 215, -2.6, 'speedboat']];
+export const MOORINGS = [[250, 40, -1.57, 'speedboat'], [252, 128, -1.57, 'jetski'], [246, 14, -1.57, 'jetski'], [-70, 252, Math.PI, 'jetski'], [-30, 254, Math.PI, 'speedboat'], [5, 252, Math.PI, 'jetski'], [-85, -72, 1.57, 'speedboat'], [-100, -50, 0.4, 'jetski'], [-238, -84, 1.57, 'jetski'], [-240, 40, 1.57, 'speedboat'], [60, -270, 0, 'jetski'], [265, -120, -1.57, 'jetski'], [170, 215, -2.6, 'speedboat']];
 
 export const BOATS = { jetski: { z0: -1.65, z1: 1.65, hx: 0.62, H: 0.75, max: 26, accel: 17, turn: 2.3, hp: 500, name: 'jet ski', ex: [[0, 0.1, 1.7]] }, speedboat: { z0: -3.5, z1: 3.5, hx: 1.0, H: 0.8, max: 29, accel: 13, turn: 1.5, hp: 900, name: 'speedboat', ex: [[-0.45, 0.35, 3.3], [0.45, 0.35, 3.3]] } };
 

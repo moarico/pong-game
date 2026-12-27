@@ -20,7 +20,7 @@ void main() {
   // walk from the eye to the surface, adding up mist and the sunlight that reaches it
   float glow = 0., T = 1.;
   if (uMist > 0.) {
-    vec3 o = uCW[3].xyz, e = (uCW * vec4(p.xy, -p.z, 1.)).xyz - o; float L = length(e); e /= max(L, 1e-4); const int M = 6 + 5 * FX; float D = min(L, 130.), far = 0.;
+    vec3 o = uCW[3].xyz, e = (uCW * vec4(p.xy, -p.z, 1.)).xyz - o; float L = length(e); e /= max(L, 1e-4); if (e.y < -1e-4 && o.y > 0.) L = min(L, -o.y / e.y); const int M = 6 + 5 * FX; float D = min(L, 130.), far = 0.;
     for (int i = 0; i < M; i++) { float f = (float(i) + r1) / float(M), t = f * f * D, st = (2. * f / float(M)) * D; vec3 w = o + e * t; float m = mistAt(w) * st; glow += T * m * sunAt(w); T *= exp(-m); }
     float cs = dot(e, uSun), g = .62; glow *= .30 + .55 * (1. - g * g) / pow(1. + g * g - 2. * g * cs, 1.5);
   }

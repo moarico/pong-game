@@ -74,7 +74,7 @@ varying vec4 vA, vB;
 #endif
 void main() { float ly = floor(vC.a * 32.); bool flatC = ly > 29.5; vec3 a, nr; vec3 V = normalize(cameraPosition - vW), M = normalize(vN) * (gl_FrontFacing ? 1. : -1.), N = M; float met, ro, coat = 0.;
   vec3 tc = texture(uCT, vec3(vU.xy, min(ly, 29.))).rgb; nr = texture(uCM, vec3(vU.xy, min(ly, 29.))).xyz;
-  if (flatC) { a = ly > 30.5 ? vC.rgb : vA.rgb; ro = vU.x; met = step(.4, vU.y); if (ly < 30.5) { coat = 1.; ro = .35; met = 0.; } }
+  if (flatC) { a = ly > 30.5 ? sqrt(vC.rgb) * mix(vec3(.5), vC.rgb, .5) * 2.3 + vC.rgb * .6 : vA.rgb; ro = vU.x; met = step(.4, vU.y); if (ly < 30.5) { coat = 1.; ro = .35; met = 0.; } }
   else { a = tc; N = bump(M, vW, vU.xy, (nr.xy - .5) * vec2(2., -2.)); met = step(.5, nr.z); ro = met > .5 ? (nr.z - .55) / .45 : nr.z / .45; }
   vec3 em = vec3(0.); float k = vB.a;
   if (k > 0. && !flatC) { float l = dot(a, vec3(.3, .59, .11)); vec2 q = vU.xy * 9.; float n = texture2D(uNoise, q * .11).r; float mask = k > 1. ? 1. : smoothstep(.56, .575, n); a = mix(a, vec3(l) * vec3(.80, .84, .92), .82); a = mix(a, vB.rgb * (.10 + sqrt(l) * 1.0), mask * min(k, 1.)); met = mix(met, 1., mask * .8 * min(k, 1.)); ro = mix(ro, .28, mask * .7); }
@@ -87,6 +87,14 @@ void main() { float ly = floor(vC.a * 32.); bool flatC = ly > 29.5; vec3 a, nr; 
   gl_FragColor = vec4(tone(haze(c, vW)), 1.); }`,
   glass: /* glsl */`
 void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.) N = -N; float fr = .05 + .95 * pow(max(1. - max(dot(N, V), 0.), 0.), 5.); vec3 H = normalize(V + uSun); vec3 c = envAt(reflect(-V, N), .02) * fr + uSunC * sunShadow(vW, N) * pow(max(dot(N, H), 0.), 900.) * 6.; float a = clamp(.42 + fr, 0., 1.); gl_FragColor = vec4(tone(haze(c / a, vW)) * a, a); }`,
+  // window panes: the sky in them, each pane hung a hair out of true, dust near the edges, a hard flash of sun
+  pane: /* glsl */`
+uniform sampler2D uNoise;
+void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.) discard;
+  vec2 q = vec2(dot(vW.xz, vec2(abs(N.z), abs(N.x))), vW.y); vec2 cell = floor(q / vec2(1.25, 1.9)); vec2 h = fract(sin(vec2(dot(cell, vec2(12.99, 78.2)), dot(cell, vec2(39.3, 11.1)))) * 4375.5) - .5; float wob = texture2D(uNoise, q * .09).r - .5;
+  vec3 M = normalize(N + (vec3(N.z, 0., -N.x) * (h.x * .05 + wob * .05) + vec3(0., 1., 0.) * (h.y * .04 + wob * .03)));
+  float fr = .20 + .80 * pow(1. - max(dot(M, V), 0.), 3.5); vec3 R = reflect(-V, M); vec3 e = envAt(vec3(R.x, abs(R.y) + .04, R.z), .06); float roofs = smoothstep(.02, .16, R.y + (texture2D(uNoise, vec2(atan(R.x, R.z) * .9, .3)).g - .5) * .22); e *= mix(vec3(.30, .32, .38), vec3(1.), roofs);
+  float dust = texture2D(uNoise, q * .35).g * .22 + .05; vec3 H = normalize(V + uSun); float sh = sunShadowFast(vW + N * .1, N); vec3 c = e * fr + (uSkyC * .16 + uSunC * sh * .05) * dust + uSunC * sh * pow(max(dot(M, H), 0.), 500.) * 5.; float a = clamp(.10 + fr * .85 + dust * .3, 0., .96); gl_FragColor = vec4(tone(haze(c / a, vW)) * a, a); }`,
   // people
   char: /* glsl */`
 uniform sampler2DArray uCC, uCN;

@@ -28,6 +28,9 @@ export class Fx {
         if (sh == 0) { a = pow(max(0., 1. - r), 1.6); add = 1.; } else if (sh == 1) { a = max(0., 1. - abs(vQ.x)) * smoothstep(-1., .8, vQ.y); a *= a * 1.4; add = 1.; }
         else if (sh == 2) { float n = texture2D(uNoise, vQ * .22 + vC2.rg * 3. + vC2.a * .07).r; a = smoothstep(1., .25, r + (n - .5) * .9) * .85; c *= .55 + .45 * (vQ.y * .5 + .5) + (n - .5) * .5; c *= (uSkyC * .5 + uSunC * .28); }
         else if (sh == 3) { a = smoothstep(.12, 0., abs(r - .86)); add = 1.; } else if (sh == 4) { float t = atan(vQ.y, vQ.x); a = pow(max(0., 1. - r * (1.15 + .55 * sin(t * 5.) * sin(t * 3. + 1.))), 1.5) * 1.6; add = 1.; }
+        else if (sh == 9) { // a sliver of glass; vC2.r picks its outline and which way it catches the light
+          float q = vC2.r * 37.; vec2 e = vec2(.30 + .45 * fract(q), .35 * (fract(q * 1.7) - .5)); float s1 = vQ.y + .8, s2 = (vQ.x - e.y) * .9 + vQ.y * e.x - .42, s3 = -(vQ.x - e.y) * (.6 + fract(q * 2.3) * .6) + vQ.y * .5 - .38; float d = max(-s1, max(s2, s3)); a = smoothstep(.02, -.02, d); float rim = smoothstep(-.12, -.01, d), fl = pow(max(0., sin(uTime * 17. + q * 9.)), 14.);
+          c = uSkyC * (.35 + rim * 1.1) + uSunC * fl * 1.3; a *= clamp(.10 + rim * .5 + fl, 0., 1.) * vC2.a; gl_FragColor = vec4(tone(haze(c, vW)) * a, a); if (a < .01) discard; return; }
         else if (sh == 5) { a = step(abs(vQ.x) * .9 + vQ.y * vQ.y * .9, .8); c *= uSkyC * .5 + uSunC * .12; } else if (sh == 7) { float t = atan(vQ.y, vQ.x); a = smoothstep(.07, .0, abs(r - .84)) * (.55 + .45 * smoothstep(-.2, .6, sin(t * 3.))) + smoothstep(.05, 0., abs(r - .66)) * .35 * step(.0, sin(t * 12.)) + pow(max(0., 1. - r), 1.4) * .5; add = 1.; }
         else if (sh == 8) { float y = vQ.y * .5 + .5, t = uTime * 1.25 + vC2.a * 7.; vec2 q = vec2(vQ.x * .34 + vC2.a, y * .42 - t); float n = texture2D(uNoise, q * .55).r * .62 + texture2D(uNoise, q * 1.3 + .37).g * .38; float x = abs(vQ.x + (n - .5) * 1.1 * y) ; float w = mix(.72, .05, pow(y, .8)) * smoothstep(-.02, .12, y); float k = smoothstep(0., .42, w * 1.25 - x + (n - .52) * .75 * (1. - y * .3)); a = k * smoothstep(1., .55, y); c = mix(vec3(2.6, .42, .03), vec3(5.2, 2.6, .55), smoothstep(.35, 1., k * (1.25 - y))); gl_FragColor = vec4(tone(c) * a, a * .35); if (a < .01) discard; return; }
         else { a = pow(max(0., 1. - abs(vQ.x)), 1.8) * pow(max(0., .5 - vQ.y * .5), 1.3); add = 1.; }
@@ -77,8 +80,8 @@ export class Fx {
     if (Math.random() < dt * (tier - 1) * 9 * k) { at(Math.random(), (Math.random() - 0.3) * 0.07); this.add({ x: v.x, y: v.y, z: v.z, vx: (Math.random() - 0.5) * 0.2, vy: 0.25 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.2, g: -0.3, drag: 0.5, life: 0.5 + Math.random() * 0.5, size: 0.009 + Math.random() * 0.009, sh: 0, c, a: 1 }); }
   }
 
-  flash(p, d, big = 1, tier = 0) {
-    const E = ENERGY[tier], c = tier ? E.map((q) => q * 0.62) : [3.6, 2.2, 0.8]; big *= 1 + tier * 0.05;
+  flash(p, d, big = 1, tier = 0, aim = 0) {
+    const E = ENERGY[tier], c = tier ? E.map((q) => q * 0.62) : [3.6, 2.2, 0.8]; big *= 0.62 * (aim ? 0.55 : 1);
     if (tier > 1) this.burst(p, tier, { v: 2.2, nx: d.x * 1.6, ny: d.y * 1.6, nz: d.z * 1.6, life: 0.22, size: 0.016, sh: 0, c: E });
     this.add({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.065, size: 0.30 * big, sh: 4, c: [c[0] * 1.5, c[1] * 1.5, c[2] * 1.5], a: 1 });
     for (let i = 1; i < 4; i++) this.add({ x: p.x + d.x * 0.15 * i, y: p.y + d.y * 0.15 * i, z: p.z + d.z * 0.15 * i, vx: d.x * 2, vy: d.y * 2, vz: d.z * 2, g: 0, life: 0.05, size: (0.15 - i * 0.03) * big, sh: 0, c: [c[0] * 1.3, c[1] * 1.2, c[2]], a: 0.9 });
@@ -89,8 +92,12 @@ export class Fx {
 
   light(p, c, r, t) { const s = this.pl[0].t < this.pl[1].t ? 0 : 1; this.pl[s] = { t, T: t, c, r, p: { x: p.x, y: p.y, z: p.z } }; }
 
-  // glass falling out of a window
-  glass(p, w, h, along) { for (let i = 0; i < 26; i++) { const u = (Math.random() - 0.5) * w, v = (Math.random() - 0.5) * h; this.add({ x: p.x + (along ? 0 : u), y: p.y + v, z: p.z + (along ? u : 0), vx: (Math.random() - 0.5) * 2.4, vy: Math.random() * 1.6, vz: (Math.random() - 0.5) * 2.4, g: 11, drag: 0.4, life: 0.5 + Math.random() * 0.5, size: 0.025 + Math.random() * 0.05, sh: 5, c: [0.75, 0.95, 1.05], a: 0.75, spin: 12 }); } }
+  // glass falling out of a window: thin shards that tumble and flash, and a puff of glitter
+  glass(p, w, h, along) {
+    const at = () => { const u = (Math.random() - 0.5) * w, v = (Math.random() - 0.5) * h; return { x: p.x + (along ? 0 : u), y: p.y + v, z: p.z + (along ? u : 0) }; }, R = (k) => (Math.random() - 0.5) * k;
+    for (let i = 0; i < 44; i++) this.add({ ...at(), vx: R(along ? 3.4 : 1.6), vy: Math.random() * 1.2 - 0.3, vz: R(along ? 1.6 : 3.4), g: 12, drag: 0.3, life: 0.6 + Math.random() * 0.55, size: 0.012 + Math.random() ** 2 * 0.075, sh: 9, c: [Math.random(), 1, 1], a: 1, spin: 14 });
+    for (let i = 0; i < 16; i++) this.add({ ...at(), vx: R(4), vy: R(2.4), vz: R(4), g: 7, drag: 1.6, life: 0.3 + Math.random() * 0.4, size: 0.008 + Math.random() * 0.012, sh: 0, c: [3, 3.4, 4], a: 0.8 });
+  }
 
   boom(p, r = 4) {
     this.light(p, [20, 9, 3], r * 4, 0.3);

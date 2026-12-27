@@ -107,7 +107,7 @@ export class Aura {
     if (seen(x, y, z, 62)) {
       this.core.add(mul(mv(x, y + 9 + Math.sin(t * 0.9) * 0.4, z), ry(t * 0.5)));
       for (let k = 0; k < 12; k++) { const a = k * 0.5236 + t * 0.04 * (1 + (k % 3) * 0.4), R = 28 + (k % 4) * 4, s = 0.7 + (k % 5) * 0.35; this.rocks.add(mul(mv(x + Math.cos(a) * R, y - 9 + ((k * 5) % 13) + Math.sin(t * 0.6 + k) * 0.9, z + Math.sin(a) * R), ry(t * 0.2 + k), rx(k), M4().makeScale(s, s, s))); }
-      fx.quad(x, y + 9, z, 17 + Math.sin(t * 2), 0, 0.25, 0.8, 1.4, 0.42); fx.quad(x, y - 12, z, 24, 0, 0.12, 0.45, 0.8, 0.22);
+      fx.quad(x, y + 9.6, z, c.distanceTo(sp.center) < 60 ? 9 : 17 + Math.sin(t * 2), 0, 0.25, 0.8, 1.4, 0.42); fx.quad(x, y - 12, z, 24, 0, 0.12, 0.45, 0.8, 0.22);
     }
     for (const p of this.pools) p.end();
     // which region is this?

@@ -10,7 +10,7 @@ export const PLAYER = {
   fallDown: 46, fallSide: 21, diveDown: 62, glideDown: 6.2, glideSide: 14.5, autoGlide: 62,
   hp: 100, shield: 100, hurtSpeed: 22, hurtPer: 3.0,
 };
-export const CAMERA = { right: 0.72, up: 0.34, back: 3.3, fov: 80, aimFov: 58, aimBack: 1.9, aimRight: 0.62 };
+export const CAMERA = { right: 0.72, up: 0.34, back: 3.3, fov: 80, aimFov: 58, aimBack: 2.35, aimRight: 0.74 };
 
 export const STORM = [
   { wait: 80, shrink: 60, dps: 1, r: 175 }, { wait: 65, shrink: 50, dps: 1, r: 112 }, { wait: 50, shrink: 45, dps: 2, r: 70 },

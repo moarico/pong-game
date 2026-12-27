@@ -33,7 +33,7 @@ export function material(kind, defs = {}, uniforms = {}, extra = {}) {
   if (kind === 'prop') { defines.ACOL = 1; defines.HASUV = 1; if (!defs.MERGED) defines.TINT = 1; defines.PRIM = defs.PRIM ?? '.35'; }
   if (kind === 'char') { defines.SKIN = 1; defines.HASUV = 1; }
   if (kind === 'nature') { defines.ACOL = 1; defines.HASUV = 1; defines.FASTSH = 1; }
-  if (kind === 'build') { defines.ACOL = 1; defines.ARRAYUV = 1; }
+  if (kind === 'build' || kind === 'pane') { defines.ACOL = 1; defines.ARRAYUV = 1; }
   if (kind === 'car' || kind === 'gear') { defines.ACOL = 1; defines.HASUV = 1; if (!defs.MERGED) defines.TINT = 1; }
   if (kind === 'road') { defines.ACOL = 1; defines.ARRAYUV = 1; }
   const m = new THREE.ShaderMaterial({

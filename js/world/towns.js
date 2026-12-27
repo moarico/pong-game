@@ -44,7 +44,7 @@ export class Towns {
     this.world = world;
     this.pieces = pieces;
     const U = { uTA: { value: A.tex.a }, uTN: { value: A.tex.n } };
-    this.mats = { build: material('build', {}, U), buildDepth: depthMaterial('build', {}, {}, { side: THREE.DoubleSide }), gear: material('gear', { MERGED: 1 }, { uCT: { value: A.tex.gt }, uCM: { value: A.tex.gm }, uNoise: { value: A.tex.noise } }, { side: THREE.DoubleSide }), prop: material('prop', { MERGED: 1, PRIM: '.12' }, {}, { side: THREE.DoubleSide }), propDepth: depthMaterial('prop', {}, {}, { side: THREE.DoubleSide }) };
+    this.mats = { build: material('build', {}, U), pane: material('pane', {}, { uNoise: { value: A.tex.noise } }, { transparent: true, premultipliedAlpha: true, depthWrite: false }), buildDepth: depthMaterial('build', {}, {}, { side: THREE.DoubleSide }), gear: material('gear', { MERGED: 1 }, { uCT: { value: A.tex.gt }, uCM: { value: A.tex.gm }, uNoise: { value: A.tex.noise } }, { side: THREE.DoubleSide }), prop: material('prop', { MERGED: 1, PRIM: '.12' }, {}, { side: THREE.DoubleSide }), propDepth: depthMaterial('prop', {}, {}, { side: THREE.DoubleSide }) };
     land.pave(this.paves);
     let n = 0;
     for (const j of this.jobs) { this.building(...j); yield ++n / (this.jobs.length + this.layouts.length); }
