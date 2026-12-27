@@ -7,6 +7,8 @@ import { A } from '../core/assets.js';
 import { regionAt } from './island.js';
 import { makeRng } from '../core/util.js';
 import { Solid, lin } from './shape.js';
+import { temple } from './skyhold.js';
+import { arena } from './arena.js';
 
 export const SKY = { x: 6, y: 100, z: 14, r: 24 };
 const GLOW = { glow: 1 }, CYAN = [0.15, 1.15, 1.9], GOLD = [2.0, 1.15, 0.22], PINK = [1.7, 0.2, 1.1];
@@ -31,7 +33,7 @@ export class Aura {
   constructor(gfx, land, world, towns) {
     this.gfx = gfx; this.land = land; this.world = world; this.towns = towns; this.roots = []; this.pools = []; this.t = 0; this.rng = makeRng(77); this.U = { uNoise: { value: A.tex.noise } };
     this.mat = material('prop', { MERGED: 1, VIVID: 1, PRIM: '.2' }, this.U, { side: THREE.DoubleSide }); this.mov = material('prop', { VIVID: 1, PRIM: '.2' }, this.U, { side: THREE.DoubleSide });
-    this.skyhold(); this.screens(); this.air();
+    this.skyhold(); this.stone(arena(10, 38, -207, (...b) => this.block(...b), makeRng(31)), 10, 38, -207); this.screens(); this.air();
   }
 
   put(g, mat, scene = this.gfx.over) { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); this.roots.push(m); return m; }
@@ -40,23 +42,19 @@ export class Aura {
 
   // ---------- Skyhold: an island torn out of the ground, with loot on top ----------
   skyhold() {
-    const { x, y, z, r } = SKY, s = new Solid(), e = new Solid(), rng = this.rng, R2 = lin('#4a403c'), ST = lin('#7d766d');
+    const { x, y, z, r } = SKY, s = new Solid(), e = new Solid(), rng = this.rng, R2 = lin('#4a403c');
     const wob = (a, h) => 1 + 0.10 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7 + h * 0.5) + 0.05 * Math.sin(a * 13 - h * 0.9);
     e.T = ([a, b, c]) => { const q = Math.atan2(c, a), k = wob(q, b < -0.1 ? b : 0); return [x + a * k, y + b, z + c * k]; };
     e.spun([0, 0, 0], [[0, 0], [0, r * 0.5], [0, r * 0.94], [-0.35, r]], 44, [1, 1, 1]); e.spun([0, 0, 0], [[-0.35, r], [-1.6, r * 1.0], [-3.2, r * 0.86], [-5, r * 0.80], [-7, r * 0.60], [-9.5, r * 0.5], [-13, r * 0.36], [-18, r * 0.24], [-24, r * 0.10], [-31, 0.05]], 44, [1, 1, 1]);
     this.put(e.geo(), custom(VS, 'varying vec2 vU; varying vec3 vN, vW, vP; uniform sampler2D uNoise; precision highp sampler2DArray; uniform sampler2DArray uTA, uTN; void main() { vec3 N0 = normalize(vN) * (gl_FrontFacing ? 1. : -1.); if (vP.y > ' + (y - 0.2).toFixed(1) + ') N0 = vec3(0., 1., 0.); float m = texture2D(uNoise, vW.xz * .03).r, m2 = texture2D(uNoise, vW.xz * .11).g, top = smoothstep(' + (y - 2.2).toFixed(1) + ', ' + (y - 0.5).toFixed(1) + ', vP.y + (m2 - .5) * 3.); vec3 b = pow(abs(N0), vec3(4.)); b /= b.x + b.y + b.z; vec2 g = vW.xz * .42; vec3 rk = texture(uTA, vec3(vW.zy * .12, 19.)).rgb * b.x + texture(uTA, vec3(vW.xy * .12, 19.)).rgb * b.z + texture(uTA, vec3(vW.xz * .12, 19.)).rgb * b.y; vec3 gr = mix(texture(uTA, vec3(g, 17.)).rgb, texture(uTA, vec3(g.yx * .63, 20.)).rgb, smoothstep(.45, .6, m)); vec3 a = mix(rk * vec3(.62, .52, .50) * (.6 + m2 * .6), gr * vec3(.36, .56, .17) * (.7 + m * .7), top); vec3 n = mix(texture(uTN, vec3(mix(vW.xy, vW.zy, step(b.z, b.x)) * .12, 19.)).xyz, texture(uTN, vec3(g, 17.)).xyz, top); vec3 N = bump(N0, vW, g, (n.xy - .5) * 2.); gl_FragColor = vec4(tone(haze(lit(a, N, vW, .92, 0., 1., 0., 0.), vW)), 1.); }', { ...this.U, uTA: { value: A.tex.a }, uTN: { value: A.tex.n } }, { side: THREE.DoubleSide }), this.gfx.scene);
     for (let k = 0; k < 16; k++) { const a = rng() * 6.283, d = r * (0.25 + rng() * 0.5), h = -4 - rng() * 7; s.gem([x + Math.cos(a) * d, y + h, z + Math.sin(a) * d], [Math.cos(a) * 0.6, -1, Math.sin(a) * 0.6], 3 + rng() * 5, 0.35 + rng() * 0.5, k % 3 ? CYAN : PINK, GLOW); }
-    for (let k = 0; k < 8; k++) { // a broken ring of columns
-      const a = k * 0.7854 + 0.39, px = x + Math.cos(a) * 14, pz = z + Math.sin(a) * 14, h = [9.5, 3.6, 9.5, 9.5, 2.2, 9.5, 5.2, 9.5][k];
-      s.box(px - 0.75, y, pz - 0.75, px + 0.75, y + 0.5, pz + 0.75, ST, { ro: 0.8 }); s.spun([px, y + 0.5, pz], [[0, 0.5], [h - 0.5, 0.42], [h - 0.5, 0]], 14, ST, { ro: 0.8 }); if (h > 6) s.box(px - 0.7, y + h, pz - 0.7, px + 0.7, y + h + 0.45, pz + 0.7, ST, { ro: 0.8 });
-      s.ring([px, y + 1.2, pz], 0.52, 0.05, CYAN, GLOW, 'y', 16); this.block(px - 0.6, y - 1, pz - 0.6, px + 0.6, y + h, pz + 0.6);
-    }
-    s.spun([x, y, z], [[0, 3.4], [0.35, 3.3], [0.35, 2.7], [0.6, 2.6], [0.6, 0]], 32, ST, { ro: 0.7 }); s.ring([x, y + 0.42, z], 3.0, 0.07, GOLD, GLOW, 'y', 40); this.block(x - 2.4, y - 1, z - 2.4, x + 2.4, y + 0.6, z + 2.4);
+    const T = (this.temple = temple(SKY, (...b) => this.block(...b), rng)); this.stone(T, x, y, z);
+    const pool = new THREE.CircleGeometry(2.3, 40).rotateX(-Math.PI / 2).translate(x, T.top + 0.36, z);
+    this.put(pool, custom(VS, FS + 'void main() { vec2 q = (vU - .5) * 2.; float r = length(q), a = atan(q.y, q.x), n = texture2D(uNoise, vec2(a * .3183 + log(r + .05) * .5 - uTime * .06, log(r + .05) * .4 + uTime * .16)).g, m = texture2D(uNoise, q * .35 + uTime * .03).r; vec3 c = mix(vec3(.01, .10, .20), vec3(.10, .95, 1.5), smoothstep(.34, .74, n * .7 + m * .3)) + vec3(1.2, 2.6, 3.2) * pow(1. - r, 3.) + vec3(.3, 1.4, 1.9) * smoothstep(.86, 1., r); gl_FragColor = vec4(tone(haze(c, vW)), 1.); }', { ...this.U, uC: { value: new THREE.Vector3(1, 1, 1) } }), this.gfx.scene);
     for (let k = 0; k < 5; k++) { const h = r * (0.96 - k * 0.012), w = r * Math.cos((k - 2) * 0.55) * 0.86, u = Math.sin((k - 2) * 0.55) * h * 0.9; void w; const hw = Math.sqrt(Math.max(4, r * r * 0.86 - u * u)); this.block(x - hw, y - 3, z + u - 6.2, x + hw, y, z + u + 6.2); }
     this.put(s.geo(), this.mat, this.gfx.scene);
-    for (const [a, d] of [[0.2, 8.5], [2.3, 8.5], [4.4, 8.5]]) this.towns.chests.push({ x: x + Math.cos(a) * d, y, z: z + Math.sin(a) * d, rot: -a });
     // the core above it, loose rocks
-    const g = new Solid(); g.gem([0, -5.2, 0], [0, 1, 0], 10.4, 2.1, [0.5, 1.5, 2.3], { ...GLOW, both: 1 }); g.ring([0, 0, 0], 4.2, 0.16, GOLD, GLOW, 'y', 40); this.core = this.pool(g);
+    const g = new Solid(); g.gem([0, -5.2, 0], [0, 1, 0], 10.4, 2.1, [0.10, 0.52, 0.98], { ...GLOW, both: 1 }); g.ring([0, 0, 0], 4.2, 0.16, GOLD, GLOW, 'y', 40); this.core = this.pool(g);
     const b = new Solid(); b.ball([0, 0, 0], [1.5, 1.0, 1.3], R2, { ro: 0.95 }, 9); b.gem([0, -0.4, 0], [0.1, -1, 0.2], 1.7, 0.25, CYAN, GLOW); this.rocks = this.pool(b, 12);
     const beam = new THREE.CylinderGeometry(1.8, 2.8, 230, 24, 1, true).translate(0, 115, 0); const m = this.put(beam, this.light([0.35, 1.25, 2.2], 'void main() { vec3 V = normalize(cameraPosition - vW); float e = pow(abs(dot(normalize(vec3(vN.x, 0., vN.z)), normalize(vec3(V.x, .0001, V.z)))), 2.), n = texture2D(uNoise, vec2(vU.x * 2. + uTime * .05, vU.y * 2.4 - uTime * .22)).r; gl_FragColor = vec4(uC * e * pow(1. - vU.y, 1.4) * (.3 + n) * .75 * smoothstep(2., 14., length(cameraPosition.xz - vW.xz)), 0.); }')); m.matrixWorld.copy(m.matrix.copy(mv(x, y + 9, z)));
     // water spilling over two edges and turning to mist
@@ -65,10 +63,17 @@ export class Aura {
       this.put(f, custom(VS, FS + 'void main() { float a = texture2D(uNoise, vec2(vU.x * .7, vU.y * .5 - uTime * .30)).r, b = texture2D(uNoise, vec2(vU.x * 1.9, vU.y * 1.3 - uTime * .55)).g; float e = smoothstep(0., .3, vU.x) * smoothstep(1., .7, vU.x), k = e * smoothstep(.25, .7, a * .6 + b * .4 + .12) * pow(1. - vU.y, 1.3) * .8; gl_FragColor = vec4(tone(haze((uSkyC * .6 + uSunC * .28) * uC, vW)) * k, k); }', { ...this.U, uC: { value: new THREE.Vector3(0.85, 0.97, 1.05) } }, { ...ADD, blendDst: THREE.OneMinusSrcAlphaFactor })); }
   }
 
+  // stonework: one mesh, its shadow, and what lies around in it
+  stone(T, x, y, z) {
+    for (const m of [this.put(T.geo, this.towns.mats.build, this.gfx.scene), this.put(T.geo, this.towns.mats.buildDepth, this.gfx.shadow)]) { m.position.set(x, y, z); m.updateMatrix(); m.matrixWorld.copy(m.matrix); m.frustumCulled = true; }
+    this.towns.chests.push(...T.chests); this.towns.floorLoot.push(...T.loot); this.towns.fires.push(...T.fires);
+  }
+
   // blossom trees, flowers and tall grass on Skyhold
   plant(nature) {
-    const { x, y, z, r } = SKY, g = this.rng; for (let k = 0; k < 9; k++) { const a = k * 0.698 + g() * 0.3, d = r * (0.70 + g() * 0.14), o = nature.put(['oakC', 'oakB'][k % 2], x + Math.cos(a) * d, z + Math.sin(a) * d, 0.75 + g() * 0.35, g, y - 0.05), v = 0.9 + g() * 0.3; o.a = k % 3 ? [3.4 * v, 1.2 * v, 4.4 * v, 1] : [2.0 * v, 1.0 * v, 0.4 * v, 1]; }
-    for (let k = 0; k < 190; k++) { const a = g() * 6.283, d = 4.2 + Math.sqrt(g()) * (r - 6), o = nature.put(['grassTall', 'grassTall', 'grassTall', 'flowerA', 'flowerB', 'fern'][k % 6], x + Math.cos(a) * d, z + Math.sin(a) * d, 0.8 + g() * 0.6, g, y - 0.03); if (k % 6 < 3) o.a = [1, 1, 1, 1]; }
+    const { x, y, z, r } = SKY, g = this.rng; for (let k = 0; k < 9; k++) { const a = [0.38, 0.86, 1.22, 1.95, 2.5, 3.5, 4.05, 5.15, 5.8][k] + g() * 0.08, d = r * (0.74 + g() * 0.06), o = nature.put(['oakC', 'oakB'][k % 2], x + Math.cos(a) * d, z + Math.sin(a) * d, 0.75 + g() * 0.35, g, y - 0.05), v = 0.9 + g() * 0.3; o.a = k % 3 ? [3.4 * v, 1.2 * v, 4.4 * v, 1] : [2.0 * v, 1.0 * v, 0.4 * v, 1]; }
+    for (let k = 0; k < 190; k++) { const a = g() * 6.283, d = 9.4 + Math.sqrt(g()) * (r - 12); if (Math.min(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) * d < 2.2) continue; const o = nature.put(['grassTall', 'grassTall', 'grassTall', 'flowerA', 'flowerB', 'fern'][k % 6], x + Math.cos(a) * d, z + Math.sin(a) * d, 0.8 + g() * 0.6, g, y - 0.03); if (k % 6 < 3) o.a = [1, 1, 1, 1]; }
+    for (const [k, X, Z, s] of this.temple.plants) nature.put(k, X, Z, s, g, y - (k[0] === 'r' ? 0.15 : 0.03));
   }
 
   block(x0, y0, z0, x1, y1, z1) { this.world.box(x0, y0, z0, x1, y1, z1, { type: 'fixed', mat: 'stone' }); }
@@ -107,7 +112,8 @@ export class Aura {
     if (seen(x, y, z, 62)) {
       this.core.add(mul(mv(x, y + 9 + Math.sin(t * 0.9) * 0.4, z), ry(t * 0.5)));
       for (let k = 0; k < 12; k++) { const a = k * 0.5236 + t * 0.04 * (1 + (k % 3) * 0.4), R = 28 + (k % 4) * 4, s = 0.7 + (k % 5) * 0.35; this.rocks.add(mul(mv(x + Math.cos(a) * R, y - 9 + ((k * 5) % 13) + Math.sin(t * 0.6 + k) * 0.9, z + Math.sin(a) * R), ry(t * 0.2 + k), rx(k), M4().makeScale(s, s, s))); }
-      fx.quad(x, y + 9.6, z, c.distanceTo(sp.center) < 60 ? 9 : 17 + Math.sin(t * 2), 0, 0.25, 0.8, 1.4, 0.42); fx.quad(x, y - 12, z, 24, 0, 0.12, 0.45, 0.8, 0.22);
+      for (let k = 0; k < 14; k++) { const q = (t * 0.16 + k * 0.382) % 1, a = k * 2.4 + t * 0.5, R = 2 * (1 - q * 0.8); fx.quad(x + Math.cos(a) * R, y + 1.6 + q * 6.5, z + Math.sin(a) * R, 0.09 * Math.sin(q * 3.14), 0, 0.5, 2.2, 3.4, 0.9); } // sparks drawn up from the pool to the core
+      fx.quad(x, y + 9.6, z, c.distanceTo(sp.center) < 60 ? 9 : 17 + Math.sin(t * 2), 0, 0.2, 0.75, 1.4, 0.26); fx.quad(x, y - 12, z, 24, 0, 0.12, 0.45, 0.8, 0.22);
     }
     for (const p of this.pools) p.end();
     // which region is this?
