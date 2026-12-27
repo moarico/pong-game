@@ -3,7 +3,8 @@ import { padLabel } from './input.js';
 import { ITEMS, ITEM_KEYS } from './physics/modes.js';
 import { MAPS } from './maps.js';
 import { BODIES, BOOSTS } from './gfx/car/looks.js';
-import { el, list, MODES, GAME_MODES } from './menu/shared.js';
+import { ai } from './menu/ai.js';
+import { el, esc, list, MODES, GAME_MODES } from './menu/shared.js';
 import { garage } from './menu/garage.js';
 import { join } from './menu/join.js';
 import { settings } from './menu/settings.js';
@@ -38,6 +39,7 @@ export class Menu {
     this.focus = 0;
     this.onBack = null;
     this.custom = null;
+    this.onStart = null;
     this.onFocus = null;
     this.onOptionChange = null;
     const fn = this['screen_' + name];
@@ -54,7 +56,7 @@ export class Menu {
 
   button(parent, label, action, cls = '') {
     const b = el('div', 'item button ' + cls, parent, `<span>${label}</span>`);
-    const item = { el: b, type: 'button', action };
+    const item = { el: b, type: 'button', action, key: label };
     b.addEventListener('click', () => { this.focus = this.items.indexOf(item); this.activate(); });
     b.addEventListener('mouseenter', () => { this.focus = this.items.indexOf(item); this.refreshFocus(); });
     this.items.push(item);
@@ -100,6 +102,8 @@ export class Menu {
     if (this.onFocus) this.onFocus(it);
   }
 
+  focusKey(key) { const i = this.items.findIndex((it) => key && it.key === key); if (i >= 0) { this.focus = i; this.refreshFocus(); } }
+
   activate() {
     const it = this.items[this.focus];
     if (!it) return;
@@ -131,6 +135,7 @@ export class Menu {
     const p = this.panel();
     p.classList.add('main-panel');
     this.button(p, 'PLAY VS CPU', () => this.show('setup', 'solo'), 'primary');
+    if (this.app.claude.present) this.button(p, 'PLAY WITH AI', () => this.show('ai'));
     this.button(p, '2 PLAYERS: VERSUS', () => this.show('setup', 'versus'));
     this.button(p, '2 PLAYERS: CO-OP', () => this.show('setup', 'coop'));
     this.button(p, 'CHANGE CAR &amp; BOOST', () => this.show('garage'));
@@ -155,6 +160,15 @@ export class Menu {
     };
     update();
     this.footerTimer = setInterval(() => { if (!foot.isConnected) clearInterval(this.footerTimer); else update(); }, 1000);
+  }
+
+  // a match from the chosen settings, or from one Claude made
+  matchCfg(mode, humans, idea = null) {
+    const s = this.app.settings;
+    const base = { mode, map: s.map, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: s['teamSize_' + mode], duration: s.duration, difficulty: s.difficulty, split: s.split, humans };
+    if (!idea) return base;
+    const { name, map, gameMode, mutators, items, teamSize, duration, difficulty, sky, rivals, mates } = idea;
+    return { ...base, title: name, map, gameMode, mutators, items, teamSize, duration, difficulty, sky, rivals, mates };
   }
 
   screen_setup(mode) {
@@ -204,7 +218,7 @@ export class Menu {
     this.button(p, `MUTATORS<em>${changed ? changed + ' on' : 'Default'}</em>`, () => this.show('mutators', mode));
     const go = () => {
       this.app.saveSettings();
-      if (mode === 'solo') this.app.startMatch({ mode, map: s.map, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: s[key], duration: s.duration, difficulty: s.difficulty, split: s.split, humans: [{ device: { type: 'any' }, team: 0, name: 'You', look: { ...s.looks[0] } }] });
+      if (mode === 'solo') this.app.startMatch(this.matchCfg(mode, [{ device: { type: 'any' }, team: 0, name: 'You', look: { ...s.looks[0] } }]));
       else this.show('join', mode);
     };
     this.button(p, 'BACK', () => this.show('main'));
@@ -250,13 +264,14 @@ export class Menu {
     const p = this.panel(r.winner === 0 ? 'BLUE TEAM WINS' : 'ORANGE TEAM WINS');
     p.classList.add('wide', 'results', r.winner === 0 ? 'win-blue' : 'win-orange');
     el('div', 'final-score', p, `<span class="b">${r.scores[0]}</span><span class="dash">–</span><span class="o">${r.scores[1]}</span>`);
-    const rows = r.rows.map((x) => `<tr class="team${x.team}"><td class="nm">${x.name === r.mvp ? '<span class="mvp">MVP</span> ' : ''}${x.name}${x.human ? '' : ' <span class="cpu">CPU</span>'}</td><td>${x.score}</td><td>${x.goals}</td><td>${x.assists}</td><td>${x.saves}</td><td>${x.shots}</td><td>${x.demos}</td></tr>`).join('');
+    const rows = r.rows.map((x) => `<tr class="team${x.team}"><td class="nm">${x.name === r.mvp ? '<span class="mvp">MVP</span> ' : ''}${esc(x.name)}${x.human ? '' : ' <span class="cpu">CPU</span>'}</td><td>${x.score}</td><td>${x.goals}</td><td>${x.assists}</td><td>${x.saves}</td><td>${x.shots}</td><td>${x.demos}</td></tr>`).join('');
     el('table', 'stats', p, `<tr><th>Player</th><th>Score</th><th>Goals</th><th>Assists</th><th>Saves</th><th>Shots</th><th>Demos</th></tr>${rows}`);
     this.button(p, 'REMATCH', () => this.app.restartMatch(), 'primary');
+    if (this.app.claude.usable) r.humans.forEach((h, i) => this.button(p, r.humans.length > 1 ? `ASK THE COACH: PLAYER ${i + 1}` : 'ASK THE COACH', () => (h.report ? this.show('coach', { r, i }) : this.askCoach(r, i))));
     this.button(p, 'MAIN MENU', () => this.app.quitToMenu());
     this.onBack = () => this.app.quitToMenu();
   }
 }
 
 // the rest of Menu lives next door, one file per job
-Object.assign(Menu.prototype, garage, join, settings);
+Object.assign(Menu.prototype, garage, join, settings, ai);

@@ -69,12 +69,12 @@ export const DEFAULT_LOOK = { body: 'skyline', decal: 'none', finish: 1, paint: 
 
 export function cleanLook(l) {
   const d = { ...DEFAULT_LOOK, ...(l || {}) };
-  if (!BODIES[d.body]) d.body = 'skyline';
-  if (!DECALS[d.decal]) d.decal = 'none';
-  if (!WHEELS[d.wheel]) d.wheel = 'stock';
-  if (!BOOSTS[d.boost]) d.boost = 'team';
-  if (!EXPLOSIONS[d.explosion]) d.explosion = 'supernova';
-  if (!TOPPERS[d.topper]) d.topper = 'none';
+  if (!Object.hasOwn(BODIES, d.body)) d.body = 'skyline';
+  if (!Object.hasOwn(DECALS, d.decal)) d.decal = 'none';
+  if (!Object.hasOwn(WHEELS, d.wheel)) d.wheel = 'stock';
+  if (!Object.hasOwn(BOOSTS, d.boost)) d.boost = 'team';
+  if (!Object.hasOwn(EXPLOSIONS, d.explosion)) d.explosion = 'supernova';
+  if (!Object.hasOwn(TOPPERS, d.topper)) d.topper = 'none';
   d.finish = FINISHES[d.finish] ? d.finish : 1;
   d.paint = PAINTS[d.paint] ? d.paint : 0;
   d.accent = ACCENTS[d.accent] ? d.accent : 0;

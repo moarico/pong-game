@@ -35,6 +35,10 @@ A Rocket League–style car soccer game that runs in the browser. It has 3D grap
 - **Stadium details from the reference photos.** Tyre marks are torn into the grass and dirt flies off the wheels. Cars have racing numbers on the doors. Big score screens show "GOAL!!" and fire jets go off when someone scores. Flags wave over the stands, chevrons glow on the walls, and searchlights sweep the sky at night.
 - **Easy on the eyes.** Turns are eased and speed-limited, the zoom stays fixed, and bounces, flips and ramps do not move the view. **Tilt up with the ball** (Off, Gentle, Full) and **Camera shake** are in Settings.
 - **A living city outside.** Landmark towers, a turning Ferris wheel, a roller coaster, hot air balloons, and after dark searchlights and distant fireworks. Red Planet has its own colony with domes, a rocket and a ringed planet.
+- **Play with AI** (only when the game runs as a Claude artifact). Everything is optional and uses the player's own Claude plan.
+  - *Build me a match:* pick, say or type an idea; Claude sets the rules, map, weather and rivals. *Design my car* does the same for the garage.
+  - *Commentators:* Milo and Juno call the match with voices or captions. The lines for the next goal are written ahead of time, so they come at once. The same request lets a CPU team change tactics after a goal.
+  - *Ask the coach:* after a match Claude reads how you really drove, gives three tips and builds a drill for the weakest one.
 - **HUD in Rocket League style.** Score and clock bar, circular boost meter, name plates, a minimap of the pitch with your coordinates, and a ball cam / car cam indicator.
 - **Sound effects** for the engine, boost, hits, goals and the crowd. All of them are generated in code, so no audio files are needed.
 - **Controller rumble** on hits, bumps, demolitions and goals.

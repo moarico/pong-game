@@ -68,6 +68,7 @@ export const ending = {
     app.hud.setup([]);
     app.hud.show(true);
     app.hud.showWinner(win, this.scores);
+    app.booth.final(win);
   },
 
   podiumCamera(dt) {
@@ -88,6 +89,7 @@ export const ending = {
     const rows = this.players.map((p) => ({ name: p.name, team: p.car.team, human: p.human, ...p.car.stats }));
     rows.sort((a, b) => b.score - a.score);
     const mvp = rows.filter((r) => r.team === this.winner).sort((a, b) => b.score - a.score)[0];
-    return { scores: this.scores.slice(), winner: this.winner, rows, mvp: mvp ? mvp.name : '' };
+    return { scores: this.scores.slice(), winner: this.winner, rows, mvp: mvp ? mvp.name : '', gameMode: this.gameMode, map: this.map, teamSize: this.cfg.teamSize, difficulty: this.cfg.difficulty,
+      humans: this.humans.map((p) => ({ team: p.car.team, stats: { ...p.car.stats }, driving: p.track.report() })) };
   },
 };

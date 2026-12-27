@@ -8,6 +8,8 @@ export function el(tag, cls, parent, html) {
   return e;
 }
 
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 export const MODES = {
   solo: { title: 'PLAY VS CPU', humans: 1 },
   versus: { title: '2 PLAYERS: VERSUS', humans: 2 },

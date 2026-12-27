@@ -38,8 +38,7 @@ export const camera = {
       const u = (t - 10.25) / 15.35, back = easeOut((t - T.boom) / 1.2) * 26;
       p.set(-46 + 82 * u, 74 - 8 * u, -212 - back); look.set(0, TOP * 0.74, 0);
     }
-    this.shake = Math.max(0, this.shake - this.dt * 0.8);
-    if (this.shake > 0) { const k = this.shake * this.shake * 1.6; p.x += (Math.random() - 0.5) * k; p.y += (Math.random() - 0.5) * k; }
+    this.jolt(p);
     cam.up.set(0, 1, 0);
     cam.lookAt(look);
   },

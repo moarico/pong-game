@@ -6,6 +6,7 @@ export class AudioEngine {
     this.ctx = null;
     this.volume = 0.7;
     this.engines = [];
+    this.ducked = false;
   }
 
   init() {
@@ -19,7 +20,7 @@ export class AudioEngine {
     }
     const ctx = this.ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.volume;
+    this.master.gain.value = this.level;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
@@ -93,9 +94,18 @@ export class AudioEngine {
 
   get ready() { return this.ctx && this.ctx.state === 'running'; }
 
+  get level() { return this.volume * (this.ducked ? 0.4 : 1); }
+
   setVolume(v) {
     this.volume = v;
-    if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.05);
+  }
+
+  // the game steps back while somebody speaks
+  duck(on) {
+    if (this.ducked === on) return;
+    this.ducked = on;
+    if (this.master) this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, on ? 0.12 : 0.5);
   }
 
   loopNoise() {

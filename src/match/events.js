@@ -8,6 +8,7 @@ export const events = {
   // ---------------------------------------------------------------- points and chat
   award(car, pts, label) {
     car.stats.score += pts;
+    this.app.booth.moment(car, label);
     const p = this.humans.find((h) => h.car === car);
     if (p) { this.app.hud.points(p.viewIndex, label, pts); this.app.audio.point(); }
   },
@@ -53,10 +54,10 @@ export const events = {
           if (e.strength > 400) app.audio.bounce(e.strength * near(e.point));
           break;
         case 'jump':
-          if (hp) app.audio.jump();
+          if (hp) { app.audio.jump(); hp.track.jumps++; }
           break;
         case 'dodge':
-          if (hp) app.audio.dodge();
+          if (hp) { app.audio.dodge(); hp.track.flips++; }
           break;
         case 'land':
           if (hp) { app.audio.land(e.strength); app.input.rumble(hp.device, 0.15, 0.2, 60); }
@@ -136,6 +137,8 @@ export const events = {
     if (!this.firstTouch) { this.firstTouch = true; this.award(car, 10, 'FIRST TOUCH'); }
     if (this.world.time - (car.lastShotCheck || -10) < 0.4) return;
     car.lastShotCheck = this.world.time;
+    const human = this.humans.find((p) => p.car === car);
+    if (human) human.track.touches++;
     const prev = this.threat;
     let done = false;
     const buf = this._shotBuf || (this._shotBuf = []);

@@ -4,12 +4,15 @@ import { wallDist2D } from './arena.js';
 import { goalAt, HOOP } from './physics/hoops.js';
 import { DIFFICULTY, HZ, GW, travelTime } from './ai/timing.js';
 import { driving } from './ai/driving.js';
+import { tactics } from './ai/tactics.js';
 
 const _f = new THREE.Vector3(), _l = new THREE.Vector3(), _d = new THREE.Vector3(), _a = new THREE.Vector3(), _t = new THREE.Vector3(), _aim = new THREE.Vector3();
 
 export class Bot {
   constructor(car, difficulty = 'pro') {
     this.car = car;
+    this.tactic = 'balanced';
+    this.heldFrom = 0;
     this.cfg = DIFFICULTY[difficulty] || DIFFICULTY.pro;
     car.lob = this.cfg.lob;
     this.replanT = Math.random() * 0.1;
@@ -77,6 +80,7 @@ export class Bot {
     if (this.replanT <= 0) {
       this.replanT = this.cfg.replan * (0.7 + Math.random() * 0.6);
       this.plan(ctx);
+      this.applyTactic(ctx);
     }
 
     inp.throttle = 0; inp.steer = 0; inp.pitch = 0; inp.yaw = 0; inp.roll = 0;
@@ -333,4 +337,4 @@ export class Bot {
 }
 
 // the rest of Bot lives next door, one file per job
-Object.assign(Bot.prototype, driving);
+Object.assign(Bot.prototype, driving, tactics);

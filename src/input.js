@@ -71,7 +71,8 @@ export class Input {
     try { navigator.gamepadInputEmulation = 'gamepad'; } catch (e) { /* only exists on old Edge/Xbox */ }
 
     window.addEventListener('keydown', (e) => {
-      if (GAME_KEYS.has(e.code) && !(e.target && e.target.tagName === 'INPUT')) e.preventDefault();
+      if (e.target && e.target.tagName === 'INPUT') return; // typing, not driving
+      if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) this.keysPressed.add(e.code);
       this.keys.add(e.code);
       if (this.onActivity) this.onActivity();

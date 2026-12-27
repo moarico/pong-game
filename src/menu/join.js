@@ -5,6 +5,9 @@ import { el } from './shared.js';
 
 export const join = {
   screen_join(mode) {
+    const idea = this.idea, from = this.ideaBack; // a match Claude built, when we came from there
+    this.idea = null; this.ideaBack = null;
+    const back = () => (idea ? this.show('aiCard', from) : this.show('setup', mode));
     const s = this.app.settings;
     const input = this.app.input;
     const p = this.panel('PRESS TO JOIN', 'Controller players press <b>A</b>. The keyboard &amp; mouse player clicks a slot or presses <b>Space</b>.');
@@ -43,11 +46,10 @@ export const join = {
     const start = () => {
       if (!ready()) return;
       const humans = this.joinSlots.map((d, i) => ({ device: d, team: mode === 'versus' ? i : 0, name: `Player ${i + 1}`, look: { ...s.looks[i] } }));
-      const ts = s['teamSize_' + mode];
-      this.app.startMatch({ mode, map: s.map, gameMode: s.gameMode, mutators: { ...s.mutators }, items: s.items, teamSize: ts, duration: s.duration, difficulty: s.difficulty, split: s.split, humans });
+      this.app.startMatch(this.matchCfg(mode, humans, idea));
     };
     const startBtn = this.button(p, 'START MATCH', start, 'primary');
-    this.button(p, 'BACK', () => this.show('setup', mode));
+    this.button(p, 'BACK', back);
     render = () => {
       slotEls.forEach((se, i) => {
         const d = this.joinSlots[i];
@@ -79,7 +81,7 @@ export const join = {
           else if (ready()) { start(); return true; }
         }
         if (st.pressed('b')) {
-          if (slot >= 0) { this.joinSlots[slot] = null; this.app.audio.click(); render(); } else { this.show('setup', mode); return true; }
+          if (slot >= 0) { this.joinSlots[slot] = null; this.app.audio.click(); render(); } else { back(); return true; }
         }
       }
       // keyboard: Space joins keyboard & mouse, Enter joins a second keyboard player on the arrow keys
@@ -90,7 +92,7 @@ export const join = {
       if (kb('Backspace')) {
         for (let i = 1; i >= 0; i--) if (this.joinSlots[i] && this.joinSlots[i].type === 'kb') { this.joinSlots[i] = null; render(); break; }
       }
-      if (kb('Escape')) { this.show('setup', mode); return true; }
+      if (kb('Escape')) { back(); return true; }
       if (input.gamepadBlocked && !this.blockedShown) { this.blockedShown = true; render(); }
       return true; // swallow normal navigation; buttons still work with the mouse
     };

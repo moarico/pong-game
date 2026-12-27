@@ -17,6 +17,7 @@ import { TireMarks } from './gfx/tireMarks.js';
 import { BOT_NAMES, REPLAY_SECONDS, SNAP_HZ, QUICK_CHAT, kph, shuffle } from './match/shared.js';
 import { events } from './match/events.js';
 import { replay } from './match/replay.js';
+import { Tracker } from './match/tracker.js';
 import { ending } from './match/ending.js';
 import { render } from './match/render.js';
 export { QUICK_CHAT } from './match/shared.js';
@@ -49,17 +50,22 @@ export class Match {
     this.players = [];
     const loneKeys = cfg.humans.filter((h) => h.device.type === 'kb').length === 1;
     const names = shuffle(BOT_NAMES.slice());
+    const cast = [cfg.mates || [], cfg.rivals || []], taken = new Set(cast.flat().map((r) => r.name.toLowerCase()));
+    const extra = names.filter((n) => !taken.has(n.toLowerCase()));
     const carNumbers = shuffle([7, 9, 11, 17, 21, 24, 33, 42, 55, 73, 88, 99]);
     for (const team of [0, 1]) {
       const humans = cfg.humans.filter((h) => h.team === team);
       for (let i = 0; i < cfg.teamSize; i++) {
         const h = humans[i];
-        const car = this.world.addCar(new Car(team, h ? h.name : names.pop()));
+        const role = h ? null : cast[team].shift() || {}; // drivers an AI match brings along
+        const car = this.world.addCar(new Car(team, h ? h.name : role.name || extra.pop()));
         car.assist = !!h && !!app.settings.aimHelp;
         if (h) car.lob = { chance: 1, error: car.assist ? 170 : 360 }; // on the basketball court a touch at the hoop goes up
-        const model = new CarModel(team, carNumbers.pop(), q, h ? h.look : randomLook());
+        const model = new CarModel(team, carNumbers.pop(), q, h ? h.look : role.car ? { ...randomLook(), body: role.car } : randomLook());
         this.group.add(model.root);
         const p = { car, model, human: !!h, device: !h ? null : loneKeys && h.device.type === 'kb' ? { type: 'kb', layout: 'solo' } : h.device, bot: h ? null : new Bot(car, cfg.difficulty), name: car.name };
+        if (p.bot && role.style) p.bot.tactic = role.style;
+        if (h) p.track = new Tracker();
         this.players.push(p);
       }
     }
@@ -124,9 +130,11 @@ export class Match {
     this.fakeCars = this.players.map((p) => ({ team: p.car.team, vel: new THREE.Vector3(), boosting: false, supersonic: false, demolished: false, steerVisual: 0, wheelSpin: 0, wheelDist: [17, 17, 17, 17], onGround: true, groundNormal: new THREE.Vector3(0, 1, 0) }));
     this.botTalk('start', 0.5);
     this.kickoff();
+    app.booth.open(this);
   }
 
   dispose() {
+    this.app.booth.close();
     this.app.arena.city.life.quiet = false;
     if (this.cine) { this.cine.dispose(); this.cine = null; }
     if (this.cup) { this.cup.dispose(); this.cup = null; }
@@ -196,6 +204,7 @@ export class Match {
       if (scorer.stats.goals === 3) this.award(scorer, 0, 'HAT TRICK');
     }
     if (assist) { assist.stats.assists++; this.award(assist, 50, 'ASSIST'); }
+    for (const p of this.humans) if (p.car.team !== team) p.track.concede(p.car);
     const sp = this.players.find((p) => p.car === scorer) || null;
     this.goalScorer = sp ? this.players.indexOf(sp) : -1;
     this.goalTime = this.time;
@@ -235,6 +244,7 @@ export class Match {
     this.state = 'goal';
     this.stateT = 2.8;
     this.endAfterGoal = this.overtime || (!this.unlimited && this.clock <= 0);
+    this.app.booth.goal(team, scorer, kph(speed));
   }
 
   // ---------------------------------------------------------------- per frame
@@ -300,6 +310,7 @@ export class Match {
         break;
       }
       case 'playing':
+        for (const p of this.humans) if (!p.car.demolished) p.track.sample(p.car, this.world.ball, dt);
         if (!this.unlimited) {
           if (this.overtime) this.clock += dt;
           else if (this.clock > 0 && this.world.ball.lastTouch) { // the clock waits for the first touch

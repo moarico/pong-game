@@ -97,9 +97,15 @@ export class Ending {
   aim(px, py, pz, lx, ly, lz) {
     const cam = this.camera;
     cam.position.set(px, py, pz); this.look.set(lx, ly, lz);
-    this.shake = Math.max(0, this.shake - this.dt * 0.8);
-    if (this.shake > 0) { const k = this.shake * this.shake * 1.6; cam.position.x += (Math.random() - 0.5) * k; cam.position.y = Math.max(0.3, cam.position.y + (Math.random() - 0.5) * k); }
+    this.jolt(cam.position);
     cam.up.set(0, 1, 0); cam.lookAt(this.look);
+  }
+
+  // big moments sway the camera, if the player has Camera shake on
+  jolt(p) {
+    this.shake = Math.max(0, this.shake - this.dt * 0.8);
+    const k = this.app.settings.shake ? this.shake * this.shake * 0.5 : 0;
+    if (k > 0) { p.x += k * Math.sin(this.t * 41); p.y = Math.max(0.3, p.y + k * Math.sin(this.t * 53 + 1)); }
   }
 
   // turns the stadium's own light down without changing the time of day

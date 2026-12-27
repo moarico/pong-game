@@ -266,6 +266,34 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 .mvp { background: #ffd34a; color: #2a1a00; font-size: 13px; padding: 1px 6px; }
 .cpu { font-size: 14px; font-weight: 500; color: var(--mute); }
 
+/* ---------- playing with Claude */
+.ai-note { color: var(--mute); padding: 4px 16px 10px; font-size: 18px; }
+.ai-note.warn { color: #ffd27a; }
+.ai-type { padding: 0; }
+.ai-type input { width: 100%; min-height: 44px; padding: 0 16px; border: 0; outline: 0; background: none; color: inherit; font: 700 19px/1.1 var(--font); }
+.ai-type input::placeholder { color: var(--mute); opacity: 1; }
+.ai-type.focused input::placeholder { color: #44506a; }
+.ai-bar { height: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 6px 0 10px; }
+.ai-bar div { width: 34%; height: 100%; background: var(--orange); animation: ai-bar 1.5s ease-in-out infinite alternate; }
+@keyframes ai-bar { from { transform: translateX(-20%); } to { transform: translateX(215%); } }
+.ai-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ai-facts span { background: rgba(150, 185, 245, 0.14); padding: 4px 11px; font-weight: 700; font-size: 16px; }
+.ai-rivals { margin-bottom: 12px; }
+.ai-rivals div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 12px; margin-bottom: 3px; background: rgba(255, 122, 18, 0.16); font-size: 17px; }
+.ai-rivals b { font-size: 19px; }
+.ai-rivals em { margin-left: auto; font-style: normal; color: var(--mute); font-size: 15px; }
+.panel.coach { width: min(620px, 100%); }
+.coach-verdict { font-weight: 700; font-size: 22px; line-height: 1.25; margin: 10px 0; }
+.coach-good { font-size: 18px; line-height: 1.35; color: #bfe8c4; margin-bottom: 10px; }
+.coach ol { margin: 0 0 14px; padding-left: 26px; font-size: 18px; line-height: 1.35; }
+.coach li { margin-bottom: 8px; padding-left: 4px; }
+.coach li::marker { color: #ffb04a; font-weight: 700; }
+.booth { position: fixed; left: 16px; bottom: max(52px, 9%); align-items: flex-start; width: max-content; max-width: min(520px, 33vw); z-index: 12; display: flex; flex-direction: column; gap: 3px; pointer-events: none; font-size: clamp(16px, 2.5vmin, 26px); line-height: 1.25; }
+.booth.hidden { display: none; }
+.booth div { background: rgba(8, 13, 25, 0.82); padding: 6px 16px; }
+.booth b { font: 800 0.76em/1 var(--display); color: #ffb04a; margin-right: 12px; }
+.booth div + div b { color: #7fc4ff; }
+
 .toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); background: rgba(8, 13, 25, 0.92); padding: 10px 20px; z-index: 60; font-weight: 700; transition: opacity 0.5s; }
 .toast.out { opacity: 0; }
 

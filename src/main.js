@@ -6,6 +6,8 @@ import { Match } from './game.js';
 import { GameRenderer } from './gfx/renderer.js';
 import { Arena } from './gfx/arena.js';
 import { Showroom } from './gfx/showroom.js';
+import { ClaudeLink } from './claude/link.js';
+import { Booth } from './claude/booth.js';
 import { cleanLook } from './gfx/car/looks.js';
 import { cleanMutators } from './config.js';
 
@@ -22,7 +24,7 @@ function loadSettings() {
   const d = {
     quality: defaultQuality(), volume: 0.7, rumble: true, ballCam: true, fov: 74, camera: 'normal', tilt: 'gentle', shake: false, replays: true, showFps: false,
     timeOfDay: 'sunset', weather: 'clear', minimap: false, split: 'horizontal', duration: 300, difficulty: 'rookie',
-    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, steerSens: 1, airSens: 1, deadzone: 0.16, aimHelp: false, gameMode: 'soccar', map: 'stadium', items: 'all', ending: 'random', mutators: {}, looks: [],
+    teamSize_solo: 1, teamSize_versus: 1, teamSize_coop: 2, steerSens: 1, airSens: 1, deadzone: 0.16, aimHelp: false, gameMode: 'soccar', map: 'stadium', items: 'all', ending: 'random', booth: 'off', mutators: {}, looks: [],
   };
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
@@ -68,6 +70,10 @@ class App {
     this.input.deadzone = this.settings.deadzone;
     this.audio = new AudioEngine();
     this.audio.volume = this.settings.volume;
+    this.claude = new ClaudeLink(this.audio);
+    this.booth = new Booth(this);
+    // the AI entry shows up once Claude says it is there
+    this.claude.ready.then((ok) => { if (ok && this.menu && this.menu.screen === 'main') { const f = this.menu.items[this.menu.focus]?.key; this.menu.show('main'); this.menu.focusKey(f); } });
     this.input.onActivity = () => this.audio.resume();
     const rumble = this.input.rumble.bind(this.input);
     this.input.rumble = (...a) => { if (this.settings.rumble) rumble(...a); };
@@ -103,7 +109,8 @@ class App {
 
   // new time of day or weather: relight the arena
   relight(hide) {
-    this.arena.setLook(this.settings.timeOfDay, this.settings.weather, hide);
+    const sky = this.sky || this.settings;
+    this.arena.setLook(sky.timeOfDay, sky.weather, hide);
     this.afterLook();
   }
 
@@ -129,7 +136,7 @@ class App {
     } else if (this.lookKey() !== this.builtLook) this.relight(this.match ? this.match.moving() : []);
   }
 
-  lookKey() { const st = this.settings; return `${st.timeOfDay}|${st.weather}`; }
+  lookKey() { const st = this.sky || this.settings; return `${st.timeOfDay}|${st.weather}`; }
 
   disposeMatch() {
     if (this.match) this.match.dispose();
@@ -138,6 +145,7 @@ class App {
 
   startAttract(showMenu = true) {
     this.disposeMatch();
+    if (this.sky) { this.sky = null; if (this.lookKey() !== this.builtLook) this.relight([]); }
     this.paused = false;
     this.hud.show(false);
     this.match = new Showroom(this);
@@ -149,6 +157,7 @@ class App {
     this.audio.resume();
     this.lastCfg = cfg;
     this.disposeMatch();
+    this.sky = cfg.sky || null; // an AI match may bring its own light and weather
     if (this.lookKey() !== this.builtLook) this.relight([]);
     this.menu.hide();
     this.paused = false;
@@ -163,11 +172,13 @@ class App {
   pauseMatch() {
     if (this.paused) return;
     this.paused = true;
+    this.claude.hold(true);
     this.menu.show('pause');
   }
 
   resume() {
     this.paused = false;
+    this.claude.hold(false);
     this.menu.hide();
     this.resumeFrame = this.frames;
     if (this.match) {
@@ -182,6 +193,7 @@ class App {
   }
 
   showResults(results) {
+    this.hud.hideBanner();
     this.menu.show('results', results);
   }
 
@@ -250,7 +262,7 @@ export function toggleFullscreen() {
 
 async function boot() {
   trapBackButton();
-  window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && window.__app && window.__app.menu.visible) toggleFullscreen(); });
+  window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !(e.target && e.target.tagName === 'INPUT') && window.__app && window.__app.menu.visible) toggleFullscreen(); });
   try {
     // the boards and screens are painted with these faces, so have them ready first
     if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['800 40px Oxanium', '600 40px Oxanium', '700 20px Rajdhani', '500 20px Rajdhani'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2500))]);
