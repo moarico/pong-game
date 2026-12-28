@@ -143,6 +143,7 @@ export class Menu {
     this.button(p, 'CONTROLS', () => this.show('controls'));
     this.button(p, 'CREDITS', () => this.show('credits'));
     if (document.fullscreenEnabled) this.button(p, 'FULLSCREEN', () => this.app.toggleFullscreen());
+    else if (this.app.screen.needsApp) this.button(p, 'FULL SCREEN', () => this.show('homeScreen'));
     const foot = el('div', 'footer', this.root);
     this.padStatus(foot);
   }

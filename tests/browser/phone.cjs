@@ -10,6 +10,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   // an old save from when phones started on Low, and a wake lock that only counts
   await p.addInitScript(() => {
     if (!localStorage.getItem('rocketArena.settings.v1')) localStorage.setItem('rocketArena.settings.v1', JSON.stringify({ quality: 'low', worldVersion: 4, playVersion: 3 }));
+    Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); // as on an iPhone
     window.locks = 0;
     Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.locks++; return { release: async () => { window.locks--; } }; } } });
   });
@@ -25,15 +26,20 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   const inside = (sel) => ev((q) => [...document.querySelectorAll(q)].every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }), sel);
   ok(await inside('.logo, .main-panel .item, .footer'), 'main menu fits');
   ok(await ev(() => { const l = [...document.querySelectorAll('.main-panel .item')].pop().getBoundingClientRect(), f = document.querySelector('.footer').getBoundingClientRect(); return l.bottom <= f.top; }), 'the hint is clear of the menu');
-  for (const s of ['setup', 'settings', 'garage', 'controls', 'join']) { await ev((k) => window.__app.menu.show(k, k === 'setup' ? 'solo' : 'versus'), s); await frames(1); ok(await inside('.panel'), s + ' panel fits'); }
+  for (const s of ['setup', 'settings', 'garage', 'controls', 'join', 'homeScreen']) { await ev((k) => window.__app.menu.show(k, k === 'setup' ? 'solo' : 'versus'), s); await frames(1); ok(await inside('.panel'), s + ' panel fits'); }
   await ev(() => { const a = window.__app; a.menu.show('main'); }); await frames(1);
   await p.locator('.main-panel .item', { hasText: 'SETTINGS' }).tap(); await frames(1);
   ok(await ev(() => window.__app.menu.screen) === 'settings', 'tapping lands on the right item');
+  ok(await ev(() => { window.__app.menu.show('main'); return [...document.querySelectorAll('.main-panel .item')].some((e) => e.textContent.includes('FULL SCREEN')); }), 'iPhone menu explains full screen');
+  await ev(() => { const r = document.documentElement.style; r.setProperty('--notch-l', '110px'); r.setProperty('--notch-r', '110px'); }); await frames(1);
+  ok(await inside('.main-panel .item, .footer'), 'menu fits beside the notch');
+  ok(await ev(() => document.querySelector('.main-panel .item').getBoundingClientRect().left > 59), 'menu is clear of the notch');
   ok(await ev(() => window.locks) === 0, 'menus let the phone sleep');
   await ev(() => { const a = window.__app; a.startMatch({ mode: 'solo', gameMode: 'soccar', map: 'stadium', teamSize: 1, duration: 300, difficulty: 'rookie', humans: [{ device: { type: 'any' }, team: 0, name: 'You', look: a.settings.looks[0] }] }); });
   await frames(3);
   ok(await ev(() => window.locks) === 1, 'a match keeps the phone awake');
   ok(await inside('.scoreboard, .boost-gauge'), 'score and boost fit');
+  ok(await ev(() => innerWidth - document.querySelector('.boost-gauge').getBoundingClientRect().right > 59), 'boost dial is clear of the notch');
   // a phone stuck at 30 pictures a second keeps its sharp picture; a truly slow one gets a lighter one
   const run = (ms) => ev((t) => { const g = window.__app.gfx; g.scale = 1; g.allocate(); Object.assign(g.perf, { t: 0, n: 0, slow: 0, budget: 1, capped: 0, sinceDrop: 0 }); for (let i = 0; i < 700; i++) g.adapt(t / 1000); return g.scale; }, ms);
   ok(await run(33.3) === 1, '30 a second cap: stays sharp');
@@ -44,5 +50,9 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   ok(await ev(() => document.querySelector('.turn-hint').classList.contains('hidden') && window.__app.screen.scale < 1), 'sideways again: back to the game');
   await ev(() => window.__app.gfx.renderer.forceContextLoss());
   ok(await until(() => window.__app.settings.quality === 'low' && window.__app.match.attract), 'out of graphics memory: comes back on Low');
+  // started from the Home Screen there is nothing left to explain
+  await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await p.reload(); await until(() => window.__app && window.__app.frames > 0);
+  ok(await ev(() => !window.__app.screen.needsApp && !document.body.textContent.includes('FULL SCREEN')), 'as an app: no full screen hint');
   await b.close(); process.exitCode = bad;
 })();

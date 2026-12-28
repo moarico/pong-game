@@ -1,6 +1,9 @@
 /* Rocket Arena. Oxanium for numbers and headlines, Rajdhani for everything you read. */
 :root {
   --vw: 1vw; --vh: 1vh; --vmin: 1vmin; /* src/screen.js sets these to the size the page is laid out at */
+  /* room for a phone's camera notch, in the shrunken page's own pixels */
+  --fit: 1;
+  --notch-l: calc(env(safe-area-inset-left, 0px) / var(--fit)); --notch-r: calc(env(safe-area-inset-right, 0px) / var(--fit));
   --blue: #1f7dff;
   --blue-deep: #0a3fb8;
   --blue-light: #7cc4ff;
@@ -167,7 +170,7 @@ b.t1 { color: var(--orange-light); }
 .fps { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 13px; color: rgba(255, 255, 255, 0.7); }
 
 /* ---------- menus */
-.menu { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 24px clamp(20px, calc(5.5 * var(--vw)), 110px); background: linear-gradient(90deg, rgba(6, 10, 20, 0.86) 0%, rgba(6, 10, 20, 0.55) 34%, rgba(6, 10, 20, 0) 62%); }
+.menu { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 24px calc(clamp(20px, calc(5.5 * var(--vw)), 110px) + var(--notch-r)) 24px calc(clamp(20px, calc(5.5 * var(--vw)), 110px) + var(--notch-l)); background: linear-gradient(90deg, rgba(6, 10, 20, 0.86) 0%, rgba(6, 10, 20, 0.55) 34%, rgba(6, 10, 20, 0) 62%); }
 .menu.screen-pause, .menu.screen-pauseControls { background: rgba(6, 10, 20, 0.66); }
 .menu.screen-join, .menu.screen-controls, .menu.screen-pauseControls { align-items: center; background: rgba(6, 10, 20, 0.6); }
 .logo { font: 800 clamp(48px, calc(11 * var(--vmin)), 124px)/0.86 var(--display); margin-bottom: clamp(16px, calc(4 * var(--vmin)), 44px); }
@@ -358,3 +361,8 @@ table.stats tr.team1 td { background: rgba(255, 122, 18, 0.3); }
 
 .turn-hint { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 30px; background: rgba(6, 10, 20, 0.94); text-align: center; font-size: 19px; }
 .turn-hint b { font: 800 30px/1.1 var(--display); }
+
+/* the picture runs under the notch, the words and dials stay beside it */
+.minimap, .cam-mode, .player-tag, .chat-menu, .chat, .booth, .footer { margin-left: var(--notch-l); }
+.boost-gauge, .item-slot, .feed, .cine-skip { margin-right: var(--notch-r); }
+.steps { margin: 0 0 12px; padding-left: 26px; font-size: 20px; line-height: 1.5; }

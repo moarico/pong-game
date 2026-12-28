@@ -74,6 +74,8 @@ The game uses the browser's Gamepad API, which works with Xbox One and Xbox Seri
 2. Mirror the phone to the TV and turn it sideways.
 3. Open the game and tap the screen once.
 
+**Full screen on an iPhone:** iPhones do not let a web page fill the screen. Open the hosted game in Safari, tap **Share → Add to Home Screen** (with *Open as Web App* on) and start it from the Home Screen: no browser bars.
+
 The game lays itself out as on a computer and draws up to 1080 lines, so the TV picture is sharp. The phone stays awake during a match where the browser allows it. If the phone cannot keep up, the game lowers the resolution by itself; **Settings → Graphics** has the fixed levels.
 
 ### Two players

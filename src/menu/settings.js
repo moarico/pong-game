@@ -96,6 +96,15 @@ export const settings = {
     this.onBack = () => this.show('main');
   },
 
+  // iPhone: how to get rid of the browser bars
+  screen_homeScreen() {
+    const framed = window.top !== window;
+    const p = this.panel('FULL SCREEN ON iPHONE', 'iPhones do not let a web page fill the screen, but an app on the Home Screen does.');
+    el('ol', 'steps', p, `${framed ? '<li>Open <b>moarico.github.io/pong-game</b> in Safari</li>' : ''}<li>Tap <b>Share</b> in Safari</li><li>Pick <b>Add to Home Screen</b>, with <b>Open as Web App</b> on</li><li>Open <b>Rocket Arena</b> from the Home Screen and turn the phone sideways</li>`);
+    this.button(p, 'BACK', () => this.show('main'), 'primary');
+    this.onBack = () => this.show('main');
+  },
+
   screen_pauseControls() {
     const p = this.panel('CONTROLS');
     p.classList.add('wide');
