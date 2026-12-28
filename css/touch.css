@@ -1,0 +1,50 @@
+/* ---------- thumbs, small screens and the sideways hint ---------- */
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
+html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.touch, body.touch button { touch-action: manipulation; } #touch, body.touch #hud { touch-action: none; }
+#touch { position: fixed; inset: 0; }
+#stk { position: absolute; left: calc(92px + var(--sl)); bottom: calc(24px + var(--sb)); width: 0; height: 0; pointer-events: none; opacity: .55; } #stk:not(.on) { margin-bottom: 66px; } #stk.on { opacity: 1; }
+#stk::before { content: ""; position: absolute; width: 124px; height: 124px; left: -62px; top: -62px; border-radius: 50%; background: rgba(6, 22, 58, .28); border: 2px solid rgba(255, 255, 255, .4); } #stk.run::before { border-color: var(--y); }
+#stk i { position: absolute; width: 56px; height: 56px; left: -28px; top: -28px; border-radius: 50%; background: rgba(255, 255, 255, .72); box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+.tb { position: absolute; width: 54px; height: 54px; border-radius: 50%; display: none; place-items: center; align-content: center; background: rgba(6, 22, 58, .46); border: 2px solid rgba(255, 255, 255, .5); right: calc(var(--x) + var(--sr)); bottom: calc(var(--v) + var(--sb)); }
+.tb svg { width: 27px; fill: #fff; pointer-events: none; } .tb b { font: 800 12px/1 var(--b); pointer-events: none; } .tb.on { background: rgba(255, 255, 255, .5); }
+[data-b=fire] { --x: 74px; --v: 74px; width: 80px; height: 80px; background: rgba(214, 60, 30, .55); } [data-b=fire] svg { width: 42px; }
+[data-b=aim] { --x: 14px; --v: 142px; } .aim [data-b=aim] { background: var(--blue); border-color: #fff; }
+[data-b=jump] { --x: 12px; --v: 74px; width: 58px; height: 58px; } [data-b=crouch] { --x: 14px; --v: 12px; } [data-b=reload] { --x: 80px; --v: 12px; } [data-b=build] { --x: 146px; --v: 12px; } [data-b=edit] { --x: 14px; --v: 142px; } [data-b=mat] { --x: 80px; --v: 12px; }
+[data-b=boost] { --x: 70px; --v: 66px; width: 84px; height: 84px; background: rgba(31, 111, 224, .6); } [data-b=drift] { --x: 12px; --v: 22px; width: 60px; height: 60px; } [data-b=hop] { --x: 12px; --v: 118px; width: 60px; height: 60px; } [data-b=boost] svg, [data-b=drift] svg, [data-b=hop] svg { width: 24px; }
+[data-b=pause], [data-b=bag] { --x: 142px; bottom: auto; top: calc(10px + var(--st)); width: 42px; height: 42px; border-radius: 10px; } [data-b=bag] { --x: 192px; } [data-b=pause] svg, [data-b=bag] svg { width: 20px; }
+[data-b=pause], [data-b=bag], [data-m=ground] :is([data-b=fire], [data-b=aim], [data-b=jump], [data-b=crouch], [data-b=reload], [data-b=build]), [data-m=build] :is([data-b=fire], [data-b=jump], [data-b=crouch], [data-b=build], [data-b=edit], [data-b=mat]), [data-m=car] :is([data-b=boost], [data-b=drift], [data-b=hop]) { display: grid; }
+[data-m=build] [data-b=build] { background: var(--blue); } [data-m=air] #stk:not(.on), #hud.cine ~ * #stk { opacity: .35; }
+
+/* the game's own displays move out from under the thumbs */
+.touch #slots, .touch #pieces, .touch #use, .touch #mini { pointer-events: auto; }
+.touch #tr { width: 118px; top: calc(8px + var(--st)); right: calc(14px + var(--sr)); } .touch #info { font-size: 14px; gap: 4px; margin-top: 4px; } .touch #compass canvas { width: min(300px, 34vw); }
+.touch #br { right: 50%; transform: translateX(50%); bottom: calc(6px + var(--sb)); justify-items: center; gap: 5px; } .touch #slots { gap: 4px; } .touch #slots .slot { width: 44px; height: 44px; } .touch .slot b { font-size: 14px; } .touch .axe { margin-right: 4px; } .touch .slot.on { transform: translateY(-4px); }
+.touch #ammo { position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 14px; gap: 6px; } .touch #ammo b { font-size: 24px; } .touch #ammo i { font-size: 16px; }
+.touch #mats { position: fixed; } .touch #br #mats { position: static; display: none; } .touch #br.build #mats { display: flex; } .touch #pieces span { width: 48px; height: 48px; } .touch #pieces svg { width: 30px; } .touch #pieces span.on { transform: translateY(-3px); }
+.touch #bl { left: 50%; transform: translateX(-50%); bottom: calc(58px + var(--sb)); width: 284px; gap: 3px; } .touch .bar { height: 13px; } .touch .bar b { font-size: 12px; line-height: 13px; } .touch #hud:not([data-mode=ground]) #bl, .touch #hud[data-mode] #bl { grid-template-columns: 1fr 1fr; } .touch #hud:has(#br.build) #bl { display: none; }
+.touch #use { left: 50%; top: 58%; transform: translate(-50%, 0); padding: 9px 18px; font-size: 18px; border: 2px solid rgba(255, 255, 255, .55); } .touch #use.low { top: auto; bottom: calc(82px + var(--sb)); transform: translateX(-50%); background: var(--blue); padding: 12px 26px; } .touch #use img { height: 38px; } .touch #hud[data-mode=ground] #use { top: auto; bottom: calc(128px + var(--sb)); }
+.touch #speed { right: 50%; transform: translateX(50%); bottom: calc(6px + var(--sb)); font-size: 34px; text-align: center; } .touch #speed em { display: none; } .touch #speed div { margin: 2px auto 0; } .touch #pick { bottom: 212px; right: calc(14px + var(--sr)); } .touch #feed { font-size: 14px; top: 22%; left: calc(16px + var(--sl)); }
+
+/* menus on a phone held sideways */
+.nfull { background: rgba(255, 255, 255, .16); border-radius: 5px; padding: 8px 12px; font: 800 17px var(--b); white-space: nowrap; } nav claude-share { --claude-color: #fff; --claude-background: transparent; flex: none; }
+.lvl + .nfull { margin-left: 8px; } #menu nav { padding-left: max(clamp(14px, 2.4vw, 34px), var(--sl)); padding-right: max(clamp(14px, 2.4vw, 34px), var(--sr)); padding-top: max(12px, var(--st)); }
+.go, .lock { right: max(clamp(14px, 2.4vw, 34px), var(--sr)); } .left { left: max(clamp(14px, 2.4vw, 34px), var(--sl)); }
+#menu.screen { background: rgba(6, 26, 72, .72); } #menu.screen .panel { margin-top: 24px; } #menu.screen p { margin: 0; font-size: 17px; line-height: 1.3; }
+.steps { margin: 0; padding-left: 1.3em; display: grid; gap: 9px; font-size: 19px; line-height: 1.3; } .steps small { display: block; font-size: 16px; opacity: .85; }
+@media (max-height: 480px) {
+  #menu nav { padding-top: max(6px, var(--st)); padding-bottom: 6px; } .tab { font-size: 17px; padding: 8px 10px; } nav h1 { font-size: 22px; margin-right: 6px; }
+  #menu.screen .panel { margin: 8px auto; padding: 8px 18px 12px; gap: 5px; } #menu.screen p { font-size: 15px; } .steps { font-size: 16px; gap: 3px; } .steps small { font-size: 14px; } #menu.screen .panel > button { min-height: 44px; }
+  .bs .slot { min-height: 96px !important; }
+  .left { display: none; } .go { bottom: calc(14px + var(--sb)); gap: 6px; width: 230px; } .opt label { margin-bottom: 1px; font-size: 15px; } .seg button { min-height: 36px; } .play { font-size: 34px; padding: 12px 18px 7px; } .who { bottom: calc(8px + var(--sb)); } .who b { font-size: 20px; } .who span { font-size: 15px; }
+  .panel { margin-top: 12px; margin-bottom: 12px; gap: 7px; } .panel.wide { margin-top: 58px; padding: 12px 18px; } #menu.pause .panel { width: min(560px, calc(100% - 32px)); grid-template-columns: 1fr 1fr; } #menu.pause .panel > h2 { grid-column: 1 / 3; }
+  .lock { top: 56px; bottom: 10px; gap: 6px; width: min(56%, 600px); } .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 7px; }
+  section.bag { margin: 8px auto; gap: 7px; width: min(880px, calc(100% - 32px - var(--sl) - var(--sr))); } .bag h2 { font-size: 24px; } .bigmap { grid-template-columns: auto auto; gap: 16px; } .bigmap canvas { width: 92vh; } .bigmap p { max-width: 130px; } .result { gap: 6px; } .result h1 { font-size: 44px !important; }
+  #banner { font-size: 22px; } #cine > div { bottom: 14vh; }
+}
+#turn { position: fixed; left: 12px; right: 12px; top: calc(62px + var(--st)); display: none; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: #1f6fe0; font: 700 18px/1.2 var(--b); box-shadow: 0 8px 24px rgba(0, 8, 30, .45); } #turn svg { width: 44px; fill: none; stroke: #fff; stroke-width: 2.4; } #turn button { background: #fff; color: #0b2350; border-radius: 6px; min-height: 44px; padding: 0 14px; font: 800 17px var(--b); }
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch #turn:not(.off) { display: grid; } body:has(#menu:is(.screen, .loading, .map, .bag, .pause, .end)) #turn { display: none !important; } .who { display: none; }
+  .touch #tr { top: calc(142px + var(--st)); } #touch [data-b=pause], #touch [data-b=bag] { top: calc(144px + var(--st)); } .panel.wide { margin-top: 150px; } #menu.screen .panel { margin-top: 24px; } .lock { top: 150px; width: auto; left: 14px; }
+  .touch #bl { width: 92vw; } .touch #slots .slot { width: 48px; height: 48px; } .tb { margin-bottom: 104px; } [data-b=pause], [data-b=bag] { margin: 0; } #stk:not(.on) { margin-bottom: 190px; } .touch #compass { display: none; } .nfull { padding: 8px 8px; font-size: 15px; } .touch #use.low { bottom: calc(150px + var(--sb)); } .touch #hud[data-mode=ground] #use { bottom: calc(330px + var(--sb)); } .touch #pick { bottom: 380px; }
+}

@@ -38,7 +38,7 @@ export class Hud {
   set(k, v, fn) { if (this.val[k] !== v) { this.val[k] = v; fn(v); return true; } return false; }
   txt(id, v) { this.set(id, v, () => { this.e[id].textContent = v; }); }
   kb(k) { return esc(keyLabel(this.app.input.keyOf(k))); }
-  key(k, p) { return this.app.input.device === 'pad' ? `<kbd class="pad ${KEY[p] || ''}">${p}</kbd>` : `<kbd>${this.kb(k)}</kbd>`; }
+  key(k, p) { return this.app.input.device === 'touch' ? '' : this.app.input.device === 'pad' ? `<kbd class="pad ${KEY[p] || ''}">${p}</kbd>` : `<kbd>${this.kb(k)}</kbd>`; }
 
   start(M) {
     this.M = M; this.val = {}; this.numL = []; this.dirL = [];
@@ -73,7 +73,7 @@ export class Hud {
 
   // ---------- each frame ----------
   update(dt) {
-    const M = this.M, me = M.me, E = this.e, S = M.storm, C = M.camS, pad = this.app.input.device === 'pad', f = (this.f = (this.f || 0) + 1);
+    const M = this.M, me = M.me, E = this.e, S = M.storm, C = M.camS, dv = this.app.input.device, pad = dv === 'pad', f = (this.f = (this.f || 0) + 1);
     // health
     this.set('hp', Math.ceil(me.hp), (v) => { const b = E.bl.querySelector('.hp'); b.children[1].style.width = `${v}%`; b.children[0].style.width = `${v}%`; b.children[2].textContent = v; b.classList.toggle('low', v < 30); });
     this.set('sh', Math.ceil(me.shield), (v) => { const b = E.bl.querySelector('.sh'); b.children[0].style.width = `${v}%`; b.children[1].textContent = v; });
@@ -82,10 +82,10 @@ export class Hud {
     this.txt('tm', `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`);
     this.set('sm', S.state, (v) => { E.info.className = v; });
     // slots
-    const act = me.building ? 'b' : me.cur, sig = me.slots.map((s) => (s ? `${s.w || s.id}${s.tier ?? ''}${s.kind === 'gun' ? '' : s.n}` : '-')).join() + act + pad;
+    const act = me.building ? 'b' : me.cur, sig = me.slots.map((s) => (s ? `${s.w || s.id}${s.tier ?? ''}${s.kind === 'gun' ? '' : s.n}` : '-')).join() + act + dv;
     this.set('slots', sig, () => {
-      const cell = (i, s) => { const r = s ? RARITY[itemTier(s)].color : null; return `<div class="slot${act === i ? ' on' : ''}${s ? '' : ' none'}" style="${r ? `--c:${r}` : ''}">${s ? `<img alt="" src="${itemIcon(s)}">${s.kind !== 'gun' ? `<b>${s.n}</b>` : '<b class="am"></b>'}` : ''}${pad ? '' : `<kbd>${this.kb(`s${i}`)}</kbd>`}</div>`; };
-      E.slots.innerHTML = `<div class="slot axe${act === -1 ? ' on' : ''}"><img alt="" src="${propIcon('pickaxe')}">${pad ? '<kbd class="pad y">Y</kbd>' : `<kbd>${this.kb('pick')}</kbd>`}</div>` + me.slots.map((s, i) => cell(i, s)).join('');
+      const cell = (i, s) => { const r = s ? RARITY[itemTier(s)].color : null; return `<div class="slot${act === i ? ' on' : ''}${s ? '' : ' none'}" style="${r ? `--c:${r}` : ''}">${s ? `<img alt="" src="${itemIcon(s)}">${s.kind !== 'gun' ? `<b>${s.n}</b>` : '<b class="am"></b>'}` : ''}${dv !== 'key' ? '' : `<kbd>${this.kb(`s${i}`)}</kbd>`}</div>`; };
+      E.slots.innerHTML = `<div class="slot axe${act === -1 ? ' on' : ''}"><img alt="" src="${propIcon('pickaxe')}">${dv === 'touch' ? '' : pad ? '<kbd class="pad y">Y</kbd>' : `<kbd>${this.kb('pick')}</kbd>`}</div>` + me.slots.map((s, i) => cell(i, s)).join('');
       const g = me.gun;
       E.ammo.dataset.on = g ? 1 : 0;
       this.val.am = null; this.val.slotam = null;
@@ -94,11 +94,11 @@ export class Hud {
     const g = me.gun, d = me.def;
     this.set('am', g ? `${g.ammo}/${me.ammo[d.ammo]}${g.w}${g.tier}` : me.item ? me.item.id + me.item.n : '', () => { E.ammo.innerHTML = g ? `<span style="color:${RARITY[g.tier].color}">${esc(itemName(g))}</span><b class="${g.ammo <= d.mag * 0.25 ? 'low' : ''}">${g.ammo}</b><i>${me.ammo[d.ammo]}</i>` : me.item ? `<span>${itemName(me.item)}</span>` : ''; });
     for (const m of MATS) this.set(`m${m}`, me.mats[m], (v) => { E.mats.querySelector(`[data-m=${m}] b`).textContent = v; });
-    this.set('bm', `${me.building}${me.mat}${me.sel}${pad}`, () => {
+    this.set('bm', `${me.building}${me.mat}${me.sel}${dv}`, () => {
       E.br.classList.toggle('build', me.building);
       E.mats.querySelectorAll('span').forEach((s) => s.classList.toggle('on', me.building && s.dataset.m === me.mat));
       const k = pad ? { wall: 'RT', floor: 'RB', ramp: 'LT', roof: 'LB' } : { wall: this.kb('wall'), floor: this.kb('floor'), ramp: this.kb('ramp'), roof: this.kb('roof') };
-      E.pieces.querySelectorAll('span').forEach((s) => { s.classList.toggle('on', s.dataset.p === me.sel); s.querySelector('kbd').textContent = k[s.dataset.p]; });
+      E.pieces.querySelectorAll('span').forEach((s) => { s.classList.toggle('on', s.dataset.p === me.sel); s.querySelector('kbd').textContent = k[s.dataset.p]; s.querySelector('kbd').hidden = dv === 'touch'; });
     });
     this.crosshair(dt, me, d, C);
     // progress ring for healing and reloading

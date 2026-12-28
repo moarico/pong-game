@@ -3,6 +3,7 @@ import { Gfx } from './core/gfx.js';
 import { loadAll } from './core/assets.js';
 import { Audio } from './core/audio.js';
 import { Input } from './core/input.js';
+import { Touch, goFull, thumbs } from './core/touch.js';
 import { Match } from './game/match.js';
 import { Hud } from './ui/hud.js';
 import { Menus } from './ui/menus.js';
@@ -20,9 +21,11 @@ class App {
     this.audio = new Audio(this.settings);
     this.input = new Input(this.canvas, this.settings);
     this.hudEl = document.getElementById('hud');
+    this.touch = new Touch(this);
     this.menus = new Menus(this, document.getElementById('menu'));
     this.fpsEl = document.getElementById('fps');
-    for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => this.audio.wake());
+    for (const e of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(e, () => this.audio.wake());
+    document.getElementById('turn').addEventListener('click', () => this.full(true));
     this.input.onUnlock = () => { if (this.state === 'play' && !this.menus.top && !this.match.over) this.pause(); };
     this.input.onKey = (e, a) => this.key(e, a);
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'play' && !this.menus.top) this.pause(); });
@@ -60,7 +63,7 @@ class App {
   frame(dt) {
     const M = this.match, inp = this.input;
     if (!M || this.state === 'load') return;
-    inp.poll();
+    inp.poll(); this.touch.update();
     if (inp.padDown.size) this.audio.wake();
     if (this.state === 'dead') return;
     const playing = this.state === 'play', stop = playing && this.menus.top === 'pause' || (playing && ['settings', 'controls'].includes(this.menus.top));
@@ -98,10 +101,13 @@ class App {
   }
 
   open(n) { this.menus.hold = undefined; this.menus.show(n); this.input.unlock(); this.audio.play('open', null, 0.4); this.input.active = false; }
+  // fills the screen, or explains how to get closest where the browser keeps that for itself
+  async full(help) { if (!help && await goFull()) return; if (this.menus.top !== 'screen') this.menus.show('screen', !!this.menus.top); this.input.active = false; }
   pause() { this.audio.quiet(); this.open('pause'); }
   resume() { this.menus.show(null); this.input.active = true; this.canvas.focus?.(); if (this.input.device === 'key') this.input.lock(); this.audio.play('back', null, 0.3); }
 
   play() {
+    if (thumbs()) goFull(true);
     this.shown = false; this.gained = 0;
     this.state = 'play';
     this.match.begin();

@@ -10,12 +10,14 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/hud.css" />
   <link rel="stylesheet" href="css/menus.css" />
+  <link rel="stylesheet" href="css/touch.css" />
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
   <canvas id="game" tabindex="-1"></canvas>
   <div id="hud" hidden></div>
   <div id="menu" class="on loading"><div class="load"><h1>Stormdrop</h1><p>Getting the bus ready.</p><div class="pb"><i id="pb"></i></div><small id="pt">Loading</small></div></div>
+  <div id="turn"><svg viewBox="0 0 44 44"><rect x="4" y="6" width="17" height="30" rx="3"/><path d="M27 12c8 1 12 7 12 15m-5-5 5 5 4-6"/></svg><span>Turn your phone sideways to fill the screen.</span><button data-turn="help">How?</button></div>
   <div id="fps" hidden></div>
   <script type="module" src="js/main.js"></script>
 </body>

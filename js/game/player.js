@@ -10,15 +10,14 @@ export class Player {
   hit(...n) { const i = this.M.app.input; return n.some((k) => i.down.has(k) || i.padDown.has(k)); }
 
   update(dt) {
-    const M = this.M, a = M.me, I = a.I, inp = M.app.input, S = M.app.settings, c = M.camS, pad = inp.block ? NONE : inp.pad, K = inp.block ? NOKEYS : inp.keys, usingPad = inp.device === 'pad';
+    const M = this.M, a = M.me, I = a.I, inp = M.app.input, S = M.app.settings, c = M.camS, pad = inp.block ? NONE : inp.pad, K = inp.block ? NOKEYS : inp.keys, usingPad = inp.device !== 'key';
     I.press = I.press2 = I.jump = I.slide = false;
     // ---------- looking ----------
     const zoom = c.fov / 52;
     let yaw = 0, pitch = 0;
-    const ms = 0.0021 * S.sens * (a.aiming ? S.aimSens * Math.max(0.3, zoom) : 1);
+    const slow = usingPad ? this.aimAssist(dt, a) : 1, ms = 0.0021 * S.sens * (inp.device === 'touch' ? slow : 1) * (a.aiming ? S.aimSens * Math.max(0.3, zoom) : 1);
     yaw -= inp.mx * ms; pitch -= inp.my * ms * (S.invert ? -1 : 1);
     if (inp.edge && inp.free && !inp.locked && !usingPad) yaw -= inp.edge * 2.6 * dt; // mouse not captured: resting at the side of the window keeps turning
-    const slow = usingPad ? this.aimAssist(dt, a) : 1;
     const rate = 3.7 * S.padSens * (a.aiming ? 0.62 * S.aimSens * Math.max(0.35, zoom) : a.building ? 1.25 : 1) * slow, edge = Math.hypot(inp.rx, inp.ry) > 0.97 && !a.aiming ? (this.boost = Math.min(1, (this.boost || 0) + dt * 2.5)) : (this.boost = 0);
     yaw -= inp.rx * rate * (1 + edge * 0.45) * dt; pitch -= inp.ry * rate * 0.72 * dt * (S.invert ? -1 : 1);
     if (!M.over) { c.yaw = wrapAngle(c.yaw + yaw); c.pitch = clamp(c.pitch + pitch, -1.45, 1.4); }
