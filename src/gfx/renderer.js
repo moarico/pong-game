@@ -38,7 +38,8 @@ export const REFLECT_UNIFORMS = {
 };
 
 export class GameRenderer {
-  constructor(container, quality) {
+  constructor(container, quality, screen) {
+    this.screen = screen;
     this.quality = quality;
     this.q = { ...(QUALITY[quality] || QUALITY.high) };
     this.container = container;
@@ -58,9 +59,8 @@ export class GameRenderer {
     this.shaft = 1;
     this.fade = 1;
     this.scale = 1;
-    this.perf = { t: 0, n: 0, slow: 0, sinceDrop: 0, retry: 14 };
+    this.perf = { t: 0, n: 0, slow: 0, sinceDrop: 0, retry: 14, budget: 1, capped: 0 };
     this.wantReflection = false;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio);
 
     this.quadCam = new THREE.Camera();
     this.quadScene = new THREE.Scene();
@@ -105,8 +105,9 @@ export class GameRenderer {
     const w = Math.max(2, window.innerWidth), h = Math.max(2, window.innerHeight);
     this.width = w;
     this.height = h;
+    this.pixelRatio = this.screen.pixelRatio(this.q.pixelRatio, this.quality === 'low');
     this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setSize(w, h);
+    this.renderer.setSize(w, h, false); // the style sheet stretches it over the page
     this.allocate();
     this.updateCameras();
   }
@@ -335,8 +336,15 @@ export class GameRenderer {
     p.t += dt; p.n++;
     p.sinceDrop += dt;
     if (p.n < 40) return;
-    const ms = (p.t / p.n) * 1000;
+    const real = (p.t / p.n) * 1000;
     p.t = p.n = 0;
+    // Phones on low power, and some browsers, only ever show 30 pictures a second. Then a blurrier
+    // picture gains nothing: notice that dropping did not help, and go back to the sharp one.
+    if (p.budget === 1 && real > 32 && real < 35) {
+      if (this.scale < 1 && ++p.capped >= 4) { p.budget = 2; p.slow = 0; p.sinceDrop = 0; this.setScale(1); return; }
+    } else p.capped = 0;
+    if (p.budget === 2 && real < 25) p.budget = 1;
+    const ms = real / p.budget;
     if (ms > 19.5 && this.scale > this.q.minScale + 0.01) {
       p.slow++;
       if (p.slow >= 2) {

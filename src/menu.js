@@ -142,7 +142,7 @@ export class Menu {
     this.button(p, 'SETTINGS', () => this.show('settings'));
     this.button(p, 'CONTROLS', () => this.show('controls'));
     this.button(p, 'CREDITS', () => this.show('credits'));
-    this.button(p, 'FULLSCREEN', () => this.app.toggleFullscreen());
+    if (document.fullscreenEnabled) this.button(p, 'FULLSCREEN', () => this.app.toggleFullscreen());
     const foot = el('div', 'footer', this.root);
     this.padStatus(foot);
   }
@@ -156,6 +156,7 @@ export class Menu {
       }
       foot.innerHTML = pads.length
         ? pads.map((p, i) => `<span class="pad-chip">${padLabel(p.id)} ${i + 1}</span>`).join('') + '<span class="footer-hint">A select · B back</span>'
+        : this.app.screen.phone ? '<span class="footer-hint">Pair your controller in Bluetooth settings, then tap the screen once and press any button</span>'
         : '<span class="footer-hint">Connect an Xbox controller and press any button · or use mouse / keyboard (Enter to select)</span>';
     };
     update();

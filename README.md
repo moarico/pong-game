@@ -68,6 +68,14 @@ npm start          # serves the folder on http://localhost:8080
 
 The game uses the browser's Gamepad API, which works with Xbox One and Xbox Series controllers in Edge, Chrome and Firefox. On a PC, connect the controllers over USB or Bluetooth and press any button so the browser detects them.
 
+### On a TV from your phone
+
+1. Pair the Xbox controller with the phone in its Bluetooth settings.
+2. Mirror the phone to the TV and turn it sideways.
+3. Open the game and tap the screen once.
+
+The game lays itself out as on a computer and draws up to 1080 lines, so the TV picture is sharp. The phone stays awake during a match where the browser allows it. If the phone cannot keep up, the game lowers the resolution by itself; **Settings → Graphics** has the fixed levels.
+
 ### Two players
 
 1. Choose **2 PLAYERS — VERSUS** (or **CO-OP vs CPU**) and set the match options.
@@ -147,6 +155,7 @@ src/
   physics/hoops.js         basketball rims, backboards and scoring
   physics/modes.js, modes/ Heatseeker, Rumble power-ups, Spike Rush
   ai.js, ai/               CPU players: choosing what to do, timing it, driving there
+  screen.js                page size and sharpness on phones, keeping the phone awake
   input.js                 keyboard + Gamepad API (Xbox mapping, rumble)
   hud.js                   scoreboard, boost meter, messages
   menu.js, menu/           menus: garage, two-player join, settings

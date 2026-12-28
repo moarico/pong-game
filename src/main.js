@@ -10,14 +10,12 @@ import { ClaudeLink } from './claude/link.js';
 import { Booth } from './claude/booth.js';
 import { cleanLook } from './gfx/car/looks.js';
 import { cleanMutators } from './config.js';
+import { Screen, isPhone } from './screen.js';
 
 const SETTINGS_KEY = 'rocketArena.settings.v1';
 
 function defaultQuality() {
-  const ua = navigator.userAgent || '';
-  if (/Xbox/i.test(ua)) return 'medium';
-  if (/Android|iPhone|iPad|Mobile/i.test(ua)) return 'low';
-  return 'high';
+  return isPhone() || /Xbox/i.test(navigator.userAgent || '') ? 'medium' : 'high';
 }
 
 function loadSettings() {
@@ -46,6 +44,8 @@ function loadSettings() {
     if (s.playVersion < 2) { for (const l of s.looks || []) if (l) { l.paint = 0; l.finish = 1; l.decal = 'none'; } s.playVersion = 2; }
     // once: a longer lens, so cars keep their true shape
     if (s.playVersion < 3) { delete s.fov; s.playVersion = 3; }
+    // once: phones leave the plain look they used to start with
+    if (s.playVersion < 4) { if (isPhone() && s.quality === 'low') delete s.quality; s.playVersion = 4; }
     // the old sharp handling is gone
     delete s.handling;
     return tidy({ ...d, ...s });
@@ -66,6 +66,7 @@ class App {
     this.settings = loadSettings();
     const params = new URLSearchParams(location.search);
     if (params.get('quality')) this.settings.quality = params.get('quality');
+    this.screen = new Screen();
     this.input = new Input();
     this.input.deadzone = this.settings.deadzone;
     this.audio = new AudioEngine();
@@ -101,10 +102,24 @@ class App {
     if (this.arena) { this.arena.dispose(); this.arena = null; }
     if (this.gfx) this.gfx.dispose();
     const st = this.settings;
-    this.gfx = new GameRenderer(this.container, st.quality);
+    this.gfx = new GameRenderer(this.container, st.quality, this.screen);
     this.builtQuality = st.quality;
+    const gfx = this.gfx;
+    gfx.renderer.domElement.addEventListener('webglcontextlost', () => { if (this.gfx === gfx) this.outOfMemory(); });
     this.arena = new Arena(this.gfx, st);
     this.afterLook();
+  }
+
+  // the graphics chip gave up, which phones do when memory runs out: come back one level lighter
+  outOfMemory() {
+    setTimeout(() => {
+      this.settings.quality = this.settings.quality === 'high' ? 'medium' : 'low';
+      this.saveSettings();
+      this.disposeMatch();
+      this.buildGraphics();
+      this.startAttract();
+      this.toast('Graphics lowered so the game keeps running');
+    }, 300);
   }
 
   // new time of day or weather: relight the arena
@@ -213,6 +228,7 @@ class App {
     const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000));
     this.last = t;
     this.input.update();
+    this.screen.keepAwake(!!this.match && !this.match.attract && !this.paused);
     const nav = this.input.menu();
     if (this.menu.visible) this.menu.update(nav);
     // say so while keys cannot reach the game (controller players do not need to know)
